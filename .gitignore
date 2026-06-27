@@ -46,3 +46,5 @@ dist/
 installer/logo.ico
 installer/wizard.bmp
 installer/wizard_small.bmp
+
+research/datasets
