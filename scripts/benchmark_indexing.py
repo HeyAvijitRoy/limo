@@ -495,7 +495,7 @@ def main() -> int:
             writer.writerows(per_image_rows)
 
     metadata_obj = collect_metadata(
-        benchmark_name="softwarex-indexing",
+        benchmark_name="reproducibility-indexing",
         run_id=args.run_id,
         dataset_name=args.dataset_name,
         dataset_path=input_dir,

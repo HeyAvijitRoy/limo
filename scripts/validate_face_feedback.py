@@ -397,7 +397,7 @@ def main() -> int:
     )
 
     metadata_obj = collect_metadata(
-        benchmark_name="softwarex-face-feedback",
+        benchmark_name="reproducibility-face-feedback",
         run_id=args.run_id,
         dataset_name="CelebA Align&Cropped",
         dataset_path=celeba_root,

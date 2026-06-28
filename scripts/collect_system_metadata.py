@@ -137,9 +137,9 @@ def write_metadata(metadata_obj: dict, out_path: str | Path) -> None:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Collect SoftwareX benchmark metadata.")
+    parser = argparse.ArgumentParser(description="Collect reproducibility benchmark metadata.")
     parser.add_argument("--out", required=True, help="Path to the output JSON file.")
-    parser.add_argument("--benchmark-name", default="softwarex-indexing")
+    parser.add_argument("--benchmark-name", default="reproducibility-indexing")
     parser.add_argument("--run-id", default=datetime.now().strftime("%Y%m%d-%H%M%S"))
     parser.add_argument("--dataset-name")
     parser.add_argument("--dataset-path")
