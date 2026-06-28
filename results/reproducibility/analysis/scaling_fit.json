@@ -1,0 +1,9 @@
+{
+  "time_slope_sec_per_image": 0.1905002754283236,
+  "time_intercept_sec": 6.663878876599263,
+  "time_r2": 0.9999879057690422,
+  "implied_photos_per_sec": 5.249336242436319,
+  "db_slope_mb_per_image": 0.009920299238776839,
+  "db_intercept_mb": 0.008459256018213122,
+  "db_r2": 0.9999995712810871
+}
