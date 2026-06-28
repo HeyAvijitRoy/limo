@@ -50,6 +50,7 @@ installer/wizard_small.bmp
 
 # Research datasets and local-only research work
 research/datasets/
+research/paper/
 research/**/.ipynb_checkpoints/
 
 research/**/*.md
