@@ -222,7 +222,29 @@ results/reproducibility/feedback_example.csv
 
 ## Analysis Notebook
 
-Open the notebook in VS Code or launch Jupyter:
+Before opening the notebook, install the notebook dependencies into the
+repository virtual environment:
+
+```powershell
+.venv\Scripts\python.exe -m pip install -r research\reproducibility\analysis-requirements.txt
+```
+
+In VS Code, open `research/reproducibility/results-analysis.ipynb`, choose
+`Select Kernel`, and select the Python interpreter from `.venv`. The first code
+cell verifies the active kernel and dependency imports before running the
+analysis. If `.venv` does not appear in the kernel picker, run the dependency
+installation command above and reload the VS Code window.
+
+If VS Code still does not list `.venv`, register it as a named Jupyter kernel:
+
+```powershell
+.venv\Scripts\python.exe -m ipykernel install --user --name limo-reproducibility --display-name "LIMO Reproducibility (.venv)"
+```
+
+Then choose `Select Kernel` -> `Existing Jupyter Kernels` -> `LIMO
+Reproducibility (.venv)`.
+
+Alternatively, launch Jupyter from the repository virtual environment:
 
 ```powershell
 .venv\Scripts\python.exe -m notebook research\reproducibility\results-analysis.ipynb
