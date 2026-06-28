@@ -22,6 +22,7 @@ __pycache__/
 # IDEs and editors
 .vscode/
 .idea/
+.claude/
 *.swp
 *.swo
 *.sublime-project
@@ -47,5 +48,19 @@ installer/logo.ico
 installer/wizard.bmp
 installer/wizard_small.bmp
 
-research/datasets
-research/softwarex
+# Research datasets and local-only research work
+research/datasets/
+research/**/.ipynb_checkpoints/
+
+research/**/*.md
+!research/**/README.md
+research/**/*draft*
+research/**/*manuscript*
+research/**/*outline*
+research/**/*plan*
+research/**/*planning*
+research/**/*backlog*
+research/**/*checklist*
+
+# Local benchmark metadata may contain machine-specific paths and hardware info.
+results/**/run_metadata*.json
