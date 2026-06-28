@@ -1,0 +1,3 @@
+run_id,query_id,reference_path,expected_identity,indexed_image_count,expected_match_count,returned_count,expected_match_returned,negative_feedback_excluded,notes
+celeba-feedback-t1,celeba-1,Img\img_align_celeba\000023.jpg,1,20,4,3,true,true,
+celeba-feedback-wide-t1,celeba-1,Img\img_align_celeba\000023.jpg,1,96,5,34,true,true,
