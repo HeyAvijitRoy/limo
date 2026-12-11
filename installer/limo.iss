@@ -4,7 +4,8 @@
 [Setup]
 AppId={{D1C083BE-2D12-4AB5-AA04-170BF1AE1CFD}
 AppName=Local Intelligent Media Organizer (LIMO)
-AppVersion=1.0.0
+AppVersion=1.1.0
+VersionInfoVersion=1.1.0
 AppPublisher=Avijit Roy
 AppPublisherURL=https://avijitroy.com
 AppSupportURL=https://limo.avijitroy.com

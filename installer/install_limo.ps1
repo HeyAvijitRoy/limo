@@ -69,12 +69,15 @@ if (Test-Path `$RegPath) {
     Remove-Item `$RegPath -Force
 }
 
-Write-Host "Removing installation folder..." -ForegroundColor Gray
+Write-Host "Removing application files..." -ForegroundColor Gray
 `$AppDir = "`$env:LOCALAPPDATA\LIMO"
 if (Test-Path `$AppDir) {
-    # Remove files but cannot delete self while running, so we delete it via a deferred PowerShell background task
-    Get-ChildItem `$AppDir | Where-Object { `$_.Name -ne "uninstall.ps1" } | Remove-Item -Force
-    Start-Process powershell -ArgumentList "-NoProfile -Command `"Start-Sleep -Seconds 1; Remove-Item -Path '$AppDir' -Recurse -Force`"" -WindowStyle Hidden
+    foreach (`$Name in @("LIMO.exe", "logo.ico", "uninstall.ps1")) {
+        `$InstalledFile = Join-Path `$AppDir `$Name
+        if (Test-Path -LiteralPath `$InstalledFile) {
+            Remove-Item -LiteralPath `$InstalledFile -Force
+        }
+    }
 }
 
 Write-Host ""
@@ -118,7 +121,7 @@ Set-ItemProperty -Path $RegPath -Name "DisplayName" -Value "Local Intelligent Me
 Set-ItemProperty -Path $RegPath -Name "UninstallString" -Value "powershell.exe -ExecutionPolicy Bypass -File `"$UninstallScriptPath`"" -Force
 Set-ItemProperty -Path $RegPath -Name "DisplayIcon" -Value $ShortcutIcon -Force
 Set-ItemProperty -Path $RegPath -Name "Publisher" -Value "Avijit Roy" -Force
-Set-ItemProperty -Path $RegPath -Name "DisplayVersion" -Value "1.0.0" -Force
+Set-ItemProperty -Path $RegPath -Name "DisplayVersion" -Value "1.1.0" -Force
 Set-ItemProperty -Path $RegPath -Name "HelpLink" -Value "https://limo.avijitroy.com" -Force
 
 Write-Host ""

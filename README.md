@@ -26,7 +26,7 @@ Built by <a href="https://avijitroy.com" target="_blank" rel="noopener noreferre
 *   **🔄 Live Scan Refreshing**: Autosync and live refresh during folder scans showing photos in the grid in real-time.
 *   **📥 System Tray Minimization**: Minimizing LIMO docks it safely to your Windows system tray, displaying notification bubbles for auto-index completions.
 *   **⚡ Windows Unicode Resilient**: Fully supports spaces, non-ASCII characters, and emojis in system paths via memory buffer encoding.
-*   **🔒 Resource Constrained**: Keeps peak RAM usage under $500\text{MB}$ via automatic thumbnailing and input downscaling.
+*   **🔒 Resource Constrained**: Bounds memory use with downscaled images, a limited number of analysis workers, and paged thumbnails.
 
 ---
 
@@ -57,9 +57,20 @@ Media files are classified dynamically based on a multi-feature computer vision 
 -   **Documents**: Scanned for substantial blocks of text. Edge contours are extracted via Canny filtering and then horizontally closed with a wide morphological kernel to merge characters into lines. If 5 or more text-like contours are found, it is classified as a Document.
 -   **Landscape**: Triggered for wide aspect ratio images ($w/h \ge 1.2$). It divides the top $30\%$ of the image into three horizontal segments and checks for continuous sky smoothness (low edge density) and blue/white sky color profile. If there are continuous sky columns and nature colors (green/brown) in the bottom $70\%$, it classifies as a Landscape. This prevents people standing in the frame from triggering false landscapes.
 
-### 3. Progressive Real-time Loading & Multi-Selection
-LIMO implements a QTimer-based progressive loader that renders images in batches of 15 tiles every 15ms. Bypassing heavy synchronous loops, it keeps the GUI thread fully responsive and allows media files to stream into view in real-time as they load.
-It supports Explorer-style multi-selection where left-clicks toggle selection state, updating a dynamic count in the sidebar status and enabling bulk category modifications via right-click context menus.
+### 3. Persistent indexing and large libraries
+
+LIMO stores its per-user index, selected media folder, manual categories, and face-match feedback in `%LOCALAPPDATA%\LIMO\Library\face_index.db`. The library opens from disk on launch and checks for changes in the background. Unchanged photos skip image decoding and face analysis. If you stop a scan, the next scan resumes from results already committed. If a folder is unavailable, its saved results are kept.
+
+New and changed photos are analyzed in the background. The library and face-search results load 60 items per page, with thumbnails fetched for the current page. The scan summary reports failed files separately from unchanged files. Local diagnostic logs are kept beside the database.
+
+When running from source, LIMO imports an existing `limo_project/face_index.db` into the default data directory on first launch. Source and packaged builds also accept `--data-dir PATH` to open a separate local library.
+
+Use the production scanner to compare fresh and cached indexing on the same folder.
+
+```powershell
+python scripts/benchmark_library.py "D:\Photos\Benchmark" --workers 1
+python scripts/benchmark_library.py "D:\Photos\Benchmark" --workers 4
+```
 
 ---
 
@@ -139,7 +150,7 @@ This produces `logo.ico`, `wizard.bmp`, and `wizard_small.bmp` in `installer/`, 
 2.  **Toggle Views**: Use the **Library** pill for a flat view of all images, or **Folders** for relative subdirectory browsing.
 3.  **Perform Face Searches**: Drag & drop or click the face drop zone to select a reference profile image. Adjust the **Strictness Tolerance** slider to expand/refine results.
 4.  **Refine Search Models**: Press 👍 or 👎 on images with lower confidence scores to train the local multi-reference cluster.
-5.  **Minimize to Tray**: Closing/minimizing the window docks the interface into your Windows system tray. Double-click the tray icon to restore the application.
+5.  **Minimize to Tray**: Minimizing the window docks the interface into your Windows system tray. Closing the window saves completed scan work and exits. Double-click the tray icon to restore the application.
 
 ---
 
