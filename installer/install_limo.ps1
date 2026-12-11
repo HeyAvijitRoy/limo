@@ -69,6 +69,8 @@ if (Test-Path `$RegPath) {
     Remove-Item `$RegPath -Force
 }
 
+Remove-ItemProperty -LiteralPath "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run" -Name "LIMO" -ErrorAction SilentlyContinue
+
 Write-Host "Removing application files..." -ForegroundColor Gray
 `$AppDir = "`$env:LOCALAPPDATA\LIMO"
 if (Test-Path `$AppDir) {
@@ -121,7 +123,7 @@ Set-ItemProperty -Path $RegPath -Name "DisplayName" -Value "Local Intelligent Me
 Set-ItemProperty -Path $RegPath -Name "UninstallString" -Value "powershell.exe -ExecutionPolicy Bypass -File `"$UninstallScriptPath`"" -Force
 Set-ItemProperty -Path $RegPath -Name "DisplayIcon" -Value $ShortcutIcon -Force
 Set-ItemProperty -Path $RegPath -Name "Publisher" -Value "Avijit Roy" -Force
-Set-ItemProperty -Path $RegPath -Name "DisplayVersion" -Value "1.1.0" -Force
+Set-ItemProperty -Path $RegPath -Name "DisplayVersion" -Value "1.2.0" -Force
 Set-ItemProperty -Path $RegPath -Name "HelpLink" -Value "https://limo.avijitroy.com" -Force
 
 Write-Host ""

@@ -61,7 +61,11 @@ Media files are classified dynamically based on a multi-feature computer vision 
 
 LIMO stores its per-user index, selected media folder, manual categories, and face-match feedback in `%LOCALAPPDATA%\LIMO\Library\face_index.db`. The library opens from disk on launch and checks for changes in the background. Unchanged photos skip image decoding and face analysis. If you stop a scan, the next scan resumes from results already committed. If a folder is unavailable, its saved results are kept.
 
-New and changed photos are analyzed in the background. The library and face-search results load 60 items per page, with thumbnails fetched for the current page. The scan summary reports failed files separately from unchanged files. Local diagnostic logs are kept beside the database.
+New and changed photos show their thumbnails before face analysis completes. **Browse Disk** lists the selected folder directly and reads thumbnails on demand, so you can open photos while indexing runs. Double-click a photo to open the viewer. Use Left and Right to move between photos on that page.
+
+The progress bar shows a percentage after discovering the files in scope and holds its position when paused. Open **Scan Report** for elapsed time, counts, and unresolved issues with their path, stage, and reason. Reports survive restart. **Retry Failed Items** retries failed photos and checks previously inaccessible subfolders.
+
+In **Settings**, you can choose the background scan interval, turn close-to-tray on or off, open local storage, and enable Windows sign-in launch. Sign-in launch is off by default and is available in the packaged app with the default library. Use **Quit LIMO** from the Library menu or tray icon to fully exit. Local diagnostic logs are kept beside the database.
 
 When running from source, LIMO imports an existing `limo_project/face_index.db` into the default data directory on first launch. Source and packaged builds also accept `--data-dir PATH` to open a separate local library.
 
@@ -146,11 +150,11 @@ If `installer/logo.png` changes, regenerate the derived icon/wizard images first
 This produces `logo.ico`, `wizard.bmp`, and `wizard_small.bmp` in `installer/`, which `limo.iss` and `LIMO.spec` reference.
 
 ### 🖱️ User Instructions
-1.  **Select Media Folder**: Go to **Setup -> Select Media Folder...** in the menu bar to set up your directory path and start indexing.
+1.  **Select Media Folder**: Click **Choose Folder** to open the folder in Browse Disk and start indexing.
 2.  **Toggle Views**: Use the **Library** pill for a flat view of all images, or **Folders** for relative subdirectory browsing.
 3.  **Perform Face Searches**: Drag & drop or click the face drop zone to select a reference profile image. Adjust the **Strictness Tolerance** slider to expand/refine results.
 4.  **Refine Search Models**: Press 👍 or 👎 on images with lower confidence scores to train the local multi-reference cluster.
-5.  **Minimize to Tray**: Minimizing the window docks the interface into your Windows system tray. Closing the window saves completed scan work and exits. Double-click the tray icon to restore the application.
+5.  **Run in the Tray**: Closing the window keeps LIMO running in the Windows system tray by default. Double-click the tray icon to reopen it, or choose Quit LIMO to exit.
 
 ---
 
