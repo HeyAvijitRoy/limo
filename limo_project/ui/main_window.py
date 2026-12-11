@@ -1,7 +1,9 @@
 import os
 import sys
 import logging
+import sqlite3
 from threading import Condition
+from pathlib import Path
 from PIL import Image
 from PyQt6.QtWidgets import (
     QMainWindow, QWidget, QVBoxLayout, QHBoxLayout, QLabel, QLineEdit,
@@ -9,12 +11,15 @@ from PyQt6.QtWidgets import (
     QGridLayout, QFrame, QSplitter, QMessageBox, QMenu, QSystemTrayIcon, QButtonGroup,
     QApplication, QDialog
 )
-from PyQt6.QtCore import Qt, pyqtSignal, QThread, QSize, QTimer, QEvent, QPoint, QUrl
+from PyQt6.QtCore import Qt, pyqtSignal, QThread, QSize, QTimer, QPoint, QUrl
 from PyQt6.QtGui import QPixmap, QIcon, QAction, QPainter, QColor, QBrush, QPen, QPolygon, QDesktopServices
 from limo_project import __version__
 from limo_project.engine.database import DatabaseManager
-from limo_project.engine.gallery import PAGE_SIZE, get_gallery_page
-from limo_project.engine.indexing import scan_library
+from limo_project.engine.gallery import PAGE_SIZE, get_gallery_page, read_disk_thumbnail
+from limo_project.engine.indexing import path_key, scan_library
+from limo_project.engine.windows_startup import WindowsStartup
+from limo_project.ui.library_dialogs import ScanReportDialog, SettingsDialog, report_summary
+from limo_project.ui.photo_viewer import PhotoViewer
 from limo_project.engine.vision_core import (
     load_and_downscale_image,
     extract_faces_and_embeddings,
@@ -42,12 +47,13 @@ logger = logging.getLogger(__name__)
 
 
 class IndexThread(QThread):
-    progress = pyqtSignal(int, int, int, int, int)
+    progress = pyqtSignal(int, int, int, int, int, int, int, int)
 
-    def __init__(self, directory, db_manager, parent=None):
+    def __init__(self, directory, db_manager, parent=None, *, retry_issues=False):
         super().__init__(parent)
         self.directory = directory
         self.db = db_manager
+        self.retry_issues = retry_issues
         self.summary = None
         self.error = None
         self._state = Condition()
@@ -75,7 +81,9 @@ class IndexThread(QThread):
 
     def run(self):
         try:
-            self.summary = scan_library(self.directory, self.db, self.checkpoint, self.progress.emit)
+            self.summary = scan_library(
+                self.directory, self.db, self.checkpoint, self.progress.emit, retry_issues=self.retry_issues
+            )
         except Exception as exc:
             logger.exception("Library scan failed")
             self.error = str(exc)
@@ -93,6 +101,23 @@ class GalleryThread(QThread):
             self.page = get_gallery_page(self.db, *self.request)
         except Exception:
             logger.exception("Unable to load gallery page")
+
+
+class ThumbnailThread(QThread):
+    loaded = pyqtSignal(int, str, bytes)
+
+    def __init__(self, generation, paths, parent):
+        super().__init__(parent)
+        self.generation = generation
+        self.paths = paths
+
+    def run(self):
+        for path in self.paths:
+            if self.isInterruptionRequested():
+                return
+            thumbnail = read_disk_thumbnail(path)
+            if thumbnail:
+                self.loaded.emit(self.generation, path, thumbnail)
 
 
 class ImageDropZone(QLabel):
@@ -147,6 +172,13 @@ class ImageDropZone(QLabel):
     def mousePressEvent(self, event):
         if event.button() == Qt.MouseButton.LeftButton:
             self.clicked.emit()
+
+    def keyPressEvent(self, event):
+        if event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter, Qt.Key.Key_Space):
+            self.clicked.emit()
+            event.accept()
+            return
+        super().keyPressEvent(event)
 
     def reset_style(self):
         self.setStyleSheet("""
@@ -249,12 +281,13 @@ class FolderTile(QWidget):
         self.icon_label.setPixmap(pixmap)
 
         self.name_label = QLabel(name, self)
+        self.name_label.setTextFormat(Qt.TextFormat.PlainText)
         self.name_label.setStyleSheet("font-weight: bold; color: #ffffff; font-size: 12px;")
         self.name_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         metrics = self.name_label.fontMetrics()
         self.name_label.setText(metrics.elidedText(name, Qt.TextElideMode.ElideRight, 140))
 
-        self.count_label = QLabel(f"{file_count} items", self)
+        self.count_label = QLabel(f"{file_count:,} photos" if file_count is not None else "Open folder", self)
         self.count_label.setStyleSheet("color: #a0a0b0; font-size: 11px;")
         self.count_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
@@ -403,31 +436,22 @@ class UserGuideDialog(QDialog):
         content_layout.setSpacing(12)
         
         guide_text = """
-<h3>🔑 Core Operations</h3>
-<p><b>1. Select Folder:</b> Click <i>Setup -> Select Media Folder...</i> to choose a directory. LIMO starts indexing and auto-categorizing photos in the background thread.</p>
-<p><b>2. Live Sync Dashboard:</b> View scan progress, <b>Pause</b>, or <b>Cancel</b> via the compact bar at the top of the interface.</p>
-
-<h3>📂 Grid Navigation</h3>
-<p><b>1. View Modes:</b> Toggle between the flat <b>Library</b> list and yellow <b>Folders</b> directory group view using the header pills.</p>
-<p><b>2. Subfolder Navigation:</b> Double-click yellow folder cards to open subdirectories. Double-click the <i>.. (Up One Level)</i> card to go back.</p>
-<p><b>3. Sorting:</b> Use the sort dropdown to arrange media by Date (Newest/Oldest) or File Name (A-Z/Z-A).</p>
-
-<h3>🧠 Multi-Photo Selection</h3>
-<p><b>1. Selection:</b> Left-click image cards to toggle selection. Selected photos display a glowing purple outline. The left panel shows the active selection count.</p>
-<p><b>2. Bulk Categorize:</b> Right-click any selected card, select <i>Change Category</i>, and select a target. This updates all selected items simultaneously and retrains the model.</p>
-<p><b>3. Quick Select:</b> Right-clicking an unselected card clears other choices and focuses only on that item.</p>
-
-<h3>🔎 Facial Search & Feedback</h3>
-<p><b>1. Drag & Drop Search:</b> Drag a face image into the <i>Facial Search</i> box (or click to browse). Use the slider to adjust Strictness Tolerance.</p>
-<p><b>2. Training the Model (👍/👎):</b> Tiles with lower match confidence show thumbs up/down icons:
-<ul>
-  <li>Click 👍 to add the face to the reference cluster, helping the model learn different angles and lighting.</li>
-  <li>Click 👎 to blacklist the face, removing it from results.</li>
-</ul>
-</p>
-
-<h3>🔄 Reinforcement Overrides</h3>
-<p>Changing an auto-classified category of an image teaches the classifier. Normalizing key properties (face counts, textures, text lines, sky percentages, and color distributions), the model dynamically adjusts candidate boundaries, correcting similar photos instantly!</p>
+<h3>Open and browse photos</h3>
+<p>Choose a folder to see its photos and subfolders in <b>Browse Disk</b> while the index runs.
+Double-click a photo to open the viewer. Use the left and right arrow keys to move between photos on that page.</p>
+<p><b>Library</b> shows indexed photos from all folders. <b>Folders</b> groups indexed photos by location.
+Use the filename filter and sort control to narrow the view.</p>
+<h3>Scan and review issues</h3>
+<p>The progress bar shows how many photos have been checked after discovery. Pause holds the bar in place,
+and Stop keeps completed work. Open <b>Scan Report</b> to review paths and reasons or retry failed items.</p>
+<h3>Search faces and organize photos</h3>
+<p>Drop a reference photo into <b>Face search</b> or click the drop zone to choose it. Higher match tolerance
+includes more possible matches. Use the feedback controls on lower-confidence results to confirm or reject a match.</p>
+<p>Click indexed photos to select them. Right-click a selected photo to change the category for the selection.
+Manual categories also help LIMO classify similar photos.</p>
+<h3>Keep LIMO in the tray</h3>
+<p>The close button keeps LIMO running in the tray by default. Use <b>Quit LIMO</b> to exit.
+Open <b>Settings</b> to change this behavior, choose a scan interval, or enable launch at Windows sign-in.</p>
 """
         
         lbl_content = QLabel(guide_text, self)
@@ -535,11 +559,13 @@ class ImageTile(QWidget):
     selectionChanged = pyqtSignal(str, bool)     # file_path, is_selected
     rightClicked = pyqtSignal(str)              # file_path
 
-    def __init__(self, file_path, name, category, thumbnail_blob, distance=None, embedding_id=None, is_selected=False, parent=None):
+    def __init__(self, file_path, name, category, thumbnail_blob, distance=None, embedding_id=None,
+                 is_selected=False, parent=None, *, disk_only=False):
         super().__init__(parent)
         self.file_path = file_path
         self.embedding_id = embedding_id
         self.is_selected = is_selected
+        self.disk_only = disk_only
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
         
         self.has_feedback = (distance is not None and distance > 0.40 and embedding_id is not None)
@@ -560,17 +586,10 @@ class ImageTile(QWidget):
         self.img_label.setStyleSheet("background-color: #0c0c0e; border-radius: 4px; border: 1px solid #1a1a20;")
 
         if thumbnail_blob:
-            pixmap = QPixmap()
-            pixmap.loadFromData(thumbnail_blob)
-            scaled_pixmap = pixmap.scaled(
-                148, 120,
-                Qt.AspectRatioMode.KeepAspectRatio,
-                Qt.TransformationMode.SmoothTransformation
-            )
-            self.img_label.setPixmap(scaled_pixmap)
+            self.set_thumbnail(thumbnail_blob)
         else:
-            self.img_label.setText("No Thumbnail")
-            self.img_label.setStyleSheet("background-color: #0c0c0e; color: #505060; border-radius: 4px;")
+            self.img_label.setText("Preview unavailable")
+            self.img_label.setStyleSheet("background-color: #0c0c0e; color: #a0a0b0; border-radius: 4px;")
 
         self.name_label = QLabel(name, self)
         self.name_label.setToolTip(file_path)
@@ -655,6 +674,13 @@ class ImageTile(QWidget):
         self.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.customContextMenuRequested.connect(self.show_context_menu)
 
+    def set_thumbnail(self, thumbnail):
+        pixmap = QPixmap()
+        if pixmap.loadFromData(thumbnail):
+            self.img_label.setPixmap(pixmap.scaled(
+                148, 120, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation
+            ))
+
     def update_style(self):
         if self.is_selected:
             self.setStyleSheet("""
@@ -682,11 +708,11 @@ class ImageTile(QWidget):
         self.update_style()
 
     def mousePressEvent(self, event):
-        if event.button() == Qt.MouseButton.LeftButton:
+        if not self.disk_only and event.button() == Qt.MouseButton.LeftButton:
             # Toggle selection
             self.setSelected(not self.is_selected)
             self.selectionChanged.emit(self.file_path, self.is_selected)
-        elif event.button() == Qt.MouseButton.RightButton:
+        elif not self.disk_only and event.button() == Qt.MouseButton.RightButton:
             self.rightClicked.emit(self.file_path)
         super().mousePressEvent(event)
 
@@ -714,23 +740,31 @@ class ImageTile(QWidget):
         open_action.triggered.connect(lambda: self.doubleClicked.emit(self.file_path))
         menu.addAction(open_action)
         
-        cat_menu = QMenu("Change Category", menu)
-        cat_menu.setStyleSheet(menu.styleSheet())
+        original_action = QAction("Open Original", menu)
+        original_action.triggered.connect(lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(self.file_path)))
+        menu.addAction(original_action)
+        if not self.disk_only:
+            cat_menu = QMenu("Change Category", menu)
+            cat_menu.setStyleSheet(menu.styleSheet())
         
-        categories = ["Portrait", "Couple", "Group", "Landscape", "Documents", "Uncategorized"]
-        for cat in categories:
-            act = QAction(cat, self)
-            act.triggered.connect(lambda checked, c=cat: self.categoryChanged.emit(self.file_path, c))
-            cat_menu.addAction(act)
+            categories = ["Portrait", "Couple", "Group", "Landscape", "Documents", "Uncategorized"]
+            for cat in categories:
+                act = QAction(cat, self)
+                act.triggered.connect(lambda checked, c=cat: self.categoryChanged.emit(self.file_path, c))
+                cat_menu.addAction(act)
             
-        menu.addMenu(cat_menu)
+            menu.addMenu(cat_menu)
         menu.exec(self.mapToGlobal(pos))
 
 
 class MainWindow(QMainWindow):
-    def __init__(self, db_path):
+    def __init__(self, db_path, startup=None):
         super().__init__()
         self.db = DatabaseManager(db_path)
+        self.startup = startup or WindowsStartup()
+        self.close_to_tray = self.db.get_setting("close_to_tray", "1") == "1"
+        self.scan_minutes = int(self.db.get_setting("scan_minutes", "3"))
+        self.tray_tip_shown = False
         CategoryClassifier.train_model(self.db)
         self.index_thread = None
         self.ref_embedding = None
@@ -738,9 +772,16 @@ class MainWindow(QMainWindow):
         self.selected_directory = self.db.get_selected_directory()
         self.pending_folder_scan = False
         self.closing = False
-        self.exit_from_tray = False
+        self.quit_requested = False
         self.scan_refresh_count = 0
         self.gallery_thread = None
+        self.thumbnail_thread = None
+        self.pending_thumbnails = None
+        self.thumbnail_generation = 0
+        self.disk_tiles = {}
+        self.disk_images = {}
+        self.browse_folder = self.selected_directory
+        self.last_scan_progress = None
         self.pending_gallery = None
         self.gallery_page = 0
         self.gallery_total = 0
@@ -767,7 +808,8 @@ class MainWindow(QMainWindow):
 
         self.setWindowTitle("Local Intelligent Media Organizer (LIMO)")
         self.setWindowIcon(QIcon(get_icon_path()))
-        self.resize(1100, 750)
+        self.resize(1240, 810)
+        self.setMinimumSize(900, 570)
         
         self.setup_styles()
         self.init_menu()
@@ -778,8 +820,9 @@ class MainWindow(QMainWindow):
 
         self.auto_sync_timer = QTimer(self)
         self.auto_sync_timer.timeout.connect(self.trigger_auto_sync)
-        self.auto_sync_timer.start(180000)
-        if self.selected_directory:
+        self.configure_auto_sync()
+        self.update_library_controls()
+        if self.selected_directory and self.scan_minutes:
             QTimer.singleShot(0, self.trigger_auto_sync)
 
     def setup_styles(self):
@@ -788,11 +831,11 @@ class MainWindow(QMainWindow):
                 background-color: #121216;
             }
             QWidget {
-                font-family: 'Segoe UI', -apple-system, sans-serif;
+                font-family: "Segoe UI", "Arial", sans-serif;
                 color: #e0e0e6;
                 font-size: 13px;
             }
-            QFrame#ControlPanel, QFrame#ResultsPanel {
+            QFrame#ControlPanel, QFrame#ResultsPanel, QFrame#LibraryHeader {
                 background-color: #1a1a20;
                 border: 1px solid #272733;
                 border-radius: 8px;
@@ -818,6 +861,17 @@ class MainWindow(QMainWindow):
             QPushButton:hover {
                 background-color: #4b4b5c;
             }
+            QLabel#LibraryTitle { font-size: 22px; font-weight: 600; color: #f2efff; }
+            QLabel#Muted, QLabel#EmptyState { color: #b9b8ca; }
+            QLabel#EmptyState { padding: 20px; font-size: 15px; }
+            QPushButton#PrimaryButton { background-color: #6955d7; }
+            QPushButton#PrimaryButton:hover { background-color: #7763e6; }
+            QPushButton:disabled { background-color: #242430; color: #9292a5; }
+            QPushButton:focus { border: 1px solid #b5a8ff; }
+            QTableWidget { background-color: #17171e; alternate-background-color: #262635;
+                           gridline-color: #37374a; selection-background-color: #5242a4; }
+            QHeaderView::section { background-color: #29293a; color: #f0edf9; padding: 6px; }
+            QDialog { background-color: #1a1a20; }
             QPushButton:pressed {
                 background-color: #272733;
             }
@@ -895,21 +949,24 @@ class MainWindow(QMainWindow):
 
     def init_menu(self):
         menubar = self.menuBar()
-        setup_menu = menubar.addMenu("Setup")
-
-        select_folder_action = QAction("Select Media Folder...", self)
-        select_folder_action.triggered.connect(self.browse_directory)
-        setup_menu.addAction(select_folder_action)
-
-        clear_cache_action = QAction("Clear Index Cache...", self)
-        clear_cache_action.triggered.connect(self.clear_index_data)
-        setup_menu.addAction(clear_cache_action)
-
-        setup_menu.addSeparator()
-
-        exit_action = QAction("Exit", self)
-        exit_action.triggered.connect(self.close)
-        setup_menu.addAction(exit_action)
+        library_menu = menubar.addMenu("&Library")
+        self.select_folder_action = library_menu.addAction("Choose Folder...")
+        self.select_folder_action.setShortcut("Ctrl+O")
+        self.select_folder_action.triggered.connect(self.browse_directory)
+        self.scan_action = library_menu.addAction("Scan Now")
+        self.scan_action.setShortcut("F5")
+        self.scan_action.triggered.connect(lambda: self.start_indexing())
+        self.report_action = library_menu.addAction("Scan Report...")
+        self.report_action.triggered.connect(self.show_scan_report)
+        library_menu.addSeparator()
+        settings_action = library_menu.addAction("Settings...")
+        settings_action.setShortcut("Ctrl+,")
+        settings_action.triggered.connect(self.show_settings)
+        library_menu.addAction("Reset Library Index...", self.clear_index_data)
+        library_menu.addSeparator()
+        quit_action = library_menu.addAction("Quit LIMO")
+        quit_action.setShortcut("Ctrl+Q")
+        quit_action.triggered.connect(self.exit_application)
 
         # Help & User Guide Menu
         help_menu = menubar.addMenu("Help")
@@ -932,7 +989,35 @@ class MainWindow(QMainWindow):
         main_layout.setContentsMargins(15, 15, 15, 15)
         main_layout.setSpacing(12)
 
-        # Sync Dashboard layout (Progress + Pause + Cancel)
+        library_header = QFrame()
+        library_header.setObjectName("LibraryHeader")
+        header = QHBoxLayout(library_header)
+        header.setContentsMargins(14, 9, 14, 9)
+        location = QVBoxLayout()
+        location.setSpacing(2)
+        self.library_title = QLabel("Photo Library")
+        self.library_title.setObjectName("LibraryTitle")
+        self.library_path = QLabel()
+        self.library_path.setTextFormat(Qt.TextFormat.PlainText)
+        self.library_path.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        self.library_path.setWordWrap(True)
+        self.library_path.setObjectName("Muted")
+        location.addWidget(self.library_title)
+        location.addWidget(self.library_path)
+        header.addLayout(location, 1)
+        choose_folder = QPushButton("Choose Folder")
+        choose_folder.clicked.connect(self.browse_directory)
+        header.addWidget(choose_folder)
+        self.scan_now_button = QPushButton("Scan Now")
+        self.scan_now_button.setObjectName("PrimaryButton")
+        self.scan_now_button.clicked.connect(lambda: self.start_indexing())
+        header.addWidget(self.scan_now_button)
+        settings = QPushButton("Settings")
+        settings.clicked.connect(self.show_settings)
+        header.addWidget(settings)
+        main_layout.addWidget(library_header)
+
+        # The scan dashboard is shown while work is active.
         self.sync_dashboard = QWidget(self)
         self.sync_dashboard.setVisible(False)
         sync_layout = QHBoxLayout(self.sync_dashboard)
@@ -958,7 +1043,7 @@ class MainWindow(QMainWindow):
         self.btn_pause_sync.clicked.connect(self.toggle_pause_sync)
         sync_layout.addWidget(self.btn_pause_sync)
 
-        self.btn_cancel_sync = QPushButton("Cancel", self)
+        self.btn_cancel_sync = QPushButton("Stop", self)
         self.btn_cancel_sync.setStyleSheet("""
             QPushButton {
                 background-color: #c0392b;
@@ -971,7 +1056,7 @@ class MainWindow(QMainWindow):
         self.btn_cancel_sync.clicked.connect(self.cancel_sync)
         sync_layout.addWidget(self.btn_cancel_sync)
 
-        self.sync_dashboard.setFixedHeight(45)
+        self.sync_dashboard.setMinimumHeight(45)
         main_layout.addWidget(self.sync_dashboard, 0)
 
         splitter = QSplitter(Qt.Orientation.Horizontal, self)
@@ -979,18 +1064,19 @@ class MainWindow(QMainWindow):
         # Left Panel - Search Control Core
         left_panel = QFrame(self)
         left_panel.setObjectName("ControlPanel")
-        left_panel.setFixedWidth(280)
+        left_panel.setFixedWidth(245)
         left_layout = QVBoxLayout(left_panel)
         left_layout.setContentsMargins(15, 15, 15, 15)
-        left_layout.setSpacing(15)
+        left_layout.setSpacing(10)
 
-        lbl_search_header = QLabel("FACIAL SEARCH", self)
+        lbl_search_header = QLabel("Face search", self)
         lbl_search_header.setStyleSheet("font-weight: bold; font-size: 14px; color: #6c5ce7;")
         left_layout.addWidget(lbl_search_header)
 
-        left_layout.addWidget(QLabel("Reference Face Image:", self))
         self.drop_zone = ImageDropZone(self)
-        self.drop_zone.setFixedHeight(180)
+        self.drop_zone.setFixedHeight(144)
+        self.drop_zone.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        self.drop_zone.setAccessibleName("Choose a reference face photo")
         self.drop_zone.fileDropped.connect(self.load_reference_image)
         self.drop_zone.clicked.connect(self.select_reference_image)
         left_layout.addWidget(self.drop_zone)
@@ -1000,10 +1086,12 @@ class MainWindow(QMainWindow):
         self.btn_clear_face.clicked.connect(self.clear_reference_image)
         left_layout.addWidget(self.btn_clear_face)
 
-        self.lbl_tolerance = QLabel("Strictness Tolerance: 0.55", self)
+        self.lbl_tolerance = QLabel("Match tolerance (0.55)", self)
         left_layout.addWidget(self.lbl_tolerance)
         
         self.slider_tolerance = QSlider(Qt.Orientation.Horizontal, self)
+        self.slider_tolerance.setAccessibleName("Face match tolerance")
+        self.slider_tolerance.setToolTip("Higher tolerance includes more possible matches.")
         self.slider_tolerance.setRange(5, 100)
         self.slider_tolerance.setValue(55)
         self.slider_tolerance.valueChanged.connect(self.on_tolerance_changed)
@@ -1011,13 +1099,17 @@ class MainWindow(QMainWindow):
 
         left_layout.addStretch()
         
-        self.status_label = QLabel("Setup a folder using 'Setup -> Select Media Folder...' to begin.", self)
+        self.status_label = QLabel("", self)
+        self.status_label.setObjectName("Muted")
         self.status_label.setStyleSheet("color: #a0a0b0; font-size: 11px;")
         self.status_label.setWordWrap(True)
         left_layout.addWidget(self.status_label)
         self.scan_status_label = QLabel(self)
         self.scan_status_label.setWordWrap(True)
         left_layout.addWidget(self.scan_status_label)
+        self.report_button = QPushButton("Scan Report")
+        self.report_button.clicked.connect(self.show_scan_report)
+        left_layout.addWidget(self.report_button)
 
         splitter.addWidget(left_panel)
 
@@ -1038,14 +1130,19 @@ class MainWindow(QMainWindow):
         self.category_layout.setContentsMargins(0, 0, 0, 0)
         self.category_layout.setSpacing(8)
         self.setup_category_filters()
-        header_controls_layout.addWidget(self.category_container)
+        self.filename_filter = QLineEdit()
+        self.filename_filter.setPlaceholderText("Filter by filename")
+        self.filename_filter.setClearButtonEnabled(True)
+        self.filename_filter.setAccessibleName("Filter photos by filename")
+        self.filename_timer = QTimer(self)
+        self.filename_timer.setSingleShot(True)
+        self.filename_timer.timeout.connect(self.trigger_search)
+        self.filename_filter.textChanged.connect(lambda: self.filename_timer.start(200))
+        header_controls_layout.addWidget(self.filename_filter, 1)
 
         self.lbl_grid_loading = QLabel(self)
         self.lbl_grid_loading.setStyleSheet("color: #8a7df0; font-weight: bold; font-size: 12px; margin-left: 10px;")
         self.lbl_grid_loading.setVisible(False)
-        header_controls_layout.addWidget(self.lbl_grid_loading)
-
-        header_controls_layout.addStretch()
 
         # Sorting ComboBox Selector
         self.combo_sort = QComboBox(self)
@@ -1073,22 +1170,49 @@ class MainWindow(QMainWindow):
         self.btn_view_folder.clicked.connect(self.set_folder_view_mode)
         self.view_mode_group.addButton(self.btn_view_folder)
         header_controls_layout.addWidget(self.btn_view_folder)
+        self.btn_view_disk = ViewModePill("Browse Disk", self)
+        self.btn_view_disk.clicked.connect(self.set_disk_view_mode)
+        self.view_mode_group.addButton(self.btn_view_disk)
+        header_controls_layout.addWidget(self.btn_view_disk)
 
         right_layout.addLayout(header_controls_layout)
+        right_layout.addWidget(self.category_container)
+        disk_nav = QHBoxLayout()
+        self.disk_up_button = QPushButton("Up")
+        self.disk_up_button.clicked.connect(self.browse_up)
+        self.disk_up_button.hide()
+        disk_nav.addWidget(self.disk_up_button)
+        self.disk_path_label = QLabel()
+        self.disk_path_label.setTextFormat(Qt.TextFormat.PlainText)
+        self.disk_path_label.setWordWrap(True)
+        self.disk_path_label.setObjectName("Muted")
+        self.disk_path_label.hide()
+        disk_nav.addWidget(self.disk_path_label, 1)
+        right_layout.addLayout(disk_nav)
 
         # Scroll Area
         self.scroll_area = QScrollArea(self)
         self.scroll_area.setWidgetResizable(True)
+        self.empty_label = QLabel()
+        self.empty_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.empty_label.setWordWrap(True)
+        self.empty_label.setObjectName("EmptyState")
+        self.empty_label.hide()
+        right_layout.addWidget(self.empty_label, 1)
         
         self.grid_widget = QWidget(self)
         self.grid_widget.setStyleSheet("background-color: transparent;")
         self.grid_layout = QGridLayout(self.grid_widget)
         self.grid_layout.setSpacing(12)
+        self.grid_layout.setAlignment(Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft)
         self.grid_layout.setContentsMargins(5, 5, 5, 5)
         
         self.scroll_area.setWidget(self.grid_widget)
-        right_layout.addWidget(self.scroll_area)
+        right_layout.addWidget(self.scroll_area, 1)
         page_controls = QHBoxLayout()
+        self.gallery_count_label = QLabel()
+        page_controls.addWidget(self.gallery_count_label)
+        page_controls.addWidget(self.lbl_grid_loading)
         page_controls.addStretch()
         self.previous_page_button = QPushButton("Previous", self)
         self.previous_page_button.clicked.connect(lambda: self.change_gallery_page(-1))
@@ -1104,7 +1228,7 @@ class MainWindow(QMainWindow):
 
         splitter.addWidget(right_panel)
         
-        splitter.setSizes([280, 820])
+        splitter.setSizes([245, 995])
         main_layout.addWidget(splitter, 1)
 
     def setup_category_filters(self):
@@ -1145,12 +1269,39 @@ class MainWindow(QMainWindow):
     def set_library_view_mode(self):
         self.view_mode = "library"
         self.current_folder = None
+        self.update_view_controls()
         self.trigger_search()
 
     def set_folder_view_mode(self):
         self.view_mode = "folder"
         self.current_folder = None
+        self.update_view_controls()
         self.trigger_search()
+
+    def set_disk_view_mode(self):
+        if not self.selected_directory:
+            return
+        self.view_mode = "browse"
+        self.btn_view_disk.setChecked(True)
+        self.update_view_controls()
+        self.trigger_search()
+
+    def update_view_controls(self):
+        disk = self.view_mode == "browse"
+        self.category_container.setVisible(not disk)
+        self.disk_path_label.setVisible(disk)
+        self.disk_up_button.setVisible(disk)
+        self.disk_path_label.setText(self.browse_folder if disk else "")
+        self.disk_up_button.setEnabled(disk and path_key(self.browse_folder) != path_key(self.selected_directory))
+
+    def enter_disk_folder(self, path):
+        self.browse_folder = path
+        self.update_view_controls()
+        self.trigger_search()
+
+    def browse_up(self):
+        if self.browse_folder and path_key(self.browse_folder) != path_key(self.selected_directory):
+            self.enter_disk_folder(os.path.dirname(os.path.normpath(self.browse_folder)))
 
     def enter_folder(self, path):
         self.current_folder = path
@@ -1161,63 +1312,136 @@ class MainWindow(QMainWindow):
         self.trigger_search()
 
     def init_system_tray(self):
-        self.tray_icon = QSystemTrayIcon(self)
-        self.tray_icon.setIcon(QIcon(get_icon_path()))
-        self.tray_icon.setToolTip("Local Intelligent Media Organizer (LIMO)")
-
-        tray_menu = QMenu()
-        restore_action = QAction("Restore LIMO", self)
-        restore_action.triggered.connect(self.restore_from_tray)
-        tray_menu.addAction(restore_action)
-
-        exit_action = QAction("Exit", self)
-        exit_action.triggered.connect(self.exit_application)
-        tray_menu.addAction(exit_action)
-
-        self.tray_icon.setContextMenu(tray_menu)
+        self.tray_icon = QSystemTrayIcon(QIcon(get_icon_path()), self)
+        self.tray_icon.setToolTip("LIMO Photo Library")
+        self.tray_menu = QMenu(self)
+        self.tray_menu.addAction("Open LIMO", self.restore_from_tray)
+        self.tray_menu.addAction("Scan Now", lambda: self.start_indexing())
+        self.tray_menu.addAction("Scan Report...", self.show_scan_report)
+        self.tray_menu.addAction("Settings...", self.show_settings)
+        self.tray_menu.addSeparator()
+        self.tray_menu.addAction("Quit LIMO", self.exit_application)
+        self.tray_icon.setContextMenu(self.tray_menu)
         self.tray_icon.activated.connect(self.on_tray_icon_activated)
-        self.tray_icon.show()
+        if QSystemTrayIcon.isSystemTrayAvailable():
+            self.tray_icon.show()
+
+    def tray_available(self):
+        return self.tray_icon.isVisible() and QSystemTrayIcon.isSystemTrayAvailable()
 
     def on_tray_icon_activated(self, reason):
         if reason == QSystemTrayIcon.ActivationReason.DoubleClick:
             self.restore_from_tray()
 
     def restore_from_tray(self):
-        self.showNormal()
-        self.activateWindow()
+        if not self.closing:
+            if self.isMinimized():
+                self.showNormal()
+            else:
+                self.show()
+            self.raise_()
+            self.activateWindow()
 
     def exit_application(self):
-        self.exit_from_tray = True
+        self.quit_requested = True
         self.close()
 
-    def changeEvent(self, event):
-        if event.type() == QEvent.Type.WindowStateChange:
-            if self.isMinimized():
-                self.hide()
-                self.tray_icon.showMessage(
-                    "LIMO Minimized",
-                    "LIMO is indexing and searching in the background.",
-                    QSystemTrayIcon.MessageIcon.Information,
-                    2000
-                )
-                event.accept()
-                return
-        super().changeEvent(event)
-
     def closeEvent(self, event):
+        if not self.quit_requested and not self.closing and self.close_to_tray and self.tray_available():
+            event.ignore()
+            self.hide()
+            if not self.tray_tip_shown:
+                self.tray_tip_shown = True
+                self.tray_icon.showMessage("LIMO is still running", "Use the tray icon to reopen or quit LIMO.")
+            return
         self.closing = True
         self.auto_sync_timer.stop()
         self.live_refresh_timer.stop()
         if self.index_thread is not None:
             self.index_thread.stop()
-            self.sync_status_label.setText("Finishing the current scan work before exiting...")
-        if self.index_thread is not None or self.gallery_thread is not None:
+            self.sync_status_label.setText("Saving scan progress before quitting...")
+        if self.thumbnail_thread is not None:
+            self.thumbnail_thread.requestInterruption()
+        if self.index_thread is not None or self.gallery_thread is not None or self.thumbnail_thread is not None:
             event.ignore()
             return
         self.tray_icon.hide()
         event.accept()
-        if self.exit_from_tray:
+        if self.quit_requested or not QApplication.instance().quitOnLastWindowClosed():
             QTimer.singleShot(0, QApplication.instance().quit)
+
+    def configure_auto_sync(self):
+        if self.scan_minutes:
+            self.auto_sync_timer.start(self.scan_minutes * 60_000)
+        else:
+            self.auto_sync_timer.stop()
+
+    def update_library_controls(self):
+        directory = self.selected_directory
+        self.library_path.setText(directory or "Choose a folder to add photos.")
+        self.library_path.setToolTip(directory)
+        self.scan_now_button.setEnabled(bool(directory) and self.index_thread is None)
+        self.scan_action.setEnabled(self.scan_now_button.isEnabled())
+        self.report_button.setEnabled(bool(directory))
+        self.report_action.setEnabled(bool(directory))
+        self.btn_view_disk.setEnabled(bool(directory))
+        if directory:
+            report = self.db.get_scan_report(path_key(directory))
+            count = len(self.db.get_scan_issues(path_key(directory)))
+            self.report_button.setText(f"Scan Report ({count:,})" if count else "Scan Report")
+            if report:
+                self.scan_status_label.setText(report_summary(report))
+        else:
+            self.report_button.setText("Scan Report")
+            self.scan_status_label.clear()
+
+    def show_scan_report(self):
+        if not self.selected_directory:
+            return
+        directory = self.selected_directory
+        key = path_key(directory)
+        if not self.isVisible():
+            self.restore_from_tray()
+        dialog = ScanReportDialog(self, directory, self.db.get_scan_report(key),
+                                  self.db.get_scan_issues(key), self.index_thread is not None)
+        dialog.exec()
+        if dialog.retry_requested and directory == self.selected_directory:
+            self.start_indexing(retry_issues=True)
+
+    def show_settings(self):
+        if not self.isVisible():
+            self.restore_from_tray()
+        try:
+            startup_enabled = self.startup.enabled()
+            startup_available = self.startup.available
+        except OSError as exc:
+            logger.warning("Could not read startup preference: %s", exc)
+            startup_enabled = startup_available = False
+        dialog = SettingsDialog(
+            self, close_to_tray=self.close_to_tray, scan_minutes=self.scan_minutes,
+            startup_enabled=startup_enabled, startup_available=startup_available,
+            data_directory=Path(self.db.db_path).resolve().parent,
+        )
+        if dialog.exec() != QDialog.DialogCode.Accepted:
+            return
+        close_to_tray = dialog.close_to_tray.isChecked()
+        minutes = dialog.scan_interval.currentData()
+        startup_changed = startup_available and dialog.startup.isChecked() != startup_enabled
+        try:
+            if startup_changed:
+                self.startup.set_enabled(dialog.startup.isChecked())
+            self.db.set_settings({"close_to_tray": str(int(close_to_tray)), "scan_minutes": str(minutes)})
+        except (OSError, sqlite3.Error) as exc:
+            if startup_changed:
+                try:
+                    self.startup.set_enabled(startup_enabled)
+                except OSError:
+                    logger.exception("Could not restore the earlier startup preference")
+            QMessageBox.warning(self, "Could not save settings", str(exc))
+            return
+        self.close_to_tray = close_to_tray
+        self.scan_minutes = minutes
+        self.configure_auto_sync()
 
     def browse_directory(self):
         directory = QFileDialog.getExistingDirectory(
@@ -1232,19 +1456,24 @@ class MainWindow(QMainWindow):
             QMessageBox.warning(self, "Could not save library folder", str(exc))
             return
         self.selected_directory = directory
-        self.start_indexing()
+        self.browse_folder = directory
+        self.update_library_controls()
+        self.set_disk_view_mode()
+        self.start_indexing(replace_current=True)
 
     def trigger_auto_sync(self):
         if self.selected_directory and self.index_thread is None and not self.closing:
             self.start_indexing()
 
-    def start_indexing(self):
+    def start_indexing(self, *, retry_issues=False, replace_current=False):
         if not self.selected_directory or self.closing:
             return
-        self.pending_folder_scan = self.index_thread is not None
-        if self.pending_folder_scan:
-            self.index_thread.stop()
+        if self.index_thread is not None:
+            if replace_current:
+                self.pending_folder_scan = True
+                self.index_thread.stop()
             return
+        self.pending_folder_scan = False
         self.scan_refresh_count = 0
         self.scan_status_label.clear()
         self.sync_dashboard.show()
@@ -1252,9 +1481,11 @@ class MainWindow(QMainWindow):
         self.btn_pause_sync.setText("Pause")
         self.btn_pause_sync.setEnabled(True)
         self.btn_cancel_sync.setEnabled(True)
-        self.sync_status_label.setText(f"Checking {self.selected_directory}...")
+        self.sync_status_label.setText("Retrying failed items..." if retry_issues else "Checking the library...")
+        self.scan_now_button.setEnabled(False)
+        self.scan_action.setEnabled(False)
 
-        self.index_thread = IndexThread(self.selected_directory, self.db, self)
+        self.index_thread = IndexThread(self.selected_directory, self.db, self, retry_issues=retry_issues)
         self.index_thread.progress.connect(self.on_index_step)
         self.index_thread.finished.connect(self.on_index_finished)
         self.index_thread.start()
@@ -1265,7 +1496,17 @@ class MainWindow(QMainWindow):
         paused = not self.index_thread.paused
         self.index_thread.set_paused(paused)
         self.btn_pause_sync.setText("Resume" if paused else "Pause")
-        self.sync_status_label.setText("Scan paused." if paused else "Checking for changes...")
+        if paused:
+            if self.progress_bar.maximum() == 0:
+                self.progress_bar.setRange(0, 100)
+                self.progress_bar.setValue(0)
+                self.progress_bar.setFormat("Paused")
+            self.sync_status_label.setText("Scan paused. Completed work is saved.")
+        elif self.last_scan_progress:
+            self.on_index_step(*self.last_scan_progress)
+        else:
+            self.progress_bar.setRange(0, 0)
+            self.sync_status_label.setText("Discovering photos...")
 
     def cancel_sync(self):
         self.pending_folder_scan = False
@@ -1273,6 +1514,10 @@ class MainWindow(QMainWindow):
             self.btn_pause_sync.setEnabled(False)
             self.btn_cancel_sync.setEnabled(False)
             self.index_thread.stop()
+            if self.progress_bar.maximum() == 0:
+                self.progress_bar.setRange(0, 100)
+                self.progress_bar.setValue(0)
+                self.progress_bar.setFormat("Stopping")
             self.sync_status_label.setText("Stopping the scan...")
 
     def show_user_guide_dialog(self):
@@ -1283,20 +1528,29 @@ class MainWindow(QMainWindow):
         dialog = AboutDialog(self)
         dialog.exec()
 
-    def on_index_step(self, processed, updated, unchanged, failed, changed):
+    def on_index_step(self, processed, updated, unchanged, failed, changed, previews, discovered, total):
+        self.last_scan_progress = (processed, updated, unchanged, failed, changed, previews, discovered, total)
         if self.closing or self.index_thread is None or self.index_thread.paused:
             return
         if self.btn_cancel_sync.isEnabled():
-            self.sync_status_label.setText(
-                f"Checked {processed:,} | Indexed {updated:,} | Unchanged {unchanged:,} | Failed {failed:,}"
-            )
+            if total < 0:
+                self.progress_bar.setRange(0, 0)
+                self.sync_status_label.setText(f"Discovering photos... {discovered:,} found")
+            else:
+                self.progress_bar.setRange(0, 100)
+                self.progress_bar.setFormat("%p%")
+                self.progress_bar.setValue(min(100, int(processed * 100 / total)) if total else 100)
+                self.sync_status_label.setText(
+                    f"{processed:,} of {total:,} checked  |  {updated:,} indexed  |  {failed:,} failed"
+                )
+                self.progress_bar.setToolTip(f"{unchanged:,} unchanged; {previews:,} new previews")
         if changed != self.scan_refresh_count:
             self.scan_refresh_count = changed
             if not self.live_refresh_timer.isActive():
-                self.live_refresh_timer.start(1500)
+                self.live_refresh_timer.start(1000)
 
     def refresh_index_view(self):
-        if not self.selected_files and not self.closing and self.gallery_page == 0:
+        if not self.selected_files and not self.closing and self.gallery_page == 0 and self.view_mode != "browse":
             self.request_gallery(preserve_scroll=True)
 
     def on_index_finished(self):
@@ -1311,22 +1565,13 @@ class MainWindow(QMainWindow):
             self.start_indexing()
             return
         self.sync_dashboard.hide()
-        if worker.error:
-            self.scan_status_label.setText(f"Scan stopped. {worker.error}")
-            self.refresh_index_view()
-            return
-        summary = worker.summary
-        if summary.cancelled:
-            outcome = "Scan stopped"
-        elif summary.incomplete:
-            outcome = "Some folders were unavailable. Saved results kept"
-        else:
-            outcome = "Library up to date" if not summary.failed else "Scan finished"
-        self.scan_status_label.setText(
-            f"{outcome}. Indexed {summary.updated:,} | Unchanged {summary.unchanged:,} | Failed {summary.failed:,}"
-        )
-        if summary.changed:
-            self.refresh_index_view()
+        self.update_library_controls()
+        if worker.error and self.isVisible():
+            self.scan_status_label.setText("Scan stopped. Open Scan Report for details.")
+        elif (not self.isVisible() and self.tray_available() and worker.summary
+              and (worker.summary.failed or worker.summary.incomplete)):
+            self.tray_icon.showMessage("LIMO scan finished", "Open Scan Report to review scan issues.")
+        self.refresh_index_view()
 
     def clear_index_data(self):
         if self.index_thread is not None:
@@ -1342,7 +1587,10 @@ class MainWindow(QMainWindow):
             self.db.clear_cache()
             self.db.set_selected_directory("")
             self.selected_directory = ""
-            self.scan_status_label.clear()
+            self.browse_folder = ""
+            self.btn_view_library.setChecked(True)
+            self.set_library_view_mode()
+            self.update_library_controls()
             CategoryClassifier.train_model(self.db)
             self.clear_reference_image()
             self.clear_grid()
@@ -1376,6 +1624,9 @@ class MainWindow(QMainWindow):
         self.ref_file_path = file_path
         self.ref_embedding = encodings[0]
         self.btn_clear_face.setEnabled(True)
+        if self.view_mode == "browse":
+            self.btn_view_library.setChecked(True)
+            self.set_library_view_mode()
 
         pixmap = QPixmap(file_path)
         scaled = pixmap.scaled(
@@ -1400,7 +1651,7 @@ class MainWindow(QMainWindow):
 
     def on_tolerance_changed(self, value):
         tolerance = value / 100.0
-        self.lbl_tolerance.setText(f"Strictness Tolerance: {tolerance:.2f}")
+        self.lbl_tolerance.setText(f"Match tolerance ({tolerance:.2f})")
         if self.ref_embedding is not None:
             self.trigger_search()
 
@@ -1421,7 +1672,8 @@ class MainWindow(QMainWindow):
             self.selected_category, self.view_mode == "folder",
             self.current_folder if self.view_mode == "folder" else None,
             self.combo_sort.currentIndex(), self.gallery_page, self.ref_embedding,
-            self.ref_file_path, self.slider_tolerance.value() / 100.0,
+            self.ref_file_path, self.slider_tolerance.value() / 100.0, self.filename_filter.text().strip(),
+            self.browse_folder if self.view_mode == "browse" else None,
         )
         scroll = self.scroll_area.verticalScrollBar().value() if preserve_scroll else None
         if preserve_scroll and self.pending_gallery is not None:
@@ -1458,14 +1710,40 @@ class MainWindow(QMainWindow):
             return
         page = worker.page
         if page is None:
-            self.lbl_grid_loading.setText("Could not load the library.")
-            self.lbl_grid_loading.show()
+            self.lbl_grid_loading.hide()
+            self.loading_timer.stop()
+            self.loading_timer_folders.stop()
+            self.clear_grid()
+            self.scroll_area.hide()
+            self.empty_label.setText("Could not open this folder." if worker.request[-1]
+                                     else "Could not load the library.")
+            self.empty_label.show()
             return
 
         self.gallery_page = page.page
         self.gallery_total = page.total
+        count_label = ("items" if page.disk_view else "folders" if page.folder_view else
+                       "matches" if self.ref_embedding is not None else "photos")
+        self.gallery_count_label.setText(f"{page.total:,} {count_label}")
+        show_empty = not page.total and worker.request[2] is None
+        if show_empty:
+            if page.disk_view:
+                message = "No photos or subfolders match this view."
+            elif not self.selected_directory and not self.ref_file_path:
+                message = "Choose a folder to start your photo library."
+            elif self.ref_embedding is not None:
+                message = "No matches yet. Try another reference photo or adjust the filters."
+            elif worker.request[-2] or self.selected_category != "All":
+                message = "No photos match these filters."
+            elif self.index_thread is not None:
+                message = "Checking the folder. Previews will appear as photos are found."
+            else:
+                message = "No photos to display in this view."
+            self.empty_label.setText(message)
+        self.empty_label.setVisible(show_empty)
+        self.scroll_area.setVisible(not show_empty)
         pages = max(1, (page.total + PAGE_SIZE - 1) // PAGE_SIZE)
-        self.gallery_page_label.setText(f"Page {page.page + 1:,} of {pages:,}")
+        self.gallery_page_label.setText(f"Page {page.page + 1:,} of {pages:,}" if pages > 1 else "")
         self.previous_page_button.setEnabled(page.page > 0)
         self.next_page_button.setEnabled(page.page + 1 < pages)
         if self.gallery_query_preserve and (self.selected_files or self.gallery_items == page.items):
@@ -1474,6 +1752,18 @@ class MainWindow(QMainWindow):
             return
 
         self.gallery_items = page.items
+        self.thumbnail_generation += 1
+        self.disk_images.clear()
+        self.disk_tiles.clear()
+        self.pending_thumbnails = None
+        if self.thumbnail_thread is not None:
+            self.thumbnail_thread.requestInterruption()
+        if page.disk_view:
+            paths = [item["absolute_path"] for item in page.items if not item["is_folder"]]
+            self.pending_thumbnails = (self.thumbnail_generation, paths)
+            if self.thumbnail_thread is None:
+                self.start_thumbnails()
+        self.loading_disk_view = page.disk_view
         self.restore_scroll = self.gallery_query_scroll
         self.loading_timer.stop()
         self.loading_timer_folders.stop()
@@ -1483,6 +1773,41 @@ class MainWindow(QMainWindow):
             self.populate_grid(page.items, show_up_level=worker.request[2] is not None)
         if self.restore_scroll is None:
             self.scroll_area.verticalScrollBar().setValue(0)
+
+    def start_thumbnails(self):
+        if not self.pending_thumbnails:
+            return
+        generation, paths = self.pending_thumbnails
+        self.pending_thumbnails = None
+        if not paths:
+            return
+        self.thumbnail_thread = ThumbnailThread(generation, paths, self)
+        self.thumbnail_thread.loaded.connect(self.on_disk_thumbnail)
+        self.thumbnail_thread.finished.connect(self.on_thumbnails_finished)
+        self.thumbnail_thread.start()
+
+    def on_disk_thumbnail(self, generation, path, thumbnail):
+        if generation == self.thumbnail_generation:
+            self.disk_images[path] = thumbnail
+            if path in self.disk_tiles:
+                self.disk_tiles[path].set_thumbnail(thumbnail)
+
+    def on_thumbnails_finished(self):
+        worker = self.thumbnail_thread
+        self.thumbnail_thread = None
+        worker.deleteLater()
+        if self.closing:
+            self.close()
+        else:
+            self.start_thumbnails()
+
+    def open_photo_viewer(self, path):
+        paths = list(dict.fromkeys(
+            item["absolute_path"] for item in self.gallery_items
+            if isinstance(item, dict) and not item.get("is_folder")
+        ))
+        if path in paths:
+            PhotoViewer(self, paths, path).exec()
 
     def on_feedback_received(self, file_path, embedding_id, is_match):
         if not self.ref_file_path:
@@ -1557,7 +1882,9 @@ class MainWindow(QMainWindow):
             if self.restore_scroll is not None:
                 self.scroll_area.verticalScrollBar().setValue(self.restore_scroll)
             total = self.gallery_total
-            if self.view_mode == "library":
+            if self.view_mode == "browse":
+                self.status_label.setText("Browse Disk opens photos while indexing runs.")
+            elif self.view_mode == "library":
                 if self.ref_embedding is not None:
                     self.status_label.setText(f"Search results: {total} matching face(s) found.")
                 else:
@@ -1579,22 +1906,32 @@ class MainWindow(QMainWindow):
         for idx in range(self.loading_index, end_idx):
             item = self.loading_items[idx]
             path = item["absolute_path"]
+            if item.get("is_folder"):
+                tile = FolderTile(path, item["file_name"], None, parent=self)
+                tile.doubleClicked.connect(self.enter_disk_folder)
+                row, col = divmod(start_pos + idx, columns)
+                self.grid_layout.addWidget(tile, row, col)
+                continue
             is_sel = path in self.selected_files
             tile = ImageTile(
                 file_path=path,
                 name=item["file_name"],
-                category=item["category_label"],
-                thumbnail_blob=item["thumbnail_blob"],
+                category="Face analysis pending" if item.get("face_pending") else item["category_label"],
+                thumbnail_blob=item.get("thumbnail_blob") or self.disk_images.get(path),
                 distance=item.get("distance", None),
                 embedding_id=item.get("embedding_id", None),
                 is_selected=is_sel,
-                parent=self
+                parent=self,
+                disk_only=self.loading_disk_view,
             )
-            tile.doubleClicked.connect(self.open_file_in_explorer)
-            tile.feedbackClicked.connect(self.on_feedback_received)
-            tile.categoryChanged.connect(self.on_category_changed_manually)
-            tile.selectionChanged.connect(self.on_tile_selection_changed)
-            tile.rightClicked.connect(self.on_tile_right_clicked)
+            tile.doubleClicked.connect(self.open_photo_viewer)
+            if self.loading_disk_view:
+                self.disk_tiles[path] = tile
+            else:
+                tile.feedbackClicked.connect(self.on_feedback_received)
+                tile.categoryChanged.connect(self.on_category_changed_manually)
+                tile.selectionChanged.connect(self.on_tile_selection_changed)
+                tile.rightClicked.connect(self.on_tile_right_clicked)
             
             grid_pos = start_pos + idx
             row = grid_pos // columns
@@ -1652,12 +1989,3 @@ class MainWindow(QMainWindow):
     def resizeEvent(self, event):
         super().resizeEvent(event)
         self.rearrange_grid()
-
-    def open_file_in_explorer(self, file_path):
-        if not os.path.exists(file_path):
-            QMessageBox.warning(self, "File Not Found", "The media file could not be located on the storage drive.")
-            return
-        try:
-            os.startfile(file_path)
-        except Exception as e:
-            QMessageBox.critical(self, "Execution Failure", f"Failed to open file: {e}")

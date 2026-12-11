@@ -5,29 +5,33 @@ from PIL import Image
 import io
 import face_recognition
 
+IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".bmp", ".webp"}
+
+
 def scan_directory_generator(directory):
     for entry in scan_image_entries(directory):
         yield entry.path
 
 
-def scan_image_entries(directory, on_error=None):
-    extensions = {'.jpg', '.jpeg', '.png', '.bmp', '.webp'}
+def scan_image_entries(directory, on_error=None, on_directory=None):
     stack = [directory]
     while stack:
         current_dir = stack.pop()
         try:
             with os.scandir(current_dir) as entries:
+                if on_directory:
+                    on_directory(current_dir)
                 for entry in entries:
                     if entry.is_dir(follow_symlinks=False) and not os.path.isjunction(entry.path):
                         stack.append(entry.path)
-                    elif entry.is_file() and os.path.splitext(entry.name)[1].lower() in extensions:
+                    elif entry.is_file() and os.path.splitext(entry.name)[1].lower() in IMAGE_EXTENSIONS:
                         yield entry
         except OSError as exc:
             if on_error is not None:
                 on_error(exc)
 
 
-def load_and_downscale_image(file_path, max_edge=1024):
+def load_and_downscale_image(file_path, max_edge=1024, *, strict=False):
     """
     Loads an image from path and downscales it if its max edge exceeds max_edge.
     Returns (img_bgr, original_w, original_h) or (None, 0, 0) on failure.
@@ -36,20 +40,24 @@ def load_and_downscale_image(file_path, max_edge=1024):
         # Read image bytes using Python's open() to support Windows Unicode/non-ASCII paths
         with open(file_path, "rb") as f:
             file_bytes = np.frombuffer(f.read(), dtype=np.uint8)
+        if not file_bytes.size:
+            raise ValueError("The image file is empty.")
         img_bgr = cv2.imdecode(file_bytes, cv2.IMREAD_COLOR)
         if img_bgr is None:
-            return None, 0, 0
+            raise ValueError("The file is damaged or uses an unsupported image encoding.")
         
         h, w = img_bgr.shape[:2]
         if max(h, w) <= max_edge:
             return img_bgr, w, h
         
         scale = max_edge / max(h, w)
-        new_w = int(w * scale)
-        new_h = int(h * scale)
+        new_w = max(1, int(w * scale))
+        new_h = max(1, int(h * scale))
         resized = cv2.resize(img_bgr, (new_w, new_h), interpolation=cv2.INTER_AREA)
         return resized, w, h
     except Exception:
+        if strict:
+            raise
         return None, 0, 0
 
 def extract_classification_features(img_bgr, face_count):

@@ -1,4 +1,6 @@
+import json
 import sqlite3
+from datetime import datetime, timezone
 import os
 from collections import defaultdict, deque
 from contextlib import closing, contextmanager
@@ -11,11 +13,13 @@ class DatabaseManager:
             conn.execute("PRAGMA journal_mode = WAL").fetchone()
         self._init_db()
         self._run_migrations()
+        self._add_scan_reports()
 
     def _get_connection(self):
         conn = sqlite3.connect(self.db_path)
         conn.row_factory = sqlite3.Row
         conn.execute("PRAGMA foreign_keys = ON;")
+        conn.create_function("casefold", 1, str.casefold, deterministic=True)
         return conn
 
     @contextmanager
@@ -109,24 +113,88 @@ class DatabaseManager:
             
             cursor.execute("PRAGMA user_version = 1")
 
-    def get_selected_directory(self):
+    def _add_scan_reports(self):
         with self._transaction() as conn:
-            row = conn.execute("SELECT value FROM settings WHERE name = 'selected_directory'").fetchone()
-            return row["value"] if row else ""
+            conn.execute("BEGIN IMMEDIATE")
+            if conn.execute("PRAGMA user_version").fetchone()[0] >= 2:
+                return
+            conn.execute("ALTER TABLE media_files ADD COLUMN face_pending INTEGER NOT NULL DEFAULT 0")
+            conn.execute("""
+                CREATE TABLE scan_issues (
+                    root TEXT NOT NULL, path_key TEXT NOT NULL,
+                    path TEXT NOT NULL, kind TEXT NOT NULL, stage TEXT NOT NULL,
+                    reason TEXT NOT NULL, seen_at TEXT NOT NULL, PRIMARY KEY (root, path_key)
+                )
+            """)
+            conn.execute("""
+                CREATE TABLE scan_reports (
+                    root TEXT PRIMARY KEY, finished_at TEXT NOT NULL,
+                    outcome TEXT NOT NULL, summary TEXT NOT NULL
+                )
+            """)
+            conn.execute("PRAGMA user_version = 2")
+
+    def get_setting(self, name, default=""):
+        with self._transaction() as conn:
+            row = conn.execute("SELECT value FROM settings WHERE name = ?", (name,)).fetchone()
+            return row["value"] if row else default
+
+    def set_setting(self, name, value):
+        self.set_settings({name: value})
+
+    def set_settings(self, settings):
+        with self._transaction() as conn:
+            conn.executemany("INSERT OR REPLACE INTO settings (name, value) VALUES (?, ?)", settings.items())
+
+    def get_scan_issues(self, root):
+        with self._transaction() as conn:
+            return [dict(row) for row in conn.execute("""
+                SELECT path_key, path, kind, stage, reason, seen_at FROM scan_issues
+                WHERE root = ? ORDER BY kind, path_key
+            """, (root,))]
+
+    def record_scan_issue(self, root, key, path, kind, stage, reason):
+        with self._transaction() as conn:
+            conn.execute("""
+                INSERT OR REPLACE INTO scan_issues (root, path_key, path, kind, stage, reason, seen_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+            """, (root, key, path, kind, stage, reason, datetime.now(timezone.utc).isoformat()))
+
+    def resolve_scan_issues(self, root, keys):
+        if not keys:
+            return
+        with self._transaction() as conn:
+            conn.executemany("DELETE FROM scan_issues WHERE root = ? AND path_key = ?",
+                             ((root, key) for key in keys))
+
+    def save_scan_report(self, root, outcome, summary):
+        with self._transaction() as conn:
+            conn.execute("""
+                INSERT OR REPLACE INTO scan_reports (root, finished_at, outcome, summary)
+                VALUES (?, ?, ?, ?)
+            """, (root, datetime.now(timezone.utc).isoformat(), outcome, json.dumps(summary)))
+
+    def get_scan_report(self, root):
+        with self._transaction() as conn:
+            row = conn.execute("SELECT * FROM scan_reports WHERE root = ?", (root,)).fetchone()
+            if row is None:
+                return None
+            report = dict(row)
+            report["summary"] = json.loads(report["summary"])
+            return report
+
+    def get_selected_directory(self):
+        return self.get_setting("selected_directory")
 
     def set_selected_directory(self, directory):
-        with self._transaction() as conn:
-            conn.execute(
-                "INSERT OR REPLACE INTO settings (name, value) VALUES ('selected_directory', ?)",
-                (directory,),
-            )
+        self.set_setting("selected_directory", directory)
 
     def get_scan_entries(self):
         with self._transaction() as conn:
             return {
                 os.path.normcase(os.path.normpath(row["absolute_path"])): dict(row)
                 for row in conn.execute(
-                    "SELECT absolute_path, size_bytes, mtime_ns, analysis_version, available FROM media_files"
+                    "SELECT absolute_path, size_bytes, mtime_ns, analysis_version, available, face_pending FROM media_files"
                 )
             }
 
@@ -136,6 +204,20 @@ class DatabaseManager:
                 "UPDATE media_files SET available = ? WHERE absolute_path = ?",
                 ((int(available), path) for path in paths),
             )
+
+    def save_preview(self, path, stat, thumbnail):
+        with self._transaction() as conn:
+            conn.execute("""
+                INSERT INTO media_files
+                    (absolute_path, file_name, date_modified, thumbnail_blob,
+                     size_bytes, mtime_ns, available, parent_path, face_pending)
+                VALUES (?, ?, ?, ?, ?, ?, 1, ?, 1)
+                ON CONFLICT(absolute_path) DO UPDATE SET
+                    date_modified = excluded.date_modified, thumbnail_blob = excluded.thumbnail_blob,
+                    size_bytes = excluded.size_bytes, mtime_ns = excluded.mtime_ns,
+                    available = 1, face_pending = 1, analysis_version = NULL
+            """, (path, os.path.basename(path), stat.st_mtime, thumbnail,
+                  stat.st_size, stat.st_mtime_ns, os.path.dirname(path)))
 
     def save_indexed_file(self, path, stat, analysis_version, category, thumbnail, features, encodings):
         """Publish the file signature and all face data in the same transaction."""
@@ -156,6 +238,7 @@ class DatabaseManager:
                     mtime_ns = excluded.mtime_ns,
                     analysis_version = excluded.analysis_version,
                     available = 1,
+                    face_pending = 0,
                     parent_path = excluded.parent_path
             """, (path, os.path.basename(path), stat.st_mtime, category, thumbnail, features,
                   stat.st_size, stat.st_mtime_ns, analysis_version, os.path.dirname(path)))
@@ -272,32 +355,32 @@ class DatabaseManager:
                 """)
             return [dict(row) for row in cursor.fetchall()]
 
-    def get_gallery_page(self, category, parent, order, page, page_size):
+    def get_gallery_page(self, category, parent, order, page, page_size, filename=''):
         ordering = (
             "date_modified DESC, file_id DESC", "date_modified ASC, file_id ASC",
             "file_name COLLATE NOCASE ASC, file_id ASC", "file_name COLLATE NOCASE DESC, file_id DESC",
         )[order]
-        conditions, params = self._gallery_conditions(category, parent)
+        conditions, params = self._gallery_conditions(category, parent, filename)
         with self._transaction() as conn:
             conn.execute("BEGIN")
             total = conn.execute(f"SELECT COUNT(*) FROM media_files WHERE {conditions}", params).fetchone()[0]
             page = min(page, max(0, (total - 1) // page_size))
             rows = conn.execute(f"""
-                SELECT file_id, absolute_path, file_name, date_modified, category_label, thumbnail_blob
+                SELECT file_id, absolute_path, file_name, date_modified, category_label, thumbnail_blob, face_pending
                 FROM media_files WHERE {conditions}
                 ORDER BY {ordering} LIMIT ? OFFSET ?
             """, (*params, page_size, page * page_size))
             return [dict(row) for row in rows], total, page
 
-    def get_gallery_folders(self, category):
-        conditions, params = self._gallery_conditions(category, None)
+    def get_gallery_folders(self, category, filename=''):
+        conditions, params = self._gallery_conditions(category, None, filename)
         with self._transaction() as conn:
             return dict(conn.execute(f"""
                 SELECT parent_path, COUNT(*) FROM media_files WHERE {conditions} GROUP BY parent_path
             """, params))
 
     @staticmethod
-    def _gallery_conditions(category, parent):
+    def _gallery_conditions(category, parent, filename):
         conditions = ["available = 1"]
         params = []
         if category and category.lower() != "all":
@@ -306,6 +389,9 @@ class DatabaseManager:
         if parent is not None:
             conditions.append("parent_path = ?")
             params.append(parent)
+        if filename:
+            conditions.append("instr(casefold(file_name), ?) > 0")
+            params.append(filename.casefold())
         return " AND ".join(conditions), params
 
     def get_thumbnails(self, file_ids):
@@ -329,7 +415,7 @@ class DatabaseManager:
             SELECT fe.embedding_id, fe.file_id, fe.embedding_vector, mf.absolute_path, mf.file_name, mf.category_label, {thumbnail}
             FROM face_embeddings fe
             JOIN media_files mf ON fe.file_id = mf.file_id
-            WHERE mf.available = 1;
+            WHERE mf.available = 1 AND mf.face_pending = 0;
             """)
             results = []
             for row in cursor.fetchall():
@@ -476,4 +562,6 @@ class DatabaseManager:
             cursor.execute("DELETE FROM face_feedback;")
             cursor.execute("DELETE FROM face_embeddings;")
             cursor.execute("DELETE FROM media_files;")
+            cursor.execute("DELETE FROM scan_issues;")
+            cursor.execute("DELETE FROM scan_reports;")
             conn.commit()

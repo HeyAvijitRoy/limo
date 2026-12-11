@@ -1,0 +1,87 @@
+"""Single-photo viewing independent of the face index."""
+
+from pathlib import Path
+
+from PyQt6.QtCore import QSize, Qt, QUrl
+from PyQt6.QtGui import QDesktopServices, QImageReader, QKeySequence, QPixmap, QShortcut
+from PyQt6.QtWidgets import QDialog, QHBoxLayout, QLabel, QPushButton, QVBoxLayout
+
+
+class PhotoViewer(QDialog):
+    def __init__(self, parent, paths, selected):
+        super().__init__(parent)
+        self.paths = paths
+        self.index = paths.index(selected)
+        self.pixmap = QPixmap()
+        self.resize(960, 700)
+        self.setMinimumSize(520, 390)
+        layout = QVBoxLayout(self)
+
+        self.image = QLabel()
+        self.image.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.image.setStyleSheet("background: #101015; border-radius: 5px;")
+        self.image.setMinimumSize(1, 1)
+        layout.addWidget(self.image, 1)
+
+        controls = QHBoxLayout()
+        self.previous = QPushButton("Previous")
+        self.previous.clicked.connect(lambda: self.move(-1))
+        controls.addWidget(self.previous)
+        self.next = QPushButton("Next")
+        self.next.clicked.connect(lambda: self.move(1))
+        controls.addWidget(self.next)
+        self.detail = QLabel()
+        self.detail.setTextFormat(Qt.TextFormat.PlainText)
+        self.detail.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        controls.addWidget(self.detail, 1)
+        original = QPushButton("Open Original")
+        original.clicked.connect(self.open_original)
+        controls.addWidget(original)
+        close = QPushButton("Close")
+        close.clicked.connect(self.reject)
+        controls.addWidget(close)
+        layout.addLayout(controls)
+
+        QShortcut(QKeySequence(Qt.Key.Key_Left), self, activated=lambda: self.move(-1))
+        QShortcut(QKeySequence(Qt.Key.Key_Right), self, activated=lambda: self.move(1))
+        self.load_photo()
+
+    def move(self, delta):
+        next_index = self.index + delta
+        if 0 <= next_index < len(self.paths):
+            self.index = next_index
+            self.load_photo()
+
+    def load_photo(self):
+        path = self.paths[self.index]
+        reader = QImageReader(path)
+        reader.setAutoTransform(True)
+        size = reader.size()
+        if size.isValid() and max(size.width(), size.height()) > 2400:
+            reader.setScaledSize(size.scaled(QSize(2400, 2400), Qt.AspectRatioMode.KeepAspectRatio))
+        picture = reader.read()
+        self.pixmap = QPixmap.fromImage(picture)
+        name = Path(path).name
+        self.setWindowTitle(name)
+        self.detail.setText(f"{self.index + 1} of {len(self.paths)}  |  {name}")
+        self.detail.setToolTip(path)
+        self.previous.setEnabled(self.index > 0)
+        self.next.setEnabled(self.index + 1 < len(self.paths))
+        if self.pixmap.isNull():
+            self.image.clear()
+            self.image.setText("Could not display this photo. " + reader.errorString())
+        else:
+            self.fit_photo()
+
+    def fit_photo(self):
+        if not self.pixmap.isNull():
+            self.image.setPixmap(self.pixmap.scaled(
+                self.image.size(), Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation
+            ))
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self.fit_photo()
+
+    def open_original(self):
+        QDesktopServices.openUrl(QUrl.fromLocalFile(self.paths[self.index]))

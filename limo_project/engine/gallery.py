@@ -3,7 +3,10 @@
 import os
 from dataclasses import dataclass
 
-from limo_project.engine.vision_core import search_similar_faces
+from PIL import Image, ImageOps
+from io import BytesIO
+
+from limo_project.engine.vision_core import IMAGE_EXTENSIONS, search_similar_faces
 
 PAGE_SIZE = 60
 
@@ -14,19 +17,25 @@ class GalleryPage:
     total: int
     page: int
     folder_view: bool = False
+    disk_view: bool = False
 
 
-def get_gallery_page(db, category, folder_view, folder, order, page, reference, reference_path, tolerance):
+def get_gallery_page(db, category, folder_view, folder, order, page, reference, reference_path, tolerance,
+                     filename="", disk_directory=None):
+    if disk_directory is not None:
+        return get_disk_page(disk_directory, filename, order, page)
     if reference is None and not (folder_view and folder is None):
-        items, total, page = db.get_gallery_page(category, folder, order, page, PAGE_SIZE)
+        items, total, page = db.get_gallery_page(category, folder, order, page, PAGE_SIZE, filename)
         return GalleryPage(items, total, page)
 
     if reference is None:
-        folders = db.get_gallery_folders(category)
+        folders = db.get_gallery_folders(category, filename)
     else:
         embeddings = db.get_all_embeddings(include_thumbnails=False)
         feedback = db.get_feedback_for_reference(reference_path)
         matches = search_similar_faces(reference, embeddings, feedback, tolerance)
+        if filename:
+            matches = [item for item in matches if filename.casefold() in item["file_name"].casefold()]
         if category.lower() != "all":
             matches = [item for item in matches if item["category_label"] == category]
         if not folder_view or folder is not None:
@@ -59,3 +68,40 @@ def slice_page(items, page):
     page = min(page, max(0, (total - 1) // PAGE_SIZE))
     start = page * PAGE_SIZE
     return items[start:start + PAGE_SIZE], total, page
+
+
+def get_disk_page(directory, filename, order, page):
+    entries = []
+    needle = filename.casefold()
+    with os.scandir(directory) as listing:
+        for entry in listing:
+            try:
+                folder = entry.is_dir(follow_symlinks=False) and not os.path.isjunction(entry.path)
+                image = (os.path.splitext(entry.name)[1].lower() in IMAGE_EXTENSIONS
+                         and entry.is_file())
+                if folder or (image and needle in entry.name.casefold()):
+                    entries.append({
+                        "absolute_path": entry.path, "file_name": entry.name, "is_folder": folder,
+                        "date_modified": entry.stat().st_mtime, "category_label": "On disk",
+                    })
+            except OSError:
+                continue
+    order_key = "date_modified" if order in (0, 1) else "file_name"
+    if order_key == "file_name":
+        entries.sort(key=lambda item: item["file_name"].casefold(), reverse=order == 3)
+    else:
+        entries.sort(key=lambda item: (item["date_modified"], item["file_name"].casefold()), reverse=order == 0)
+    entries.sort(key=lambda item: not item["is_folder"])
+    items, total, page = slice_page(entries, page)
+    return GalleryPage(items, total, page, disk_view=True)
+
+
+def read_disk_thumbnail(path):
+    try:
+        with Image.open(path) as image, BytesIO() as buffer:
+            image.draft("RGB", (256, 256))
+            image.thumbnail((200, 200))
+            ImageOps.exif_transpose(image).convert("RGB").save(buffer, "JPEG", quality=80)
+            return buffer.getvalue()
+    except (OSError, ValueError, Image.DecompressionBombError):
+        return None

@@ -74,7 +74,7 @@ def test_scan_resumes_committed_photos_and_reconciles_changes(tmp_path, monkeypa
         (root / name).write_bytes(b"image")
     analyzed = []
 
-    def fake_analysis(path):
+    def fake_analysis(path, on_preview=None):
         analyzed.append(path)
         return "Portrait", b"jpeg", [0.0] * 9, [np.zeros(128)]
 
@@ -134,3 +134,88 @@ def test_gallery_pages_limit_thumbnails_and_keep_folder_filters(tmp_path):
     db.add_face_embedding(first.items[0]["file_id"], np.zeros(128))
     assert db.get_all_embeddings(include_thumbnails=False)[0]["thumbnail_blob"] is None
     assert gallery(reference=np.zeros(128)).items[0]["thumbnail_blob"] == b"jpeg"
+
+
+def test_scan_report_survives_restart_and_retry_targets_only_failed_files(tmp_path):
+    from PIL import Image
+
+    root = tmp_path / "photos"
+    root.mkdir()
+    bad = root / "broken.jpg"
+    bad.touch()
+    good = root / "good.png"
+    Image.new("RGB", (24, 24)).save(good)
+    db_path = tmp_path / "report.db"
+    db = DatabaseManager(db_path)
+    progress = []
+
+    def scan(db, **options):
+        return indexing.scan_library(str(root), db, lambda: True, lambda *args: progress.append(args),
+                                     workers=1, **options)
+
+    first = scan(db)
+    assert (first.updated, first.failed, first.discovered, first.previews) == (1, 1, 2, 1)
+    assert progress[-1][0] == progress[-1][-1] == 2
+    db = DatabaseManager(db_path)
+    key = indexing.path_key(root)
+    report = db.get_scan_report(key)
+    issue, = db.get_scan_issues(key)
+    assert report["summary"]["failed"] == 1
+    assert issue["path"] == str(bad)
+    assert issue["stage"] == "Read image"
+    assert "empty" in issue["reason"]
+
+    Image.new("RGB", (24, 24)).save(bad)
+    second = scan(db, retry_issues=True)
+    assert (second.updated, second.unchanged, second.failed, second.discovered) == (1, 0, 0, 1)
+    assert db.get_scan_issues(key) == []
+
+
+def test_preview_shows_before_face_results_and_does_not_publish_stale_faces(tmp_path, monkeypatch):
+    db = DatabaseManager(tmp_path / "preview.db")
+    root = tmp_path / "photos"
+    root.mkdir()
+    path = root / "photo.jpg"
+    path.write_bytes(b"old")
+    vector = np.zeros(128)
+    db.save_indexed_file(str(path), path.stat(), 1, "Portrait", b"old", None, [vector])
+    path.write_bytes(b"new photo")
+
+    def analyze(path_name, on_preview):
+        on_preview(path_name, b"preview")
+        items, _, _ = db.get_gallery_page("All", None, 0, 0, 60)
+        assert items[0]["face_pending"] == 1
+        assert items[0]["thumbnail_blob"] == b"preview"
+        assert not db.get_all_embeddings()
+        raise indexing.PhotoIssue("Analyze faces and category", "Model temporarily unavailable.")
+
+    monkeypatch.setattr(indexing, "analyze_photo", analyze)
+    incomplete = indexing.scan_library(str(root), db, lambda: True, lambda *_: None, workers=1)
+    assert (incomplete.failed, incomplete.previews, incomplete.updated) == (1, 1, 0)
+    assert db.get_scan_entries()[indexing.path_key(path)]["analysis_version"] is None
+
+    monkeypatch.setattr(indexing, "analyze_photo",
+                        lambda name, callback: ("Portrait", b"finished", [0] * 9, [vector]))
+    resumed = indexing.scan_library(str(root), db, lambda: True, lambda *_: None, workers=1, retry_issues=True)
+    assert resumed.updated == 1
+    items, _, _ = db.get_gallery_page("All", None, 0, 0, 60)
+    assert items[0]["face_pending"] == 0
+    assert len(db.get_all_embeddings()) == 1
+
+
+def test_disk_gallery_shows_unindexed_files_and_filters_names(tmp_path):
+    from PIL import Image
+    from limo_project.engine.gallery import get_gallery_page, read_disk_thumbnail
+
+    root = tmp_path / "photos"
+    root.mkdir()
+    (root / "trip").mkdir()
+    path = root / "Lake 01.jpg"
+    Image.new("RGB", (24, 24)).save(path)
+    db = DatabaseManager(tmp_path / "unindexed.db")
+
+    page = get_gallery_page(db, "All", False, None, 2, 0, None, None, 0.55, "lake", str(root))
+    assert page.disk_view
+    assert [item["file_name"] for item in page.items] == ["trip", "Lake 01.jpg"]
+    assert read_disk_thumbnail(path).startswith(b"\xff\xd8")
+    assert db.get_media_files() == []
