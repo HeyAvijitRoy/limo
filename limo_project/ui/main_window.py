@@ -1,26 +1,23 @@
 import os
 import sys
-import json
-import numpy as np
-import cv2
+import logging
+from threading import Condition
 from PIL import Image
 from PyQt6.QtWidgets import (
     QMainWindow, QWidget, QVBoxLayout, QHBoxLayout, QLabel, QLineEdit,
     QPushButton, QFileDialog, QProgressBar, QSlider, QComboBox, QScrollArea,
     QGridLayout, QFrame, QSplitter, QMessageBox, QMenu, QSystemTrayIcon, QButtonGroup,
-    QDialog
+    QApplication, QDialog
 )
 from PyQt6.QtCore import Qt, pyqtSignal, QThread, QSize, QTimer, QEvent, QPoint, QUrl
 from PyQt6.QtGui import QPixmap, QIcon, QAction, QPainter, QColor, QBrush, QPen, QPolygon, QDesktopServices
+from limo_project import __version__
 from limo_project.engine.database import DatabaseManager
+from limo_project.engine.gallery import PAGE_SIZE, get_gallery_page
+from limo_project.engine.indexing import scan_library
 from limo_project.engine.vision_core import (
-    scan_directory_generator,
     load_and_downscale_image,
-    classify_image,
-    generate_thumbnail,
     extract_faces_and_embeddings,
-    search_similar_faces,
-    extract_classification_features,
     CategoryClassifier
 )
 
@@ -41,92 +38,61 @@ def get_resource_path(*parts):
     return os.path.join(base_dir, *parts)
 
 
-class IndexThread(QThread):
-    progress_max = pyqtSignal(int)
-    progress_step = pyqtSignal(int, str)
-    finished = pyqtSignal(int, int)
+logger = logging.getLogger(__name__)
 
-    def __init__(self, directory, db_manager):
-        super().__init__()
+
+class IndexThread(QThread):
+    progress = pyqtSignal(int, int, int, int, int)
+
+    def __init__(self, directory, db_manager, parent=None):
+        super().__init__(parent)
         self.directory = directory
         self.db = db_manager
-        self._is_running = True
-        self._is_paused = False
+        self.summary = None
+        self.error = None
+        self._state = Condition()
+        self._paused = False
+
+    @property
+    def paused(self):
+        with self._state:
+            return self._paused
 
     def stop(self):
-        self._is_running = False
-        self._is_paused = False
+        with self._state:
+            self.requestInterruption()
+            self._state.notify_all()
 
-    def pause(self):
-        self._is_paused = True
+    def set_paused(self, paused):
+        with self._state:
+            self._paused = paused
+            self._state.notify_all()
 
-    def resume(self):
-        self._is_paused = False
+    def checkpoint(self):
+        with self._state:
+            self._state.wait_for(lambda: not self._paused or self.isInterruptionRequested())
+            return not self.isInterruptionRequested()
 
     def run(self):
-        all_files = []
-        for file_path in scan_directory_generator(self.directory):
-            if not self._is_running:
-                return
-            all_files.append(file_path)
+        try:
+            self.summary = scan_library(self.directory, self.db, self.checkpoint, self.progress.emit)
+        except Exception as exc:
+            logger.exception("Library scan failed")
+            self.error = str(exc)
 
-        total = len(all_files)
-        self.progress_max.emit(total)
 
-        added = 0
-        skipped = 0
+class GalleryThread(QThread):
+    def __init__(self, db, request, parent):
+        super().__init__(parent)
+        self.db = db
+        self.request = request
+        self.page = None
 
-        for idx, file_path in enumerate(all_files):
-            while self._is_paused:
-                if not self._is_running:
-                    return
-                self.msleep(100)
-
-            if not self._is_running:
-                break
-
-            self.progress_step.emit(idx + 1, file_path)
-
-            try:
-                mtime = os.path.getmtime(file_path)
-                filename = os.path.basename(file_path)
-
-                cached = self.db.get_media_file_by_path(file_path)
-                if cached and cached["date_modified"] == mtime:
-                    skipped += 1
-                    continue
-
-                img_bgr, w, h = load_and_downscale_image(file_path, max_edge=1024)
-                if img_bgr is None:
-                    skipped += 1
-                    continue
-
-                face_locations, face_encodings = extract_faces_and_embeddings(img_bgr)
-                features_vec = extract_classification_features(img_bgr, len(face_locations))
-                category = classify_image(img_bgr, len(face_locations), features_list=features_vec)
-                thumbnail_blob = generate_thumbnail(img_bgr)
-
-                features_str = json.dumps(features_vec)
-                file_id = self.db.add_media_file(
-                    absolute_path=file_path,
-                    file_name=filename,
-                    date_modified=mtime,
-                    category_label=category,
-                    thumbnail_blob=thumbnail_blob,
-                    features=features_str,
-                    is_manual_category=0
-                )
-
-                self.db.remove_embeddings_for_file(file_id)
-                for encoding in face_encodings:
-                    self.db.add_face_embedding(file_id, encoding)
-
-                added += 1
-            except Exception as e:
-                print(f"Error processing {file_path}: {e}")
-                skipped += 1
-
-        self.finished.emit(added, skipped)
+    def run(self):
+        try:
+            self.page = get_gallery_page(self.db, *self.request)
+        except Exception:
+            logger.exception("Unable to load gallery page")
 
 
 class ImageDropZone(QLabel):
@@ -528,7 +494,7 @@ class AboutDialog(QDialog):
         layout.addWidget(self.title_label)
         
         # Version
-        self.version_label = QLabel("v1.0.0 (Offline & Local Edition)", self)
+        self.version_label = QLabel(f"v{__version__} (Offline & Local Edition)", self)
         self.version_label.setStyleSheet("color: #7f8c8d; font-size: 11px;")
         self.version_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         layout.addWidget(self.version_label)
@@ -762,15 +728,25 @@ class ImageTile(QWidget):
 
 
 class MainWindow(QMainWindow):
-    def __init__(self, db_path="face_index.db"):
+    def __init__(self, db_path):
         super().__init__()
         self.db = DatabaseManager(db_path)
         CategoryClassifier.train_model(self.db)
         self.index_thread = None
         self.ref_embedding = None
         self.ref_file_path = None
-        self.selected_directory = ""
-        self.is_background_sync = False
+        self.selected_directory = self.db.get_selected_directory()
+        self.pending_folder_scan = False
+        self.closing = False
+        self.exit_from_tray = False
+        self.scan_refresh_count = 0
+        self.gallery_thread = None
+        self.pending_gallery = None
+        self.gallery_page = 0
+        self.gallery_total = 0
+        self.gallery_items = None
+        self.restore_scroll = None
+
         
         self.view_mode = "library"
         self.current_folder = None
@@ -787,7 +763,7 @@ class MainWindow(QMainWindow):
         
         self.live_refresh_timer = QTimer(self)
         self.live_refresh_timer.setSingleShot(True)
-        self.live_refresh_timer.timeout.connect(self.trigger_search)
+        self.live_refresh_timer.timeout.connect(self.refresh_index_view)
 
         self.setWindowTitle("Local Intelligent Media Organizer (LIMO)")
         self.setWindowIcon(QIcon(get_icon_path()))
@@ -798,11 +774,13 @@ class MainWindow(QMainWindow):
         self.init_ui()
         self.init_system_tray()
         
-        self.load_all_media_from_db()
+        self.trigger_search()
 
         self.auto_sync_timer = QTimer(self)
         self.auto_sync_timer.timeout.connect(self.trigger_auto_sync)
         self.auto_sync_timer.start(180000)
+        if self.selected_directory:
+            QTimer.singleShot(0, self.trigger_auto_sync)
 
     def setup_styles(self):
         self.setStyleSheet("""
@@ -961,7 +939,10 @@ class MainWindow(QMainWindow):
         sync_layout.setContentsMargins(0, 0, 0, 0)
         sync_layout.setSpacing(8)
 
+        self.sync_status_label = QLabel(self)
+        self.sync_status_label.setWordWrap(True)
         self.progress_bar = QProgressBar(self)
+        sync_layout.addWidget(self.sync_status_label, stretch=2)
         sync_layout.addWidget(self.progress_bar, stretch=1)
 
         self.btn_pause_sync = QPushButton("Pause", self)
@@ -1034,6 +1015,9 @@ class MainWindow(QMainWindow):
         self.status_label.setStyleSheet("color: #a0a0b0; font-size: 11px;")
         self.status_label.setWordWrap(True)
         left_layout.addWidget(self.status_label)
+        self.scan_status_label = QLabel(self)
+        self.scan_status_label.setWordWrap(True)
+        left_layout.addWidget(self.scan_status_label)
 
         splitter.addWidget(left_panel)
 
@@ -1104,6 +1088,19 @@ class MainWindow(QMainWindow):
         
         self.scroll_area.setWidget(self.grid_widget)
         right_layout.addWidget(self.scroll_area)
+        page_controls = QHBoxLayout()
+        page_controls.addStretch()
+        self.previous_page_button = QPushButton("Previous", self)
+        self.previous_page_button.clicked.connect(lambda: self.change_gallery_page(-1))
+        self.previous_page_button.setEnabled(False)
+        page_controls.addWidget(self.previous_page_button)
+        self.gallery_page_label = QLabel(self)
+        page_controls.addWidget(self.gallery_page_label)
+        self.next_page_button = QPushButton("Next", self)
+        self.next_page_button.clicked.connect(lambda: self.change_gallery_page(1))
+        self.next_page_button.setEnabled(False)
+        page_controls.addWidget(self.next_page_button)
+        right_layout.addLayout(page_controls)
 
         splitter.addWidget(right_panel)
         
@@ -1190,8 +1187,8 @@ class MainWindow(QMainWindow):
         self.activateWindow()
 
     def exit_application(self):
-        self.tray_icon.hide()
-        QApplication.quit()
+        self.exit_from_tray = True
+        self.close()
 
     def changeEvent(self, event):
         if event.type() == QEvent.Type.WindowStateChange:
@@ -1208,68 +1205,75 @@ class MainWindow(QMainWindow):
         super().changeEvent(event)
 
     def closeEvent(self, event):
-        if self.index_thread and self.index_thread.isRunning():
+        self.closing = True
+        self.auto_sync_timer.stop()
+        self.live_refresh_timer.stop()
+        if self.index_thread is not None:
             self.index_thread.stop()
-            self.index_thread.wait()
+            self.sync_status_label.setText("Finishing the current scan work before exiting...")
+        if self.index_thread is not None or self.gallery_thread is not None:
+            event.ignore()
+            return
         self.tray_icon.hide()
         event.accept()
+        if self.exit_from_tray:
+            QTimer.singleShot(0, QApplication.instance().quit)
 
     def browse_directory(self):
-        directory = QFileDialog.getExistingDirectory(self, "Select Media Folder to Scan")
-        if directory:
-            self.selected_directory = directory
-            self.status_label.setText(f"Folder selected: {os.path.basename(directory)}")
-            self.start_indexing(is_background=False)
+        directory = QFileDialog.getExistingDirectory(
+            self, "Select Media Folder to Scan", self.selected_directory
+        )
+        if not directory:
+            return
+        try:
+            self.db.set_selected_directory(directory)
+        except Exception as exc:
+            logger.exception("Could not save the library folder")
+            QMessageBox.warning(self, "Could not save library folder", str(exc))
+            return
+        self.selected_directory = directory
+        self.start_indexing()
 
     def trigger_auto_sync(self):
-        if self.selected_directory and os.path.exists(self.selected_directory):
-            if not self.index_thread or not self.index_thread.isRunning():
-                self.start_indexing(is_background=True)
+        if self.selected_directory and self.index_thread is None and not self.closing:
+            self.start_indexing()
 
-    def start_indexing(self, is_background=False):
-        directory = self.selected_directory
-        if not directory or not os.path.exists(directory):
+    def start_indexing(self):
+        if not self.selected_directory or self.closing:
             return
+        self.pending_folder_scan = self.index_thread is not None
+        if self.pending_folder_scan:
+            self.index_thread.stop()
+            return
+        self.scan_refresh_count = 0
+        self.scan_status_label.clear()
+        self.sync_dashboard.show()
+        self.progress_bar.setRange(0, 0)
+        self.btn_pause_sync.setText("Pause")
+        self.btn_pause_sync.setEnabled(True)
+        self.btn_cancel_sync.setEnabled(True)
+        self.sync_status_label.setText(f"Checking {self.selected_directory}...")
 
-        self.is_background_sync = is_background
-
-        if not is_background:
-            self.progress_bar.setValue(0)
-            self.sync_dashboard.setVisible(True)
-            self.btn_pause_sync.setText("Pause")
-            self.btn_pause_sync.setEnabled(True)
-            self.btn_cancel_sync.setEnabled(True)
-            self.status_label.setText("Scanning media directory...")
-        else:
-            self.status_label.setText("Background checking for updates...")
-
-        self.index_thread = IndexThread(directory, self.db)
-        self.index_thread.progress_max.connect(self.progress_bar.setMaximum)
-        self.index_thread.progress_step.connect(self.on_index_step)
+        self.index_thread = IndexThread(self.selected_directory, self.db, self)
+        self.index_thread.progress.connect(self.on_index_step)
         self.index_thread.finished.connect(self.on_index_finished)
         self.index_thread.start()
 
     def toggle_pause_sync(self):
-        if not self.index_thread or not self.index_thread.isRunning():
+        if self.index_thread is None:
             return
-
-        if not self.index_thread._is_paused:
-            self.index_thread.pause()
-            self.btn_pause_sync.setText("Resume")
-            self.status_label.setText("Sync paused.")
-        else:
-            self.index_thread.resume()
-            self.btn_pause_sync.setText("Pause")
-            self.status_label.setText("Scanning media directory...")
+        paused = not self.index_thread.paused
+        self.index_thread.set_paused(paused)
+        self.btn_pause_sync.setText("Resume" if paused else "Pause")
+        self.sync_status_label.setText("Scan paused." if paused else "Checking for changes...")
 
     def cancel_sync(self):
-        if not self.index_thread or not self.index_thread.isRunning():
-            return
-
-        self.btn_pause_sync.setEnabled(False)
-        self.btn_cancel_sync.setEnabled(False)
-        self.index_thread.stop()
-        self.status_label.setText("Sync cancelled. Cleaning up thread...")
+        self.pending_folder_scan = False
+        if self.index_thread is not None:
+            self.btn_pause_sync.setEnabled(False)
+            self.btn_cancel_sync.setEnabled(False)
+            self.index_thread.stop()
+            self.sync_status_label.setText("Stopping the scan...")
 
     def show_user_guide_dialog(self):
         dialog = UserGuideDialog(self)
@@ -1279,49 +1283,67 @@ class MainWindow(QMainWindow):
         dialog = AboutDialog(self)
         dialog.exec()
 
-    def on_index_step(self, step, filepath):
-        if not self.is_background_sync:
-            self.progress_bar.setValue(step)
-            self.status_label.setText(f"Scanning: {os.path.basename(filepath)}")
-            
-        # Throttled live update of the grid while scanning
-        if not self.live_refresh_timer.isActive():
-            self.live_refresh_timer.start(1200)
-
-    def on_index_finished(self, added, skipped):
-        self.sync_dashboard.setVisible(False)
-        self.live_refresh_timer.stop()
-        
-        if not self.is_background_sync:
-            self.status_label.setText("Sync complete.")
-            QMessageBox.information(
-                self,
-                "Sync Completed",
-                f"Directory scan completed.\nAdded/Updated: {added} files.\nSkipped (Up-to-date): {skipped} files."
+    def on_index_step(self, processed, updated, unchanged, failed, changed):
+        if self.closing or self.index_thread is None or self.index_thread.paused:
+            return
+        if self.btn_cancel_sync.isEnabled():
+            self.sync_status_label.setText(
+                f"Checked {processed:,} | Indexed {updated:,} | Unchanged {unchanged:,} | Failed {failed:,}"
             )
-        else:
-            if added > 0:
-                self.status_label.setText(f"Background check complete. Added {added} new file(s).")
-                self.tray_icon.showMessage(
-                    "LIMO Index Updated",
-                    f"Background sync added {added} new photo(s).",
-                    QSystemTrayIcon.MessageIcon.Information,
-                    2000
-                )
-            else:
-                self.status_label.setText("Background check complete. No changes.")
+        if changed != self.scan_refresh_count:
+            self.scan_refresh_count = changed
+            if not self.live_refresh_timer.isActive():
+                self.live_refresh_timer.start(1500)
 
-        self.trigger_search()
+    def refresh_index_view(self):
+        if not self.selected_files and not self.closing and self.gallery_page == 0:
+            self.request_gallery(preserve_scroll=True)
+
+    def on_index_finished(self):
+        worker = self.index_thread
+        self.index_thread = None
+        worker.deleteLater()
+        self.live_refresh_timer.stop()
+        if self.closing:
+            self.close()
+            return
+        if self.pending_folder_scan:
+            self.start_indexing()
+            return
+        self.sync_dashboard.hide()
+        if worker.error:
+            self.scan_status_label.setText(f"Scan stopped. {worker.error}")
+            self.refresh_index_view()
+            return
+        summary = worker.summary
+        if summary.cancelled:
+            outcome = "Scan stopped"
+        elif summary.incomplete:
+            outcome = "Some folders were unavailable. Saved results kept"
+        else:
+            outcome = "Library up to date" if not summary.failed else "Scan finished"
+        self.scan_status_label.setText(
+            f"{outcome}. Indexed {summary.updated:,} | Unchanged {summary.unchanged:,} | Failed {summary.failed:,}"
+        )
+        if summary.changed:
+            self.refresh_index_view()
 
     def clear_index_data(self):
+        if self.index_thread is not None:
+            QMessageBox.information(self, "Scan in progress", "Stop the current scan before clearing the library.")
+            return
         reply = QMessageBox.question(
             self,
             "Clear Cache Data",
-            "Are you sure you want to completely clear the local index and cache database?",
+            "Clear all indexed photos, category overrides, and face-match feedback?",
             QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No
         )
         if reply == QMessageBox.StandardButton.Yes:
             self.db.clear_cache()
+            self.db.set_selected_directory("")
+            self.selected_directory = ""
+            self.scan_status_label.clear()
+            CategoryClassifier.train_model(self.db)
             self.clear_reference_image()
             self.clear_grid()
             self.status_label.setText("Cache database cleared.")
@@ -1383,69 +1405,84 @@ class MainWindow(QMainWindow):
             self.trigger_search()
 
     def trigger_search(self):
-        # Stop any active incremental loading timers
-        if hasattr(self, 'loading_timer') and self.loading_timer.isActive():
-            self.loading_timer.stop()
-        if hasattr(self, 'loading_timer_folders') and self.loading_timer_folders.isActive():
-            self.loading_timer_folders.stop()
-            
-        self.selected_files.clear()  # Clear selection on search
-        self.lbl_grid_loading.setText("Searching...")
-        self.lbl_grid_loading.setVisible(True)
-        
-        # Schedule the search & sorting computation 10ms later to keep UI fluid
-        QTimer.singleShot(10, self.perform_search_and_populate)
+        self.gallery_page = 0
+        self.selected_files.clear()
+        self.request_gallery()
 
-    def perform_search_and_populate(self):
-        try:
-            category = self.selected_category
-            
-            # Retrieve items
-            if self.ref_embedding is not None:
-                db_embeddings = self.db.get_all_embeddings()
-                feedbacks = self.db.get_feedback_for_reference(self.ref_file_path)
-                tolerance = self.slider_tolerance.value() / 100.0
-                items = search_similar_faces(self.ref_embedding, db_embeddings, feedbacks=feedbacks, tolerance=tolerance)
-                
-                if category.lower() != 'all':
-                    items = [m for m in items if m["category_label"] == category]
-            else:
-                items = self.db.get_media_files(category=category)
+    def change_gallery_page(self, delta):
+        self.gallery_page += delta
+        self.selected_files.clear()
+        self.request_gallery()
 
-            # Sort
-            sort_type = self.combo_sort.currentText()
-            if sort_type == "Sort: Date (Newest)":
-                items.sort(key=lambda x: x.get("date_modified", 0), reverse=True)
-            elif sort_type == "Sort: Date (Oldest)":
-                items.sort(key=lambda x: x.get("date_modified", 0))
-            elif sort_type == "Sort: Name (A-Z)":
-                items.sort(key=lambda x: x.get("file_name", "").lower())
-            elif sort_type == "Sort: Name (Z-A)":
-                items.sort(key=lambda x: x.get("file_name", "").lower(), reverse=True)
+    def request_gallery(self, preserve_scroll=False):
+        if self.closing:
+            return
+        request = (
+            self.selected_category, self.view_mode == "folder",
+            self.current_folder if self.view_mode == "folder" else None,
+            self.combo_sort.currentIndex(), self.gallery_page, self.ref_embedding,
+            self.ref_file_path, self.slider_tolerance.value() / 100.0,
+        )
+        scroll = self.scroll_area.verticalScrollBar().value() if preserve_scroll else None
+        if preserve_scroll and self.pending_gallery is not None:
+            return
+        if preserve_scroll and self.gallery_thread is not None and not self.gallery_query_preserve:
+            return
+        self.pending_gallery = (request, scroll, preserve_scroll)
+        if self.gallery_thread is None:
+            self.start_gallery_query()
 
-            # Populate dynamically (starts the incremental timers)
-            if self.view_mode == "library":
-                self.populate_grid(items)
-            else:
-                if self.current_folder is None:
-                    folders_dict = {}
-                    for item in items:
-                        parent_path = os.path.dirname(item["absolute_path"])
-                        if parent_path not in folders_dict:
-                            folders_dict[parent_path] = []
-                        folders_dict[parent_path].append(item)
-                    
-                    folder_paths = list(folders_dict.keys())
-                    is_reverse = "Z-A" in sort_type or "Newest" in sort_type
-                    folder_paths.sort(key=lambda x: os.path.basename(x).lower(), reverse=is_reverse)
-                    
-                    self.populate_folder_grid(folders_dict, folder_paths)
-                else:
-                    folder_items = [item for item in items if os.path.dirname(item["absolute_path"]) == self.current_folder]
-                    self.populate_grid(folder_items, show_up_level=True)
-        except Exception as e:
-            print(f"Error performing search: {e}")
-            self.lbl_grid_loading.setVisible(False)
+    def start_gallery_query(self):
+        request, scroll, preserve_scroll = self.pending_gallery
+        self.pending_gallery = None
+        self.gallery_query_scroll = scroll
+        self.gallery_query_preserve = preserve_scroll
+        if not preserve_scroll:
+            self.previous_page_button.setEnabled(False)
+            self.next_page_button.setEnabled(False)
+            self.lbl_grid_loading.setText("Loading...")
+            self.lbl_grid_loading.show()
+        self.gallery_thread = GalleryThread(self.db, request, self)
+        self.gallery_thread.finished.connect(self.on_gallery_finished)
+        self.gallery_thread.start()
+
+    def on_gallery_finished(self):
+        worker = self.gallery_thread
+        self.gallery_thread = None
+        worker.deleteLater()
+        if self.closing:
+            self.close()
+            return
+        if self.pending_gallery is not None:
+            self.start_gallery_query()
+            return
+        page = worker.page
+        if page is None:
+            self.lbl_grid_loading.setText("Could not load the library.")
+            self.lbl_grid_loading.show()
+            return
+
+        self.gallery_page = page.page
+        self.gallery_total = page.total
+        pages = max(1, (page.total + PAGE_SIZE - 1) // PAGE_SIZE)
+        self.gallery_page_label.setText(f"Page {page.page + 1:,} of {pages:,}")
+        self.previous_page_button.setEnabled(page.page > 0)
+        self.next_page_button.setEnabled(page.page + 1 < pages)
+        if self.gallery_query_preserve and (self.selected_files or self.gallery_items == page.items):
+            if not (self.loading_timer.isActive() or self.loading_timer_folders.isActive()):
+                self.lbl_grid_loading.hide()
+            return
+
+        self.gallery_items = page.items
+        self.restore_scroll = self.gallery_query_scroll
+        self.loading_timer.stop()
+        self.loading_timer_folders.stop()
+        if page.folder_view:
+            self.populate_folder_grid(page.items)
+        else:
+            self.populate_grid(page.items, show_up_level=worker.request[2] is not None)
+        if self.restore_scroll is None:
+            self.scroll_area.verticalScrollBar().setValue(0)
 
     def on_feedback_received(self, file_path, embedding_id, is_match):
         if not self.ref_file_path:
@@ -1493,9 +1530,6 @@ class MainWindow(QMainWindow):
             if isinstance(widget, ImageTile):
                 widget.setSelected(widget.file_path == file_path)
 
-    def load_all_media_from_db(self):
-        self.trigger_search()
-
     def clear_grid(self):
         while self.grid_layout.count():
             child = self.grid_layout.takeAt(0)
@@ -1507,7 +1541,10 @@ class MainWindow(QMainWindow):
         self.loading_items = items
         self.loading_index = 0
         self.loading_show_up_level = show_up_level
-        self.selected_files.clear()
+        if show_up_level:
+            up_tile = UpFolderTile(self)
+            up_tile.doubleClicked.connect(self.exit_folder)
+            self.grid_layout.addWidget(up_tile, 0, 0)
         
         self.lbl_grid_loading.setText("Loading...")
         self.lbl_grid_loading.setVisible(True)
@@ -1517,7 +1554,9 @@ class MainWindow(QMainWindow):
         if not self.loading_items or self.loading_index >= len(self.loading_items):
             self.loading_timer.stop()
             self.lbl_grid_loading.setVisible(False)
-            total = len(self.loading_items)
+            if self.restore_scroll is not None:
+                self.scroll_area.verticalScrollBar().setValue(self.restore_scroll)
+            total = self.gallery_total
             if self.view_mode == "library":
                 if self.ref_embedding is not None:
                     self.status_label.setText(f"Search results: {total} matching face(s) found.")
@@ -1537,11 +1576,6 @@ class MainWindow(QMainWindow):
         columns = max(1, width // tile_width)
         
         start_pos = 1 if self.loading_show_up_level else 0
-        if self.loading_show_up_level and self.loading_index == 0:
-            up_tile = UpFolderTile(self)
-            up_tile.doubleClicked.connect(self.exit_folder)
-            self.grid_layout.addWidget(up_tile, 0, 0)
-            
         for idx in range(self.loading_index, end_idx):
             item = self.loading_items[idx]
             path = item["absolute_path"]
@@ -1570,52 +1604,30 @@ class MainWindow(QMainWindow):
         self.loading_index = end_idx
         self.lbl_grid_loading.setText(f"Loading {self.loading_index}/{len(self.loading_items)}...")
 
-    def populate_folder_grid(self, folders_dict, sorted_paths):
+    def populate_folder_grid(self, folders):
         self.clear_grid()
-        if not sorted_paths:
-            return
-            
-        self.loading_items = sorted_paths
-        self.loading_index = 0
-        self.loading_folders_dict = folders_dict
-        self.selected_files.clear()
-        
-        self.lbl_grid_loading.setText("Loading folders...")
-        self.lbl_grid_loading.setVisible(True)
+        self.loading_folders = folders
+        self.loading_folder_index = 0
         self.loading_timer_folders.start(15)
 
     def load_next_folder_batch(self):
-        if not self.loading_items or self.loading_index >= len(self.loading_items):
+        if self.loading_folder_index >= len(self.loading_folders):
             self.loading_timer_folders.stop()
-            self.lbl_grid_loading.setVisible(False)
-            self.status_label.setText(f"Showing {len(self.loading_items)} folders.")
+            self.lbl_grid_loading.hide()
+            if self.restore_scroll is not None:
+                self.scroll_area.verticalScrollBar().setValue(self.restore_scroll)
+            self.status_label.setText(f"Showing {self.gallery_total:,} folder(s).")
             return
 
-        batch_size = 15
-        end_idx = min(self.loading_index + batch_size, len(self.loading_items))
-        
-        width = self.scroll_area.viewport().width()
-        if width <= 0:
-            width = 820
-        tile_width = 175
-        columns = max(1, width // tile_width)
-        
-        for idx in range(self.loading_index, end_idx):
-            path = self.loading_items[idx]
-            name = os.path.basename(path)
-            if not name:
-                name = path
-            count = len(self.loading_folders_dict[path])
-            
-            tile = FolderTile(absolute_path=path, name=name, file_count=count, parent=self)
+        end = min(self.loading_folder_index + 15, len(self.loading_folders))
+        columns = max(1, self.scroll_area.viewport().width() // 175)
+        for index in range(self.loading_folder_index, end):
+            path, count = self.loading_folders[index]
+            tile = FolderTile(path, os.path.basename(path) or path, count, parent=self)
             tile.doubleClicked.connect(self.enter_folder)
-            
-            row = idx // columns
-            col = idx % columns
-            self.grid_layout.addWidget(tile, row, col)
-            
-        self.loading_index = end_idx
-        self.lbl_grid_loading.setText(f"Loading {self.loading_index}/{len(self.loading_items)}...")
+            row, column = divmod(index, columns)
+            self.grid_layout.addWidget(tile, row, column)
+        self.loading_folder_index = end
 
     def rearrange_grid(self):
         width = self.scroll_area.viewport().width()

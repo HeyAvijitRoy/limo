@@ -1,10 +1,14 @@
 import sqlite3
 import os
+from collections import defaultdict, deque
+from contextlib import closing, contextmanager
 import numpy as np
 
 class DatabaseManager:
     def __init__(self, db_path="face_index.db"):
         self.db_path = db_path
+        with closing(self._get_connection()) as conn:
+            conn.execute("PRAGMA journal_mode = WAL").fetchone()
         self._init_db()
         self._run_migrations()
 
@@ -14,8 +18,13 @@ class DatabaseManager:
         conn.execute("PRAGMA foreign_keys = ON;")
         return conn
 
+    @contextmanager
+    def _transaction(self):
+        with closing(self._get_connection()) as conn, conn:
+            yield conn
+
     def _init_db(self):
-        with self._get_connection() as conn:
+        with self._transaction() as conn:
             cursor = conn.cursor()
             cursor.execute("""
             CREATE TABLE IF NOT EXISTS media_files (
@@ -48,11 +57,16 @@ class DatabaseManager:
                 UNIQUE(reference_path, target_embedding_id)
             );
             """)
-            cursor.execute("CREATE INDEX IF NOT EXISTS idx_file_path ON media_files(absolute_path);")
+            cursor.execute("CREATE INDEX IF NOT EXISTS idx_face_file ON face_embeddings(file_id)")
+            cursor.execute("CREATE INDEX IF NOT EXISTS idx_feedback_face ON face_feedback(target_embedding_id)")
+            cursor.execute("CREATE TABLE IF NOT EXISTS settings (name TEXT PRIMARY KEY, value TEXT NOT NULL)")
             conn.commit()
 
     def _run_migrations(self):
-        with self._get_connection() as conn:
+        with self._transaction() as conn:
+            if conn.execute("PRAGMA user_version").fetchone()[0] >= 1:
+                return
+            conn.execute("BEGIN IMMEDIATE")
             cursor = conn.cursor()
             cursor.execute("PRAGMA table_info(media_files);")
             columns = [row["name"] for row in cursor.fetchall()]
@@ -64,6 +78,24 @@ class DatabaseManager:
             if "original_category" not in columns:
                 cursor.execute("ALTER TABLE media_files ADD COLUMN original_category TEXT;")
             
+            for name, definition in (
+                ("size_bytes", "INTEGER"),
+                ("mtime_ns", "INTEGER"),
+                ("analysis_version", "INTEGER"),
+                ("available", "INTEGER NOT NULL DEFAULT 1"),
+                ("parent_path", "TEXT"),
+            ):
+                if name not in columns:
+                    cursor.execute(f"ALTER TABLE media_files ADD COLUMN {name} {definition}")
+            rows = cursor.execute("SELECT file_id, absolute_path FROM media_files WHERE parent_path IS NULL").fetchall()
+            cursor.executemany(
+                "UPDATE media_files SET parent_path = ? WHERE file_id = ?",
+                [(os.path.dirname(row["absolute_path"]), row["file_id"]) for row in rows],
+            )
+            cursor.execute("CREATE INDEX IF NOT EXISTS idx_media_parent ON media_files(parent_path)")
+            cursor.execute("CREATE INDEX IF NOT EXISTS idx_media_category ON media_files(category_label)")
+            cursor.execute("CREATE INDEX IF NOT EXISTS idx_media_date ON media_files(date_modified)")
+
             # Migrate old plural category labels to singular
             cursor.execute("UPDATE media_files SET category_label = 'Portrait' WHERE category_label = 'Portraits';")
             cursor.execute("UPDATE media_files SET category_label = 'Couple' WHERE category_label = 'Couples';")
@@ -75,14 +107,90 @@ class DatabaseManager:
             cursor.execute("UPDATE media_files SET original_category = 'Group' WHERE original_category = 'Groups';")
             cursor.execute("UPDATE media_files SET original_category = 'Landscape' WHERE original_category = 'Landscapes';")
             
-            conn.commit()
+            cursor.execute("PRAGMA user_version = 1")
+
+    def get_selected_directory(self):
+        with self._transaction() as conn:
+            row = conn.execute("SELECT value FROM settings WHERE name = 'selected_directory'").fetchone()
+            return row["value"] if row else ""
+
+    def set_selected_directory(self, directory):
+        with self._transaction() as conn:
+            conn.execute(
+                "INSERT OR REPLACE INTO settings (name, value) VALUES ('selected_directory', ?)",
+                (directory,),
+            )
+
+    def get_scan_entries(self):
+        with self._transaction() as conn:
+            return {
+                os.path.normcase(os.path.normpath(row["absolute_path"])): dict(row)
+                for row in conn.execute(
+                    "SELECT absolute_path, size_bytes, mtime_ns, analysis_version, available FROM media_files"
+                )
+            }
+
+    def set_media_availability(self, paths, available):
+        with self._transaction() as conn:
+            conn.executemany(
+                "UPDATE media_files SET available = ? WHERE absolute_path = ?",
+                ((int(available), path) for path in paths),
+            )
+
+    def save_indexed_file(self, path, stat, analysis_version, category, thumbnail, features, encodings):
+        """Publish the file signature and all face data in the same transaction."""
+        with self._transaction() as conn:
+            conn.execute("""
+                INSERT INTO media_files
+                    (absolute_path, file_name, date_modified, category_label, thumbnail_blob, features,
+                     size_bytes, mtime_ns, analysis_version, available, parent_path)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)
+                ON CONFLICT(absolute_path) DO UPDATE SET
+                    file_name = excluded.file_name,
+                    date_modified = excluded.date_modified,
+                    category_label = CASE WHEN media_files.is_manual_category = 1
+                        THEN media_files.category_label ELSE excluded.category_label END,
+                    thumbnail_blob = excluded.thumbnail_blob,
+                    features = excluded.features,
+                    size_bytes = excluded.size_bytes,
+                    mtime_ns = excluded.mtime_ns,
+                    analysis_version = excluded.analysis_version,
+                    available = 1,
+                    parent_path = excluded.parent_path
+            """, (path, os.path.basename(path), stat.st_mtime, category, thumbnail, features,
+                  stat.st_size, stat.st_mtime_ns, analysis_version, os.path.dirname(path)))
+            file_id = conn.execute(
+                "SELECT file_id FROM media_files WHERE absolute_path = ?", (path,)
+            ).fetchone()["file_id"]
+
+            # Exact matches keep their existing IDs and user feedback. Distinct
+            # faces get new IDs rather than inheriting feedback from another face.
+            existing = defaultdict(deque)
+            for row in conn.execute(
+                "SELECT embedding_id, embedding_vector FROM face_embeddings WHERE file_id = ? ORDER BY embedding_id",
+                (file_id,),
+            ):
+                existing[row["embedding_vector"]].append(row["embedding_id"])
+            for encoding in encodings:
+                blob = np.asarray(encoding, dtype=np.float64).tobytes()
+                if existing[blob]:
+                    existing[blob].popleft()
+                else:
+                    conn.execute(
+                        "INSERT INTO face_embeddings (file_id, embedding_vector) VALUES (?, ?)",
+                        (file_id, blob),
+                    )
+            conn.executemany(
+                "DELETE FROM face_embeddings WHERE embedding_id = ?",
+                ((embedding_id,) for remaining in existing.values() for embedding_id in remaining),
+            )
 
     def add_media_file(self, absolute_path, file_name, date_modified, category_label, thumbnail_blob, features=None, is_manual_category=0):
         """
         Inserts or replaces a media file record.
         Returns the file_id.
         """
-        with self._get_connection() as conn:
+        with self._transaction() as conn:
             cursor = conn.cursor()
             cursor.execute("SELECT file_id, is_manual_category FROM media_files WHERE absolute_path = ?", (absolute_path,))
             existing = cursor.fetchone()
@@ -113,9 +221,9 @@ class DatabaseManager:
                     """, (file_name, date_modified, category_label, thumbnail_blob, features, is_manual_category, file_id))
             else:
                 cursor.execute("""
-                INSERT INTO media_files (absolute_path, file_name, date_modified, category_label, thumbnail_blob, features, is_manual_category)
-                VALUES (?, ?, ?, ?, ?, ?, ?);
-                """, (absolute_path, file_name, date_modified, category_label, thumbnail_blob, features, is_manual_category))
+                INSERT INTO media_files (absolute_path, file_name, date_modified, category_label, thumbnail_blob, features, is_manual_category, parent_path)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?);
+                """, (absolute_path, file_name, date_modified, category_label, thumbnail_blob, features, is_manual_category, os.path.dirname(absolute_path)))
                 
             cursor.execute("SELECT file_id FROM media_files WHERE absolute_path = ?", (absolute_path,))
             row = cursor.fetchone()
@@ -131,7 +239,7 @@ class DatabaseManager:
         else:
             blob_data = np.array(embedding_vector, dtype=np.float64).tobytes()
 
-        with self._get_connection() as conn:
+        with self._transaction() as conn:
             cursor = conn.cursor()
             cursor.execute("""
             INSERT INTO face_embeddings (file_id, embedding_vector)
@@ -140,7 +248,7 @@ class DatabaseManager:
             conn.commit()
 
     def remove_embeddings_for_file(self, file_id):
-        with self._get_connection() as conn:
+        with self._transaction() as conn:
             cursor = conn.cursor()
             cursor.execute("DELETE FROM face_embeddings WHERE file_id = ?;", (file_id,))
             conn.commit()
@@ -149,31 +257,79 @@ class DatabaseManager:
         """
         Retrieves media files.
         """
-        with self._get_connection() as conn:
+        with self._transaction() as conn:
             cursor = conn.cursor()
             if category and category.lower() != 'all':
                 cursor.execute("""
                 SELECT file_id, absolute_path, file_name, date_modified, category_label, thumbnail_blob, features, is_manual_category, original_category
                 FROM media_files
-                WHERE category_label = ?;
+                WHERE available = 1 AND category_label = ?;
                 """, (category,))
             else:
                 cursor.execute("""
                 SELECT file_id, absolute_path, file_name, date_modified, category_label, thumbnail_blob, features, is_manual_category, original_category
-                FROM media_files;
+                FROM media_files WHERE available = 1;
                 """)
             return [dict(row) for row in cursor.fetchall()]
 
-    def get_all_embeddings(self):
+    def get_gallery_page(self, category, parent, order, page, page_size):
+        ordering = (
+            "date_modified DESC, file_id DESC", "date_modified ASC, file_id ASC",
+            "file_name COLLATE NOCASE ASC, file_id ASC", "file_name COLLATE NOCASE DESC, file_id DESC",
+        )[order]
+        conditions, params = self._gallery_conditions(category, parent)
+        with self._transaction() as conn:
+            conn.execute("BEGIN")
+            total = conn.execute(f"SELECT COUNT(*) FROM media_files WHERE {conditions}", params).fetchone()[0]
+            page = min(page, max(0, (total - 1) // page_size))
+            rows = conn.execute(f"""
+                SELECT file_id, absolute_path, file_name, date_modified, category_label, thumbnail_blob
+                FROM media_files WHERE {conditions}
+                ORDER BY {ordering} LIMIT ? OFFSET ?
+            """, (*params, page_size, page * page_size))
+            return [dict(row) for row in rows], total, page
+
+    def get_gallery_folders(self, category):
+        conditions, params = self._gallery_conditions(category, None)
+        with self._transaction() as conn:
+            return dict(conn.execute(f"""
+                SELECT parent_path, COUNT(*) FROM media_files WHERE {conditions} GROUP BY parent_path
+            """, params))
+
+    @staticmethod
+    def _gallery_conditions(category, parent):
+        conditions = ["available = 1"]
+        params = []
+        if category and category.lower() != "all":
+            conditions.append("category_label = ?")
+            params.append(category)
+        if parent is not None:
+            conditions.append("parent_path = ?")
+            params.append(parent)
+        return " AND ".join(conditions), params
+
+    def get_thumbnails(self, file_ids):
+        ids = tuple(dict.fromkeys(file_ids))
+        if not ids:
+            return {}
+        placeholders = ",".join("?" for _ in ids)
+        with self._transaction() as conn:
+            return dict(conn.execute(
+                f"SELECT file_id, thumbnail_blob FROM media_files WHERE file_id IN ({placeholders})", ids
+            ))
+
+    def get_all_embeddings(self, *, include_thumbnails=True):
         """
         Returns a list of dictionaries with embedding vectors as numpy arrays.
         """
-        with self._get_connection() as conn:
+        with self._transaction() as conn:
             cursor = conn.cursor()
-            cursor.execute("""
-            SELECT fe.embedding_id, fe.file_id, fe.embedding_vector, mf.absolute_path, mf.file_name, mf.category_label, mf.thumbnail_blob
+            thumbnail = "mf.thumbnail_blob" if include_thumbnails else "NULL AS thumbnail_blob"
+            cursor.execute(f"""
+            SELECT fe.embedding_id, fe.file_id, fe.embedding_vector, mf.absolute_path, mf.file_name, mf.category_label, {thumbnail}
             FROM face_embeddings fe
-            JOIN media_files mf ON fe.file_id = mf.file_id;
+            JOIN media_files mf ON fe.file_id = mf.file_id
+            WHERE mf.available = 1;
             """)
             results = []
             for row in cursor.fetchall():
@@ -194,7 +350,7 @@ class DatabaseManager:
         """
         Inserts or replaces user feedback for a target face against a reference face.
         """
-        with self._get_connection() as conn:
+        with self._transaction() as conn:
             cursor = conn.cursor()
             cursor.execute("""
             INSERT OR REPLACE INTO face_feedback (reference_path, target_embedding_id, is_match)
@@ -206,7 +362,7 @@ class DatabaseManager:
         """
         Returns a dictionary mapping target_embedding_id -> is_match (1 or 0) for a reference.
         """
-        with self._get_connection() as conn:
+        with self._transaction() as conn:
             cursor = conn.cursor()
             cursor.execute("""
             SELECT target_embedding_id, is_match
@@ -216,13 +372,13 @@ class DatabaseManager:
             return {row["target_embedding_id"]: row["is_match"] for row in cursor.fetchall()}
 
     def delete_media_file(self, absolute_path):
-        with self._get_connection() as conn:
+        with self._transaction() as conn:
             cursor = conn.cursor()
             cursor.execute("DELETE FROM media_files WHERE absolute_path = ?;", (absolute_path,))
             conn.commit()
 
     def get_media_file_by_path(self, absolute_path):
-        with self._get_connection() as conn:
+        with self._transaction() as conn:
             cursor = conn.cursor()
             cursor.execute("""
             SELECT file_id, absolute_path, file_name, date_modified, category_label, features, is_manual_category, original_category
@@ -234,7 +390,7 @@ class DatabaseManager:
 
     def update_media_category(self, absolute_path, category_label):
         import json
-        with self._get_connection() as conn:
+        with self._transaction() as conn:
             cursor = conn.cursor()
             cursor.execute("SELECT category_label, is_manual_category, original_category FROM media_files WHERE absolute_path = ?;", (absolute_path,))
             row = cursor.fetchone()
@@ -266,7 +422,7 @@ class DatabaseManager:
             - original_category: string (old category)
         """
         import json
-        with self._get_connection() as conn:
+        with self._transaction() as conn:
             cursor = conn.cursor()
             cursor.execute("""
             SELECT features, category_label, original_category
@@ -294,7 +450,7 @@ class DatabaseManager:
             list of feature vectors (lists of floats)
             list of labels (strings)
         """
-        with self._get_connection() as conn:
+        with self._transaction() as conn:
             cursor = conn.cursor()
             cursor.execute("""
             SELECT features, category_label
@@ -315,7 +471,7 @@ class DatabaseManager:
             return features_list, labels_list
             
     def clear_cache(self):
-        with self._get_connection() as conn:
+        with self._transaction() as conn:
             cursor = conn.cursor()
             cursor.execute("DELETE FROM face_feedback;")
             cursor.execute("DELETE FROM face_embeddings;")

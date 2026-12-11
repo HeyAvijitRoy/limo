@@ -4,30 +4,28 @@ import numpy as np
 from PIL import Image
 import io
 import face_recognition
-import json
-from sklearn.neighbors import KNeighborsClassifier
 
 def scan_directory_generator(directory):
-    """
-    Recursively scans the directory for image files using os.scandir generators.
-    """
+    for entry in scan_image_entries(directory):
+        yield entry.path
+
+
+def scan_image_entries(directory, on_error=None):
     extensions = {'.jpg', '.jpeg', '.png', '.bmp', '.webp'}
     stack = [directory]
     while stack:
         current_dir = stack.pop()
         try:
-            with os.scandir(current_dir) as it:
-                for entry in it:
-                    if entry.is_dir(follow_symlinks=False):
+            with os.scandir(current_dir) as entries:
+                for entry in entries:
+                    if entry.is_dir(follow_symlinks=False) and not os.path.isjunction(entry.path):
                         stack.append(entry.path)
-                    elif entry.is_file():
-                        ext = os.path.splitext(entry.name)[1].lower()
-                        if ext in extensions:
-                            yield entry.path
-        except PermissionError:
-            continue
-        except Exception:
-            continue
+                    elif entry.is_file() and os.path.splitext(entry.name)[1].lower() in extensions:
+                        yield entry
+        except OSError as exc:
+            if on_error is not None:
+                on_error(exc)
+
 
 def load_and_downscale_image(file_path, max_edge=1024):
     """
@@ -226,7 +224,7 @@ class CategoryClassifier:
         return None
 
 
-def classify_image(img_bgr, face_count, features_list=None):
+def classify_image(img_bgr, face_count, features_list=None, *, use_overrides=True):
     """
     Classifies image based on machine learning prediction or fallback heuristics:
     - Portrait: Exactly 1 face.
@@ -251,9 +249,8 @@ def classify_image(img_bgr, face_count, features_list=None):
         candidate = _classify_heuristics(img_bgr, features)
         
     # Check if ML model has manual overrides and can predict/correct this candidate
-    ml_pred = CategoryClassifier.predict(features, candidate)
-    if ml_pred is not None:
-        return ml_pred
+    if use_overrides:
+        return CategoryClassifier.predict(features, candidate) or candidate
         
     return candidate
 
@@ -326,7 +323,7 @@ def generate_thumbnail(img_bgr, size=(200, 200)):
     except Exception:
         return None
 
-def extract_faces_and_embeddings(img_bgr):
+def extract_faces_and_embeddings(img_bgr, *, strict=False):
     """
     Extracts face bounding boxes and 128-d encodings.
     """
@@ -339,6 +336,8 @@ def extract_faces_and_embeddings(img_bgr):
         face_encodings = face_recognition.face_encodings(img_rgb, face_locations)
         return face_locations, face_encodings
     except Exception:
+        if strict:
+            raise
         return [], []
 
 def search_similar_faces(ref_embedding, db_embeddings, feedbacks=None, tolerance=0.55):
@@ -371,12 +370,18 @@ def search_similar_faces(ref_embedding, db_embeddings, feedbacks=None, tolerance
     # Stack stored embeddings into (N, 128)
     embeddings_matrix = np.vstack([item["embedding"] for item in db_embeddings])
     
-    # Compute Euclidean distance using broadcasting:
-    # (N, 1, 128) - (1, M, 128) -> (N, M, 128) -> norm on axis 2 -> (N, M) -> min on axis 1 -> (N,)
-    diff = embeddings_matrix[:, np.newaxis, :] - templates_matrix[np.newaxis, :, :]
-    distances = np.linalg.norm(diff, axis=2)
-    min_distances = np.min(distances, axis=1)
-    
+    # Keep working memory bounded even with many saved positive templates.
+    min_distances = np.full(len(embeddings_matrix), np.inf)
+    for start in range(0, len(embeddings_matrix), 512):
+        stop = start + 512
+        batch = embeddings_matrix[start:stop]
+        nearest = min_distances[start:stop]
+        for offset in range(0, len(templates_matrix), 32):
+            templates_batch = templates_matrix[offset:offset + 32]
+            diff = batch[:, np.newaxis, :] - templates_batch[np.newaxis, :, :]
+            distances = np.linalg.norm(diff, axis=2)
+            np.minimum(nearest, np.min(distances, axis=1), out=nearest)
+
     matches = []
     for i, distance in enumerate(min_distances):
         item = db_embeddings[i].copy()
