@@ -362,6 +362,13 @@ class DatabaseManager:
         )[order]
         conditions, params = self._gallery_conditions(category, parent, filename)
         with self._transaction() as conn:
+            if page is None:
+                rows = conn.execute(f"""
+                    SELECT file_id, absolute_path, file_name, date_modified, category_label, face_pending
+                    FROM media_files WHERE {conditions} ORDER BY {ordering}
+                """, params)
+                items = [dict(row) for row in rows]
+                return items, len(items), 0
             conn.execute("BEGIN")
             total = conn.execute(f"SELECT COUNT(*) FROM media_files WHERE {conditions}", params).fetchone()[0]
             page = min(page, max(0, (total - 1) // page_size))

@@ -1,4 +1,4 @@
-"""Read one gallery page without loading the entire thumbnail collection."""
+"""Query gallery results and read thumbnails on demand."""
 
 import os
 from dataclasses import dataclass
@@ -22,6 +22,7 @@ class GalleryPage:
 
 def get_gallery_page(db, category, folder_view, folder, order, page, reference, reference_path, tolerance,
                      filename="", disk_directory=None):
+    metadata_only = page is None
     if disk_directory is not None:
         return get_disk_page(disk_directory, filename, order, page)
     if reference is None and not (folder_view and folder is None):
@@ -44,9 +45,10 @@ def get_gallery_page(db, category, folder_view, folder, order, page, reference, 
             if order in (2, 3):
                 matches.sort(key=lambda item: item["file_name"].lower(), reverse=order == 3)
             items, total, page = slice_page(matches, page)
-            thumbnails = db.get_thumbnails(item["file_id"] for item in items)
-            for item in items:
-                item["thumbnail_blob"] = thumbnails.get(item["file_id"])
+            if not metadata_only:
+                thumbnails = db.get_thumbnails(item["file_id"] for item in items)
+                for item in items:
+                    item["thumbnail_blob"] = thumbnails.get(item["file_id"])
             return GalleryPage(items, total, page)
 
         folders = {}
@@ -65,6 +67,8 @@ def get_gallery_page(db, category, folder_view, folder, order, page, reference, 
 
 def slice_page(items, page):
     total = len(items)
+    if page is None:
+        return items, total, 0
     page = min(page, max(0, (total - 1) // PAGE_SIZE))
     start = page * PAGE_SIZE
     return items[start:start + PAGE_SIZE], total, page

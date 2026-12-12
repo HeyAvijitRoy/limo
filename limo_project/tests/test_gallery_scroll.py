@@ -1,0 +1,107 @@
+from contextlib import closing
+import sqlite3
+from time import monotonic, sleep
+
+import numpy as np
+from PyQt6.QtWidgets import QApplication
+
+from limo_project.ui.main_window import MainWindow
+
+
+def wait_for(app, condition):
+    deadline = monotonic() + 15
+    while monotonic() < deadline:
+        app.processEvents()
+        if condition():
+            return
+        sleep(.01)
+    raise AssertionError("Gallery did not reach the expected state")
+
+
+def test_scrolling_virtualizes_tiles_and_face_feedback_keeps_scroll(tmp_path, monkeypatch):
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    app = QApplication.instance() or QApplication([])
+    window = MainWindow(tmp_path / "gallery.db")
+    window.show()
+    try:
+        # A lightweight library large enough to scroll well beyond the old first page.
+        count = 310
+        with closing(sqlite3.connect(window.db.db_path)) as conn, conn:
+            conn.executemany("""
+                INSERT INTO media_files (absolute_path, file_name, date_modified, category_label)
+                VALUES (?, ?, ?, 'Portrait')
+            """, [(str(tmp_path / f"{n}.jpg"), f"{n:04d}.jpg", n) for n in range(count)])
+            face = np.full(128, 0.04, dtype=np.float64).tobytes()
+            conn.execute("INSERT INTO face_embeddings (file_id, embedding_vector) "
+                         "SELECT file_id, ? FROM media_files", (face,))
+
+        window.ref_file_path = str(tmp_path / "reference.jpg")
+        window.ref_embedding = np.zeros(128)
+        window.trigger_search()
+        wait_for(app, lambda: window.gallery_total == count and bool(window.gallery_tiles))
+        assert len(window.gallery_tiles) < 60
+        assert all(item.get("thumbnail_blob") is None for item in window.gallery_items)
+
+        bar = window.scroll_area.verticalScrollBar()
+        position = (210 // window.gallery_columns()) * window.gallery_row_height
+        bar.setValue(position)
+        wait_for(app, lambda: min(window.gallery_tiles, default=0) > 180)
+        assert len(window.gallery_tiles) < 60
+        result = window.gallery_rows[210]
+        for is_match in (True, False):
+            window.on_feedback_received(result["absolute_path"], result["embedding_id"], is_match)
+            wait_for(app, lambda: window.gallery_thread is None and min(window.gallery_tiles, default=0) > 180)
+            assert bar.value() == position
+            assert window.db.get_feedback_for_reference(window.ref_file_path)[result["embedding_id"]] == is_match
+
+        bar.setValue(bar.maximum())
+        wait_for(app, lambda: window.gallery_total - 1 in window.gallery_tiles)
+        assert len(window.gallery_tiles) < 60
+        window.combo_sort.setCurrentIndex(2)
+        wait_for(app, lambda: window.gallery_thread is None and bar.value() == 0 and 0 in window.gallery_tiles)
+    finally:
+        window.close()
+        wait_for(app, lambda: not window.isVisible())
+
+
+def test_disk_viewer_navigates_beyond_the_old_page_end(tmp_path, monkeypatch):
+    from PIL import Image
+    from limo_project.ui import main_window
+
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    app = QApplication.instance() or QApplication([])
+    directory = tmp_path / "photos"
+    directory.mkdir()
+    sample = tmp_path / "sample.jpg"
+    Image.new("RGB", (32, 32), "navy").save(sample)
+    data = sample.read_bytes()
+    for index in range(130):
+        (directory / f"{index:04d}.jpg").write_bytes(data)
+
+    window = MainWindow(tmp_path / "disk.db")
+    window.show()
+    try:
+        window.selected_directory = str(directory)
+        window.browse_folder = str(directory)
+        window.combo_sort.setCurrentIndex(2)
+        window.set_disk_view_mode()
+        wait_for(app, lambda: window.gallery_disk_view and bool(window.thumbnail_cache.get(0)))
+        assert len(window.gallery_items) == 130
+        assert len(window.thumbnail_cache) < 60
+
+        class NavigateToLaterPhoto:
+            def __init__(self, parent, paths, selected):
+                assert len(paths) == 130
+                assert paths[59] == selected
+                self.index = 110
+
+            def exec(self):
+                return None
+
+        monkeypatch.setattr(main_window, "PhotoViewer", NavigateToLaterPhoto)
+        window.open_photo_viewer(str(directory / "0059.jpg"))
+        wait_for(app, lambda: 110 in window.gallery_tiles and bool(window.thumbnail_cache.get(110)))
+        assert len(window.gallery_tiles) < 60
+    finally:
+        window.close()
+        wait_for(app, lambda: not window.isVisible())

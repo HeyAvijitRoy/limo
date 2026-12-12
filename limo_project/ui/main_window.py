@@ -2,20 +2,21 @@ import os
 import sys
 import logging
 import sqlite3
+from collections import OrderedDict
 from threading import Condition
 from pathlib import Path
 from PIL import Image
 from PyQt6.QtWidgets import (
     QMainWindow, QWidget, QVBoxLayout, QHBoxLayout, QLabel, QLineEdit,
     QPushButton, QFileDialog, QProgressBar, QSlider, QComboBox, QScrollArea,
-    QGridLayout, QFrame, QSplitter, QMessageBox, QMenu, QSystemTrayIcon, QButtonGroup,
+    QFrame, QSplitter, QMessageBox, QMenu, QSystemTrayIcon, QButtonGroup,
     QApplication, QDialog
 )
-from PyQt6.QtCore import Qt, pyqtSignal, QThread, QSize, QTimer, QPoint, QUrl
+from PyQt6.QtCore import Qt, pyqtSignal, QThread, QSize, QTimer, QEvent, QPoint, QUrl
 from PyQt6.QtGui import QPixmap, QIcon, QAction, QPainter, QColor, QBrush, QPen, QPolygon, QDesktopServices
 from limo_project import __version__
 from limo_project.engine.database import DatabaseManager
-from limo_project.engine.gallery import PAGE_SIZE, get_gallery_page, read_disk_thumbnail
+from limo_project.engine.gallery import get_gallery_page, read_disk_thumbnail
 from limo_project.engine.indexing import path_key, scan_library
 from limo_project.engine.windows_startup import WindowsStartup
 from limo_project.ui.library_dialogs import ScanReportDialog, SettingsDialog, report_summary
@@ -100,24 +101,31 @@ class GalleryThread(QThread):
         try:
             self.page = get_gallery_page(self.db, *self.request)
         except Exception:
-            logger.exception("Unable to load gallery page")
+            logger.exception("Unable to query gallery results")
 
 
 class ThumbnailThread(QThread):
-    loaded = pyqtSignal(int, str, bytes)
+    loaded = pyqtSignal(int, int, object)
 
-    def __init__(self, generation, paths, parent):
+    def __init__(self, db, generation, requests, disk_view, parent):
         super().__init__(parent)
+        self.db = db
         self.generation = generation
-        self.paths = paths
+        self.requests = requests
+        self.disk_view = disk_view
 
     def run(self):
-        for path in self.paths:
-            if self.isInterruptionRequested():
-                return
-            thumbnail = read_disk_thumbnail(path)
-            if thumbnail:
-                self.loaded.emit(self.generation, path, thumbnail)
+        try:
+            blobs = {} if self.disk_view else self.db.get_thumbnails(key for _, key in self.requests)
+            for index, key in self.requests:
+                if self.isInterruptionRequested():
+                    return
+                thumbnail = read_disk_thumbnail(key) if self.disk_view else blobs.get(key)
+                self.loaded.emit(self.generation, index, thumbnail)
+        except Exception:
+            logger.exception("Unable to load gallery thumbnails")
+            for index, _ in self.requests:
+                self.loaded.emit(self.generation, index, None)
 
 
 class ImageDropZone(QLabel):
@@ -438,9 +446,9 @@ class UserGuideDialog(QDialog):
         guide_text = """
 <h3>Open and browse photos</h3>
 <p>Choose a folder to see its photos and subfolders in <b>Browse Disk</b> while the index runs.
-Double-click a photo to open the viewer. Use the left and right arrow keys to move between photos on that page.</p>
+Double-click a photo to open the viewer. Use the left and right arrow keys to move between photos in the current view.</p>
 <p><b>Library</b> shows indexed photos from all folders. <b>Folders</b> groups indexed photos by location.
-Use the filename filter and sort control to narrow the view.</p>
+Use the filename filter and sort control to narrow the view. Scroll to load more thumbnails.</p>
 <h3>Scan and review issues</h3>
 <p>The progress bar shows how many photos have been checked after discovery. Pause holds the bar in place,
 and Stop keeps completed work. Open <b>Scan Report</b> to review paths and reasons or retry failed items.</p>
@@ -776,17 +784,18 @@ class MainWindow(QMainWindow):
         self.scan_refresh_count = 0
         self.gallery_thread = None
         self.thumbnail_thread = None
-        self.pending_thumbnails = None
         self.thumbnail_generation = 0
-        self.disk_tiles = {}
-        self.disk_images = {}
+        self.thumbnail_cache = OrderedDict()
+        self.gallery_tiles = {}
+        self.gallery_rows = []
+        self.gallery_disk_view = False
+        self.gallery_folder_view = False
+        self.gallery_row_height = 222
         self.browse_folder = self.selected_directory
         self.last_scan_progress = None
         self.pending_gallery = None
-        self.gallery_page = 0
         self.gallery_total = 0
-        self.gallery_items = None
-        self.restore_scroll = None
+        self.gallery_items = []
 
         
         self.view_mode = "library"
@@ -796,12 +805,10 @@ class MainWindow(QMainWindow):
         self.selected_category = "All"
         self.selected_files = set()  # Track multi-selected paths
         
-        self.loading_timer = QTimer(self)
-        self.loading_timer.timeout.connect(self.load_next_batch)
-        
-        self.loading_timer_folders = QTimer(self)
-        self.loading_timer_folders.timeout.connect(self.load_next_folder_batch)
-        
+        self.viewport_timer = QTimer(self)
+        self.viewport_timer.setSingleShot(True)
+        self.viewport_timer.timeout.connect(self.render_visible_tiles)
+
         self.live_refresh_timer = QTimer(self)
         self.live_refresh_timer.setSingleShot(True)
         self.live_refresh_timer.timeout.connect(self.refresh_index_view)
@@ -1202,29 +1209,16 @@ class MainWindow(QMainWindow):
         
         self.grid_widget = QWidget(self)
         self.grid_widget.setStyleSheet("background-color: transparent;")
-        self.grid_layout = QGridLayout(self.grid_widget)
-        self.grid_layout.setSpacing(12)
-        self.grid_layout.setAlignment(Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft)
-        self.grid_layout.setContentsMargins(5, 5, 5, 5)
-        
         self.scroll_area.setWidget(self.grid_widget)
+        self.scroll_area.viewport().installEventFilter(self)
+        self.scroll_area.verticalScrollBar().valueChanged.connect(self.schedule_viewport_update)
         right_layout.addWidget(self.scroll_area, 1)
-        page_controls = QHBoxLayout()
+        gallery_footer = QHBoxLayout()
         self.gallery_count_label = QLabel()
-        page_controls.addWidget(self.gallery_count_label)
-        page_controls.addWidget(self.lbl_grid_loading)
-        page_controls.addStretch()
-        self.previous_page_button = QPushButton("Previous", self)
-        self.previous_page_button.clicked.connect(lambda: self.change_gallery_page(-1))
-        self.previous_page_button.setEnabled(False)
-        page_controls.addWidget(self.previous_page_button)
-        self.gallery_page_label = QLabel(self)
-        page_controls.addWidget(self.gallery_page_label)
-        self.next_page_button = QPushButton("Next", self)
-        self.next_page_button.clicked.connect(lambda: self.change_gallery_page(1))
-        self.next_page_button.setEnabled(False)
-        page_controls.addWidget(self.next_page_button)
-        right_layout.addLayout(page_controls)
+        gallery_footer.addWidget(self.gallery_count_label)
+        gallery_footer.addWidget(self.lbl_grid_loading)
+        gallery_footer.addStretch()
+        right_layout.addLayout(gallery_footer)
 
         splitter.addWidget(right_panel)
         
@@ -1550,8 +1544,8 @@ class MainWindow(QMainWindow):
                 self.live_refresh_timer.start(1000)
 
     def refresh_index_view(self):
-        if not self.selected_files and not self.closing and self.gallery_page == 0 and self.view_mode != "browse":
-            self.request_gallery(preserve_scroll=True)
+        if not self.selected_files and not self.closing and self.view_mode != "browse":
+            self.request_gallery(preserve_scroll=True, background=True)
 
     def on_index_finished(self):
         worker = self.index_thread
@@ -1656,42 +1650,27 @@ class MainWindow(QMainWindow):
             self.trigger_search()
 
     def trigger_search(self):
-        self.gallery_page = 0
         self.selected_files.clear()
         self.request_gallery()
 
-    def change_gallery_page(self, delta):
-        self.gallery_page += delta
-        self.selected_files.clear()
-        self.request_gallery()
-
-    def request_gallery(self, preserve_scroll=False):
-        if self.closing:
+    def request_gallery(self, *, preserve_scroll=False, background=False):
+        if self.closing or (background and self.gallery_thread is not None):
             return
         request = (
             self.selected_category, self.view_mode == "folder",
             self.current_folder if self.view_mode == "folder" else None,
-            self.combo_sort.currentIndex(), self.gallery_page, self.ref_embedding,
+            self.combo_sort.currentIndex(), None, self.ref_embedding,
             self.ref_file_path, self.slider_tolerance.value() / 100.0, self.filename_filter.text().strip(),
             self.browse_folder if self.view_mode == "browse" else None,
         )
-        scroll = self.scroll_area.verticalScrollBar().value() if preserve_scroll else None
-        if preserve_scroll and self.pending_gallery is not None:
-            return
-        if preserve_scroll and self.gallery_thread is not None and not self.gallery_query_preserve:
-            return
-        self.pending_gallery = (request, scroll, preserve_scroll)
+        self.pending_gallery = (request, preserve_scroll, background)
         if self.gallery_thread is None:
             self.start_gallery_query()
 
     def start_gallery_query(self):
-        request, scroll, preserve_scroll = self.pending_gallery
+        request, self.gallery_query_preserve, self.gallery_query_background = self.pending_gallery
         self.pending_gallery = None
-        self.gallery_query_scroll = scroll
-        self.gallery_query_preserve = preserve_scroll
-        if not preserve_scroll:
-            self.previous_page_button.setEnabled(False)
-            self.next_page_button.setEnabled(False)
+        if not self.gallery_query_background:
             self.lbl_grid_loading.setText("Loading...")
             self.lbl_grid_loading.show()
         self.gallery_thread = GalleryThread(self.db, request, self)
@@ -1708,30 +1687,38 @@ class MainWindow(QMainWindow):
         if self.pending_gallery is not None:
             self.start_gallery_query()
             return
+
+        self.lbl_grid_loading.hide()
         page = worker.page
         if page is None:
-            self.lbl_grid_loading.hide()
-            self.loading_timer.stop()
-            self.loading_timer_folders.stop()
-            self.clear_grid()
+            self.set_gallery_rows([])
+            self.gallery_items = []
+            self.gallery_count_label.clear()
             self.scroll_area.hide()
             self.empty_label.setText("Could not open this folder." if worker.request[-1]
                                      else "Could not load the library.")
             self.empty_label.show()
             return
+        if self.gallery_query_background and (self.selected_files or self.gallery_items == page.items):
+            return
 
-        self.gallery_page = page.page
         self.gallery_total = page.total
+        self.gallery_items = page.items
+        self.gallery_disk_view = page.disk_view
+        self.gallery_folder_view = page.folder_view
+        reference = worker.request[5] is not None and not page.disk_view
         count_label = ("items" if page.disk_view else "folders" if page.folder_view else
-                       "matches" if self.ref_embedding is not None else "photos")
+                       "matches" if reference else "photos")
         self.gallery_count_label.setText(f"{page.total:,} {count_label}")
-        show_empty = not page.total and worker.request[2] is None
+
+        show_up = worker.request[2] is not None
+        show_empty = not page.total and not show_up
         if show_empty:
             if page.disk_view:
                 message = "No photos or subfolders match this view."
-            elif not self.selected_directory and not self.ref_file_path:
+            elif not self.selected_directory and not reference:
                 message = "Choose a folder to start your photo library."
-            elif self.ref_embedding is not None:
+            elif reference:
                 message = "No matches yet. Try another reference photo or adjust the filters."
             elif worker.request[-2] or self.selected_category != "All":
                 message = "No photos match these filters."
@@ -1740,57 +1727,37 @@ class MainWindow(QMainWindow):
             else:
                 message = "No photos to display in this view."
             self.empty_label.setText(message)
+
+        scroll = self.scroll_area.verticalScrollBar().value() if self.gallery_query_preserve else 0
+        self.gallery_row_height = 247 if reference and not page.folder_view else 222
+        self.set_gallery_rows([None, *page.items] if show_up else page.items)
         self.empty_label.setVisible(show_empty)
         self.scroll_area.setVisible(not show_empty)
-        pages = max(1, (page.total + PAGE_SIZE - 1) // PAGE_SIZE)
-        self.gallery_page_label.setText(f"Page {page.page + 1:,} of {pages:,}" if pages > 1 else "")
-        self.previous_page_button.setEnabled(page.page > 0)
-        self.next_page_button.setEnabled(page.page + 1 < pages)
-        if self.gallery_query_preserve and (self.selected_files or self.gallery_items == page.items):
-            if not (self.loading_timer.isActive() or self.loading_timer_folders.isActive()):
-                self.lbl_grid_loading.hide()
-            return
+        self.update_gallery_height()
+        self.scroll_area.verticalScrollBar().setValue(scroll)
+        self.schedule_viewport_update()
 
-        self.gallery_items = page.items
+    def set_gallery_rows(self, rows):
+        self.clear_grid()
+        self.gallery_rows = rows
         self.thumbnail_generation += 1
-        self.disk_images.clear()
-        self.disk_tiles.clear()
-        self.pending_thumbnails = None
+        self.thumbnail_cache.clear()
         if self.thumbnail_thread is not None:
             self.thumbnail_thread.requestInterruption()
-        if page.disk_view:
-            paths = [item["absolute_path"] for item in page.items if not item["is_folder"]]
-            self.pending_thumbnails = (self.thumbnail_generation, paths)
-            if self.thumbnail_thread is None:
-                self.start_thumbnails()
-        self.loading_disk_view = page.disk_view
-        self.restore_scroll = self.gallery_query_scroll
-        self.loading_timer.stop()
-        self.loading_timer_folders.stop()
-        if page.folder_view:
-            self.populate_folder_grid(page.items)
-        else:
-            self.populate_grid(page.items, show_up_level=worker.request[2] is not None)
-        if self.restore_scroll is None:
-            self.scroll_area.verticalScrollBar().setValue(0)
 
-    def start_thumbnails(self):
-        if not self.pending_thumbnails:
+    def on_thumbnail_loaded(self, generation, index, thumbnail):
+        if self.closing or generation != self.thumbnail_generation:
             return
-        generation, paths = self.pending_thumbnails
-        self.pending_thumbnails = None
-        if not paths:
-            return
-        self.thumbnail_thread = ThumbnailThread(generation, paths, self)
-        self.thumbnail_thread.loaded.connect(self.on_disk_thumbnail)
-        self.thumbnail_thread.finished.connect(self.on_thumbnails_finished)
-        self.thumbnail_thread.start()
-
-    def on_disk_thumbnail(self, generation, path, thumbnail):
-        if generation == self.thumbnail_generation:
-            self.disk_images[path] = thumbnail
-            if path in self.disk_tiles:
-                self.disk_tiles[path].set_thumbnail(thumbnail)
+        self.thumbnail_cache[index] = thumbnail
+        limit = max(160, len(self.gallery_tiles) * 3)
+        while len(self.thumbnail_cache) > limit:
+            self.thumbnail_cache.popitem(last=False)
+        tile = self.gallery_tiles.get(index)
+        if isinstance(tile, ImageTile):
+            if thumbnail:
+                tile.set_thumbnail(thumbnail)
+            else:
+                tile.img_label.setText("Preview unavailable")
 
     def on_thumbnails_finished(self):
         worker = self.thumbnail_thread
@@ -1799,15 +1766,28 @@ class MainWindow(QMainWindow):
         if self.closing:
             self.close()
         else:
-            self.start_thumbnails()
+            self.schedule_viewport_update()
 
     def open_photo_viewer(self, path):
         paths = list(dict.fromkeys(
             item["absolute_path"] for item in self.gallery_items
             if isinstance(item, dict) and not item.get("is_folder")
         ))
-        if path in paths:
-            PhotoViewer(self, paths, path).exec()
+        if path not in paths:
+            return
+        viewer = PhotoViewer(self, paths, path)
+        viewer.exec()
+        viewed_path = paths[viewer.index]
+        if viewed_path == path or self.closing:
+            return
+        for index, item in enumerate(self.gallery_rows):
+            if isinstance(item, dict) and item["absolute_path"] == viewed_path:
+                row = index // self.gallery_columns()
+                bar = self.scroll_area.verticalScrollBar()
+                top = row * self.gallery_row_height
+                if not bar.value() <= top < bar.value() + self.scroll_area.viewport().height():
+                    bar.setValue(top)
+                break
 
     def on_feedback_received(self, file_path, embedding_id, is_match):
         if not self.ref_file_path:
@@ -1816,7 +1796,8 @@ class MainWindow(QMainWindow):
         self.db.add_face_feedback(self.ref_file_path, embedding_id, is_match)
         action = "confirmed as match 👍" if is_match == 1 else "rejected as match 👎"
         self.status_label.setText(f"Feedback recorded: Face {action}. Reinforcing search model...")
-        self.trigger_search()
+        self.selected_files.clear()
+        self.request_gallery(preserve_scroll=True)
 
     def on_category_changed_manually(self, file_path, new_category):
         targets = list(self.selected_files)
@@ -1829,7 +1810,7 @@ class MainWindow(QMainWindow):
         CategoryClassifier.train_model(self.db)
         self.selected_files.clear()
         self.status_label.setText(f"Category of {len(targets)} photo(s) modified to '{new_category}'. ML model reinforced.")
-        self.trigger_search()
+        self.request_gallery(preserve_scroll=True)
 
     def on_tile_selection_changed(self, file_path, is_selected):
         if is_selected:
@@ -1849,143 +1830,103 @@ class MainWindow(QMainWindow):
     def select_single_file_for_menu(self, file_path):
         self.selected_files.clear()
         self.selected_files.add(file_path)
-        for i in range(self.grid_layout.count()):
-            item = self.grid_layout.itemAt(i)
-            widget = item.widget()
-            if isinstance(widget, ImageTile):
-                widget.setSelected(widget.file_path == file_path)
+        for tile in self.gallery_tiles.values():
+            if isinstance(tile, ImageTile):
+                tile.setSelected(tile.file_path == file_path)
 
     def clear_grid(self):
-        while self.grid_layout.count():
-            child = self.grid_layout.takeAt(0)
-            if child.widget():
-                child.widget().deleteLater()
+        for tile in self.gallery_tiles.values():
+            tile.hide()
+            tile.deleteLater()
+        self.gallery_tiles.clear()
 
-    def populate_grid(self, items, show_up_level=False):
-        self.clear_grid()
-        self.loading_items = items
-        self.loading_index = 0
-        self.loading_show_up_level = show_up_level
-        if show_up_level:
-            up_tile = UpFolderTile(self)
-            up_tile.doubleClicked.connect(self.exit_folder)
-            self.grid_layout.addWidget(up_tile, 0, 0)
-        
-        self.lbl_grid_loading.setText("Loading...")
-        self.lbl_grid_loading.setVisible(True)
-        self.loading_timer.start(15) # Render batch every 15ms
+    def eventFilter(self, watched, event):
+        if (hasattr(self, "scroll_area") and watched is self.scroll_area.viewport()
+                and event.type() == QEvent.Type.Resize):
+            self.schedule_viewport_update()
+        return super().eventFilter(watched, event)
 
-    def load_next_batch(self):
-        if not self.loading_items or self.loading_index >= len(self.loading_items):
-            self.loading_timer.stop()
-            self.lbl_grid_loading.setVisible(False)
-            if self.restore_scroll is not None:
-                self.scroll_area.verticalScrollBar().setValue(self.restore_scroll)
-            total = self.gallery_total
-            if self.view_mode == "browse":
-                self.status_label.setText("Browse Disk opens photos while indexing runs.")
-            elif self.view_mode == "library":
-                if self.ref_embedding is not None:
-                    self.status_label.setText(f"Search results: {total} matching face(s) found.")
-                else:
-                    self.status_label.setText(f"Showing {total} file(s).")
-            else:
-                self.status_label.setText(f"Showing {total} file(s) in '{os.path.basename(self.current_folder)}'.")
+    def schedule_viewport_update(self):
+        if not self.closing and not self.viewport_timer.isActive():
+            self.viewport_timer.start(0)
+
+    def gallery_columns(self):
+        return max(1, (self.scroll_area.viewport().width() - 10) // 172)
+
+    def update_gallery_height(self):
+        columns = self.gallery_columns()
+        rows = (len(self.gallery_rows) + columns - 1) // columns
+        height = 10 + rows * self.gallery_row_height
+        if self.grid_widget.minimumHeight() != height:
+            self.grid_widget.setMinimumHeight(height)
+
+    def render_visible_tiles(self):
+        if self.closing or self.scroll_area.isHidden():
             return
+        self.update_gallery_height()
+        columns = self.gallery_columns()
+        viewport = self.scroll_area.viewport()
+        scroll = self.scroll_area.verticalScrollBar().value()
+        top_row = max(0, (scroll - 5) // self.gallery_row_height - 1)
+        end_row = (scroll + viewport.height()) // self.gallery_row_height + 2
+        indices = range(top_row * columns, min(len(self.gallery_rows), end_row * columns))
+        for index in self.gallery_tiles.keys() - set(indices):
+            tile = self.gallery_tiles.pop(index)
+            tile.hide()
+            tile.deleteLater()
 
-        batch_size = 15
-        end_idx = min(self.loading_index + batch_size, len(self.loading_items))
-        
-        width = self.scroll_area.viewport().width()
-        if width <= 0:
-            width = 820
-        tile_width = 175
-        columns = max(1, width // tile_width)
-        
-        start_pos = 1 if self.loading_show_up_level else 0
-        for idx in range(self.loading_index, end_idx):
-            item = self.loading_items[idx]
-            path = item["absolute_path"]
-            if item.get("is_folder"):
-                tile = FolderTile(path, item["file_name"], None, parent=self)
-                tile.doubleClicked.connect(self.enter_disk_folder)
-                row, col = divmod(start_pos + idx, columns)
-                self.grid_layout.addWidget(tile, row, col)
-                continue
-            is_sel = path in self.selected_files
-            tile = ImageTile(
-                file_path=path,
-                name=item["file_name"],
-                category="Face analysis pending" if item.get("face_pending") else item["category_label"],
-                thumbnail_blob=item.get("thumbnail_blob") or self.disk_images.get(path),
-                distance=item.get("distance", None),
-                embedding_id=item.get("embedding_id", None),
-                is_selected=is_sel,
-                parent=self,
-                disk_only=self.loading_disk_view,
-            )
-            tile.doubleClicked.connect(self.open_photo_viewer)
-            if self.loading_disk_view:
-                self.disk_tiles[path] = tile
-            else:
-                tile.feedbackClicked.connect(self.on_feedback_received)
-                tile.categoryChanged.connect(self.on_category_changed_manually)
-                tile.selectionChanged.connect(self.on_tile_selection_changed)
-                tile.rightClicked.connect(self.on_tile_right_clicked)
-            
-            grid_pos = start_pos + idx
-            row = grid_pos // columns
-            col = grid_pos % columns
-            self.grid_layout.addWidget(tile, row, col)
-            
-        self.loading_index = end_idx
-        self.lbl_grid_loading.setText(f"Loading {self.loading_index}/{len(self.loading_items)}...")
-
-    def populate_folder_grid(self, folders):
-        self.clear_grid()
-        self.loading_folders = folders
-        self.loading_folder_index = 0
-        self.loading_timer_folders.start(15)
-
-    def load_next_folder_batch(self):
-        if self.loading_folder_index >= len(self.loading_folders):
-            self.loading_timer_folders.stop()
-            self.lbl_grid_loading.hide()
-            if self.restore_scroll is not None:
-                self.scroll_area.verticalScrollBar().setValue(self.restore_scroll)
-            self.status_label.setText(f"Showing {self.gallery_total:,} folder(s).")
-            return
-
-        end = min(self.loading_folder_index + 15, len(self.loading_folders))
-        columns = max(1, self.scroll_area.viewport().width() // 175)
-        for index in range(self.loading_folder_index, end):
-            path, count = self.loading_folders[index]
-            tile = FolderTile(path, os.path.basename(path) or path, count, parent=self)
-            tile.doubleClicked.connect(self.enter_folder)
+        requests = []
+        for index in indices:
+            if index not in self.gallery_tiles:
+                self.gallery_tiles[index] = self.create_gallery_tile(index)
+            tile = self.gallery_tiles[index]
             row, column = divmod(index, columns)
-            self.grid_layout.addWidget(tile, row, column)
-        self.loading_folder_index = end
+            tile.move(5 + column * 172, 5 + row * self.gallery_row_height)
+            tile.show()
+            if isinstance(tile, ImageTile):
+                if index not in self.thumbnail_cache:
+                    item = self.gallery_rows[index]
+                    key = item["absolute_path"] if self.gallery_disk_view else item["file_id"]
+                    requests.append((index, key))
+                else:
+                    self.thumbnail_cache.move_to_end(index)
+        if requests and self.thumbnail_thread is None:
+            self.thumbnail_thread = ThumbnailThread(
+                self.db, self.thumbnail_generation, requests, self.gallery_disk_view, self
+            )
+            self.thumbnail_thread.loaded.connect(self.on_thumbnail_loaded)
+            self.thumbnail_thread.finished.connect(self.on_thumbnails_finished)
+            self.thumbnail_thread.start()
 
-    def rearrange_grid(self):
-        width = self.scroll_area.viewport().width()
-        if width <= 0:
-            return
-        tile_width = 175
-        columns = max(1, width // tile_width)
-
-        tiles = []
-        for i in range(self.grid_layout.count()):
-            item = self.grid_layout.itemAt(i)
-            widget = item.widget()
-            if widget:
-                tiles.append(widget)
-
-        for idx, tile in enumerate(tiles):
-            self.grid_layout.removeWidget(tile)
-            row = idx // columns
-            col = idx % columns
-            self.grid_layout.addWidget(tile, row, col)
-
-    def resizeEvent(self, event):
-        super().resizeEvent(event)
-        self.rearrange_grid()
+    def create_gallery_tile(self, index):
+        item = self.gallery_rows[index]
+        if item is None:
+            tile = UpFolderTile(self.grid_widget)
+            tile.doubleClicked.connect(self.exit_folder)
+            return tile
+        if self.gallery_folder_view:
+            path, count = item
+            tile = FolderTile(path, os.path.basename(path) or path, count, parent=self.grid_widget)
+            tile.doubleClicked.connect(self.enter_folder)
+            return tile
+        path = item["absolute_path"]
+        if item.get("is_folder"):
+            tile = FolderTile(path, item["file_name"], None, parent=self.grid_widget)
+            tile.doubleClicked.connect(self.enter_disk_folder)
+            return tile
+        tile = ImageTile(
+            file_path=path, name=item["file_name"],
+            category="Face analysis pending" if item.get("face_pending") else item["category_label"],
+            thumbnail_blob=self.thumbnail_cache.get(index),
+            distance=item.get("distance"), embedding_id=item.get("embedding_id"),
+            is_selected=path in self.selected_files, parent=self.grid_widget, disk_only=self.gallery_disk_view,
+        )
+        if index not in self.thumbnail_cache:
+            tile.img_label.setText("Loading preview...")
+        tile.doubleClicked.connect(self.open_photo_viewer)
+        if not self.gallery_disk_view:
+            tile.feedbackClicked.connect(self.on_feedback_received)
+            tile.categoryChanged.connect(self.on_category_changed_manually)
+            tile.selectionChanged.connect(self.on_tile_selection_changed)
+            tile.rightClicked.connect(self.on_tile_right_clicked)
+        return tile
