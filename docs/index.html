@@ -11,8 +11,9 @@
   <link rel="describedby" type="text/plain" href="https://avijitroy.com/limo/llms.txt">
 
   <link rel="icon" href="./assets/favicon.ico">
-  <link rel="stylesheet" href="./styles.css">
+  <link rel="stylesheet" href="./styles.css?v=screenshots">
   <script src="./tour.js" defer></script>
+  <script src="./screenshots.js" defer></script>
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="LIMO">
   <meta property="og:locale" content="en_US">
@@ -146,7 +147,7 @@
       <p class="meta">64-bit Windows · MIT-licensed source · <a href="https://github.com/HeyAvijitRoy/limo/releases/download/v1.4.1/LIMO-1.4.1.exe">Standalone executable</a></p>
     </div>
     <figure class="product-shot">
-      <img src="assets/limo-library.jpg" width="1200" height="630" fetchpriority="high" alt="LIMO photo library with a sample collection of Denali photographs, filename filter, face-search panel, and bottom status bar">
+      <a href="assets/limo-library.jpg" data-screenshot="LIMO photo library" aria-label="Enlarge screenshot: LIMO photo library"><img src="assets/limo-library.jpg" width="1200" height="630" fetchpriority="high" alt="LIMO photo library with a sample collection of Denali photographs, filename filter, face-search panel, and bottom status bar"></a>
       <figcaption>Browse an indexed library or open photos directly from disk.</figcaption>
     </figure>
   </div>
@@ -184,21 +185,21 @@
           <h3 id="step-reference">Choose a reference</h3>
           <p>Open <strong>Face Search</strong> and drop in a clear photo of the person you want to find, or click the drop zone to browse.</p>
         </div>
-        <figure class="product-shot"><a href="assets/limo-face-reference.jpg" aria-label="View reference step screenshot at full size"><img src="assets/limo-face-reference.jpg" width="1200" height="620" loading="lazy" decoding="async" alt="LIMO opens the six-photo Coastal Weekend library next to an empty reference-photo drop zone"></a></figure>
+        <figure class="product-shot"><a href="assets/limo-face-reference.jpg" data-screenshot="Choose a reference" aria-label="Enlarge screenshot: Choose a reference"><img src="assets/limo-face-reference.jpg" width="1200" height="620" loading="lazy" decoding="async" alt="LIMO opens the six-photo Coastal Weekend library next to an empty reference-photo drop zone"></a></figure>
       </article>
       <article class="tour-panel" id="tour-matches" aria-labelledby="step-matches">
         <div class="tour-copy">
           <h3 id="step-matches">Review matches</h3>
           <p>LIMO compares the reference with faces in the local index. In this folder, four photos match at the default tolerance, including the reference photo itself.</p>
         </div>
-        <figure class="product-shot"><a href="assets/limo-face-matches.jpg" aria-label="View matches step screenshot at full size"><img src="assets/limo-face-matches.jpg" width="1200" height="620" loading="lazy" decoding="async" alt="The reference portrait is loaded and four photos appear in the face-search results at 0.55 tolerance"></a></figure>
+        <figure class="product-shot"><a href="assets/limo-face-matches.jpg" data-screenshot="Review matches" aria-label="Enlarge screenshot: Review matches"><img src="assets/limo-face-matches.jpg" width="1200" height="620" loading="lazy" decoding="async" alt="The reference portrait is loaded and four photos appear in the face-search results at 0.55 tolerance"></a></figure>
       </article>
       <article class="tour-panel" id="tour-refine" aria-labelledby="step-refine">
         <div class="tour-copy">
           <h3 id="step-refine">Refine results</h3>
           <p>Lower <strong>Match tolerance</strong> to show closer matches. Here it reduces the results to three. You can also confirm or reject individual matches.</p>
         </div>
-        <figure class="product-shot"><a href="assets/limo-face-refine.jpg" aria-label="View refined results screenshot at full size"><img src="assets/limo-face-refine.jpg" width="1200" height="620" loading="lazy" decoding="async" alt="Three photos remain after lowering the match tolerance from 0.55 to 0.43"></a></figure>
+        <figure class="product-shot"><a href="assets/limo-face-refine.jpg" data-screenshot="Refine results" aria-label="Enlarge screenshot: Refine results"><img src="assets/limo-face-refine.jpg" width="1200" height="620" loading="lazy" decoding="async" alt="Three photos remain after lowering the match tolerance from 0.55 to 0.43"></a></figure>
       </article>
     </div>
     <p class="tour-credit">Select a screenshot to enlarge it. Captured in LIMO with AI-generated sample photos. <a href="./guide/#search">Read the face-search guide</a></p>
@@ -219,7 +220,7 @@
 
 <section class="section panel-section" id="story">
   <div class="wrap split">
-    <figure class="product-shot"><img src="assets/limo-photo-info.jpg" width="960" height="700" loading="lazy" alt="LIMO photo viewer with a Denali photograph and its EXIF camera settings in the Photo Info panel"><figcaption>Photo Info reads available EXIF details for the open photo.</figcaption></figure>
+    <figure class="product-shot"><a href="assets/limo-photo-info.jpg" data-screenshot="Photo Info and EXIF" aria-label="Enlarge screenshot: Photo Info and EXIF"><img src="assets/limo-photo-info.jpg" width="960" height="700" loading="lazy" alt="LIMO photo viewer with a Denali photograph and its EXIF camera settings in the Photo Info panel"></a><figcaption>Photo Info reads available EXIF details for the open photo.</figcaption></figure>
     <div>
       <h2>See how a photo was taken.</h2>
       <p class="lead">Double-click a photo to open the viewer. In <strong>Photo Info</strong>, find the camera, lens, capture date, and exposure settings when the file has them.</p>
@@ -262,5 +263,15 @@
       </nav>
     </div>
   </footer>
+  <dialog class="screenshot-dialog" aria-labelledby="screenshot-title">
+    <div class="screenshot-content">
+      <header class="screenshot-toolbar">
+        <h2 id="screenshot-title"></h2>
+        <button type="button" class="button" data-screenshot-zoom>Actual size</button>
+        <form method="dialog"><button class="button" autofocus>Close</button></form>
+      </header>
+      <div class="screenshot-frame" tabindex="0" role="region" aria-label="Screenshot"></div>
+    </div>
+  </dialog>
 </body>
 </html>
