@@ -105,3 +105,58 @@ def test_disk_viewer_navigates_beyond_the_old_page_end(tmp_path, monkeypatch):
     finally:
         window.close()
         wait_for(app, lambda: not window.isVisible())
+
+
+def test_bottom_status_controls_and_window_layout_are_persistent(tmp_path, monkeypatch):
+    from PyQt6.QtCore import QPoint
+
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    app = QApplication.instance() or QApplication([])
+    database = tmp_path / "layout.db"
+    window = MainWindow(database)
+    window.show()
+    try:
+        wait_for(app, lambda: window.gallery_thread is None)
+        assert window.isMaximized()
+        assert window.face_panel_button.isChecked()
+        assert not window.btn_pause_sync.isVisible()
+        window.showNormal()
+        window.resize(900, 600)
+
+        class Scan:
+            paused = False
+
+            def set_paused(self, paused):
+                self.paused = paused
+
+        window.index_thread = Scan()
+        window.set_scan_controls_visible(True)
+        window.on_index_step(3210, 3000, 200, 10, 0, 0, 7000, 7000)
+        assert window.progress_bar.value() == 45
+        assert window.scan_counts_label.text() == "3,000 indexed  /  200 unchanged  /  10 failed"
+        active_position = window.btn_pause_sync.mapTo(window, QPoint()).y()
+        assert active_position > window.height() * 0.8
+        window.toggle_pause_sync()
+        window.on_index_step(3500, 3290, 200, 10, 0, 0, 7000, 7000)
+        assert window.progress_bar.value() == 45
+        assert window.btn_pause_sync.text() == "Resume"
+        window.toggle_pause_sync()
+        assert window.progress_bar.value() == 50
+        window.index_thread = None
+
+        window.face_panel_button.setChecked(False)
+        assert window.face_panel.isHidden()
+    finally:
+        window.index_thread = None
+        window.close()
+        wait_for(app, lambda: not window.isVisible())
+
+    reopened = MainWindow(database)
+    reopened.show()
+    try:
+        wait_for(app, lambda: reopened.gallery_thread is None)
+        assert not reopened.isMaximized()
+        assert reopened.face_panel.isHidden()
+    finally:
+        reopened.close()
+        wait_for(app, lambda: not reopened.isVisible())

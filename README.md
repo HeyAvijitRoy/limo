@@ -63,9 +63,9 @@ LIMO stores its per-user index, selected media folder, manual categories, and fa
 
 New and changed photos show their thumbnails before face analysis completes. **Browse Disk** lists the selected folder directly and reads thumbnails on demand, so you can open photos while indexing runs. Double-click a photo to open the viewer. Use Left and Right to move between photos in the current view.
 
-The gallery loads thumbnails as you scroll. Face-match feedback updates the results where you are.
+The gallery loads thumbnails as you scroll. Face-match feedback updates the results where you are. LIMO opens maximized on first launch and remembers your window layout. Use the Face Search button to hide or show that panel and Ctrl+F to focus the filename filter.
 
-The progress bar shows a percentage after discovering the files in scope and holds its position when paused. Open **Scan Report** for elapsed time, counts, and unresolved issues with their path, stage, and reason. Reports survive restart. **Retry Failed Items** retries failed photos and checks previously inaccessible subfolders.
+The bottom status bar shows gallery and scan counts, progress, Pause, Stop, and Scan Report. The progress bar shows a percentage after discovery and holds its position when paused. Open **Scan Report** for elapsed time, counts, and unresolved issues with their path, stage, and reason. Reports survive restart. **Retry Failed Items** retries failed photos and checks previously inaccessible subfolders.
 
 In **Settings**, you can choose the background scan interval, turn close-to-tray on or off, open local storage, and enable Windows sign-in launch. Sign-in launch is off by default and is available in the packaged app with the default library. Use **Quit LIMO** from the Library menu or tray icon to fully exit. Local diagnostic logs are kept beside the database.
 

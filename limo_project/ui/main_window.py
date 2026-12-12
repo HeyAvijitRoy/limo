@@ -10,9 +10,9 @@ from PyQt6.QtWidgets import (
     QMainWindow, QWidget, QVBoxLayout, QHBoxLayout, QLabel, QLineEdit,
     QPushButton, QFileDialog, QProgressBar, QSlider, QComboBox, QScrollArea,
     QFrame, QSplitter, QMessageBox, QMenu, QSystemTrayIcon, QButtonGroup,
-    QApplication, QDialog
+    QApplication, QDialog, QSizePolicy, QStackedWidget
 )
-from PyQt6.QtCore import Qt, pyqtSignal, QThread, QSize, QTimer, QEvent, QPoint, QUrl
+from PyQt6.QtCore import QByteArray, Qt, pyqtSignal, QThread, QSize, QTimer, QEvent, QPoint, QUrl
 from PyQt6.QtGui import QPixmap, QIcon, QAction, QPainter, QColor, QBrush, QPen, QPolygon, QDesktopServices
 from limo_project import __version__
 from limo_project.engine.database import DatabaseManager
@@ -450,7 +450,7 @@ Double-click a photo to open the viewer. Use the left and right arrow keys to mo
 <p><b>Library</b> shows indexed photos from all folders. <b>Folders</b> groups indexed photos by location.
 Use the filename filter and sort control to narrow the view. Scroll to load more thumbnails.</p>
 <h3>Scan and review issues</h3>
-<p>The progress bar shows how many photos have been checked after discovery. Pause holds the bar in place,
+<p>The bottom status bar shows how many photos have been checked after discovery. Pause holds the bar in place,
 and Stop keeps completed work. Open <b>Scan Report</b> to review paths and reasons or retry failed items.</p>
 <h3>Search faces and organize photos</h3>
 <p>Drop a reference photo into <b>Face search</b> or click the drop zone to choose it. Higher match tolerance
@@ -822,6 +822,10 @@ class MainWindow(QMainWindow):
         self.init_menu()
         self.init_ui()
         self.init_system_tray()
+        geometry = self.db.get_setting("window_geometry")
+        if not geometry or not self.restoreGeometry(QByteArray.fromHex(geometry.encode("ascii", errors="ignore"))):
+            self.setWindowState(self.windowState() | Qt.WindowState.WindowMaximized)
+        self.face_panel_button.setChecked(self.db.get_setting("face_panel_visible", "1") == "1")
         
         self.trigger_search()
 
@@ -842,6 +846,15 @@ class MainWindow(QMainWindow):
                 color: #e0e0e6;
                 font-size: 13px;
             }
+            QFrame#WorkspaceStatus {
+                background-color: #1a1a20;
+                border: 1px solid #343444;
+                border-radius: 8px;
+            }
+            QLabel#GalleryCount { color: #f0edf9; font-weight: 600; }
+            QPushButton#StopScan { color: #ffd2d2; background-color: #45282e; }
+            QPushButton#StopScan:hover { background-color: #613138; }
+            QPushButton#StopScan:disabled { color: #9292a5; background-color: #242430; }
             QFrame#ControlPanel, QFrame#ResultsPanel, QFrame#LibraryHeader {
                 background-color: #1a1a20;
                 border: 1px solid #272733;
@@ -1007,7 +1020,7 @@ class MainWindow(QMainWindow):
         self.library_path = QLabel()
         self.library_path.setTextFormat(Qt.TextFormat.PlainText)
         self.library_path.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
-        self.library_path.setWordWrap(True)
+        self.library_path.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
         self.library_path.setObjectName("Muted")
         location.addWidget(self.library_title)
         location.addWidget(self.library_path)
@@ -1024,55 +1037,13 @@ class MainWindow(QMainWindow):
         header.addWidget(settings)
         main_layout.addWidget(library_header)
 
-        # The scan dashboard is shown while work is active.
-        self.sync_dashboard = QWidget(self)
-        self.sync_dashboard.setVisible(False)
-        sync_layout = QHBoxLayout(self.sync_dashboard)
-        sync_layout.setContentsMargins(0, 0, 0, 0)
-        sync_layout.setSpacing(8)
-
-        self.sync_status_label = QLabel(self)
-        self.sync_status_label.setWordWrap(True)
-        self.progress_bar = QProgressBar(self)
-        sync_layout.addWidget(self.sync_status_label, stretch=2)
-        sync_layout.addWidget(self.progress_bar, stretch=1)
-
-        self.btn_pause_sync = QPushButton("Pause", self)
-        self.btn_pause_sync.setStyleSheet("""
-            QPushButton {
-                background-color: #d35400;
-                color: #ffffff;
-            }
-            QPushButton:hover {
-                background-color: #e67e22;
-            }
-        """)
-        self.btn_pause_sync.clicked.connect(self.toggle_pause_sync)
-        sync_layout.addWidget(self.btn_pause_sync)
-
-        self.btn_cancel_sync = QPushButton("Stop", self)
-        self.btn_cancel_sync.setStyleSheet("""
-            QPushButton {
-                background-color: #c0392b;
-                color: #ffffff;
-            }
-            QPushButton:hover {
-                background-color: #e74c3c;
-            }
-        """)
-        self.btn_cancel_sync.clicked.connect(self.cancel_sync)
-        sync_layout.addWidget(self.btn_cancel_sync)
-
-        self.sync_dashboard.setMinimumHeight(45)
-        main_layout.addWidget(self.sync_dashboard, 0)
-
         splitter = QSplitter(Qt.Orientation.Horizontal, self)
         
         # Left Panel - Search Control Core
-        left_panel = QFrame(self)
-        left_panel.setObjectName("ControlPanel")
-        left_panel.setFixedWidth(245)
-        left_layout = QVBoxLayout(left_panel)
+        self.face_panel = QFrame(self)
+        self.face_panel.setObjectName("ControlPanel")
+        self.face_panel.setFixedWidth(220)
+        left_layout = QVBoxLayout(self.face_panel)
         left_layout.setContentsMargins(15, 15, 15, 15)
         left_layout.setSpacing(10)
 
@@ -1106,19 +1077,8 @@ class MainWindow(QMainWindow):
 
         left_layout.addStretch()
         
-        self.status_label = QLabel("", self)
-        self.status_label.setObjectName("Muted")
-        self.status_label.setStyleSheet("color: #a0a0b0; font-size: 11px;")
-        self.status_label.setWordWrap(True)
-        left_layout.addWidget(self.status_label)
-        self.scan_status_label = QLabel(self)
-        self.scan_status_label.setWordWrap(True)
-        left_layout.addWidget(self.scan_status_label)
-        self.report_button = QPushButton("Scan Report")
-        self.report_button.clicked.connect(self.show_scan_report)
-        left_layout.addWidget(self.report_button)
-
-        splitter.addWidget(left_panel)
+        splitter.addWidget(self.face_panel)
+        splitter.setCollapsible(0, False)
 
         # Right Panel - Category Pills + Dynamic Grid View
         right_panel = QFrame(self)
@@ -1141,6 +1101,10 @@ class MainWindow(QMainWindow):
         self.filename_filter.setPlaceholderText("Filter by filename")
         self.filename_filter.setClearButtonEnabled(True)
         self.filename_filter.setAccessibleName("Filter photos by filename")
+        filter_action = QAction("Find by Filename", self)
+        filter_action.setShortcut("Ctrl+F")
+        filter_action.triggered.connect(lambda: self.filename_filter.setFocus())
+        self.addAction(filter_action)
         self.filename_timer = QTimer(self)
         self.filename_timer.setSingleShot(True)
         self.filename_timer.timeout.connect(self.trigger_search)
@@ -1182,6 +1146,13 @@ class MainWindow(QMainWindow):
         self.view_mode_group.addButton(self.btn_view_disk)
         header_controls_layout.addWidget(self.btn_view_disk)
 
+        self.face_panel_button = ViewModePill("Face Search", self)
+        self.face_panel_button.setCheckable(True)
+        self.face_panel_button.setChecked(True)
+        self.face_panel_button.setToolTip("Show or hide the face-search controls")
+        self.face_panel_button.toggled.connect(self.face_panel.setVisible)
+        header_controls_layout.addWidget(self.face_panel_button)
+
         right_layout.addLayout(header_controls_layout)
         right_layout.addWidget(self.category_container)
         disk_nav = QHBoxLayout()
@@ -1191,7 +1162,7 @@ class MainWindow(QMainWindow):
         disk_nav.addWidget(self.disk_up_button)
         self.disk_path_label = QLabel()
         self.disk_path_label.setTextFormat(Qt.TextFormat.PlainText)
-        self.disk_path_label.setWordWrap(True)
+        self.disk_path_label.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
         self.disk_path_label.setObjectName("Muted")
         self.disk_path_label.hide()
         disk_nav.addWidget(self.disk_path_label, 1)
@@ -1213,17 +1184,77 @@ class MainWindow(QMainWindow):
         self.scroll_area.viewport().installEventFilter(self)
         self.scroll_area.verticalScrollBar().valueChanged.connect(self.schedule_viewport_update)
         right_layout.addWidget(self.scroll_area, 1)
-        gallery_footer = QHBoxLayout()
-        self.gallery_count_label = QLabel()
-        gallery_footer.addWidget(self.gallery_count_label)
-        gallery_footer.addWidget(self.lbl_grid_loading)
-        gallery_footer.addStretch()
-        right_layout.addLayout(gallery_footer)
-
         splitter.addWidget(right_panel)
-        
-        splitter.setSizes([245, 995])
+        splitter.setStretchFactor(1, 1)
         main_layout.addWidget(splitter, 1)
+        main_layout.addWidget(self.create_workspace_status())
+
+    def create_workspace_status(self):
+        footer = QFrame(self)
+        footer.setObjectName("WorkspaceStatus")
+        layout = QHBoxLayout(footer)
+        layout.setContentsMargins(12, 6, 12, 6)
+        layout.setSpacing(10)
+
+        gallery_status = QVBoxLayout()
+        gallery_status.setSpacing(1)
+        results = QHBoxLayout()
+        self.gallery_count_label = QLabel()
+        self.gallery_count_label.setObjectName("GalleryCount")
+        results.addWidget(self.gallery_count_label)
+        results.addWidget(self.lbl_grid_loading)
+        results.addStretch()
+        gallery_status.addLayout(results)
+        self.status_label = QLabel()
+        self.status_label.setObjectName("Muted")
+        self.status_label.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+        gallery_status.addWidget(self.status_label)
+        layout.addLayout(gallery_status, 2)
+
+        self.scan_status_stack = QStackedWidget()
+        self.scan_status_stack.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
+        self.scan_status_label = QLabel()
+        self.scan_status_label.setObjectName("Muted")
+        self.scan_status_label.setWordWrap(True)
+        self.scan_status_label.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+        self.scan_status_stack.addWidget(self.scan_status_label)
+
+        self.sync_dashboard = QWidget()
+        scan = QVBoxLayout(self.sync_dashboard)
+        scan.setContentsMargins(0, 0, 0, 0)
+        scan.setSpacing(3)
+        progress = QHBoxLayout()
+        self.sync_status_label = QLabel()
+        progress.addWidget(self.sync_status_label, 1)
+        self.progress_bar = QProgressBar()
+        self.progress_bar.setAccessibleName("Scan progress")
+        self.progress_bar.setFixedWidth(122)
+        progress.addWidget(self.progress_bar)
+        scan.addLayout(progress)
+        self.scan_counts_label = QLabel()
+        self.scan_counts_label.setObjectName("Muted")
+        scan.addWidget(self.scan_counts_label)
+        self.scan_status_stack.addWidget(self.sync_dashboard)
+        layout.addWidget(self.scan_status_stack, 4)
+
+        self.btn_pause_sync = QPushButton("Pause")
+        self.btn_pause_sync.setMinimumWidth(88)
+        self.btn_pause_sync.clicked.connect(self.toggle_pause_sync)
+        layout.addWidget(self.btn_pause_sync)
+        self.btn_cancel_sync = QPushButton("Stop")
+        self.btn_cancel_sync.setObjectName("StopScan")
+        self.btn_cancel_sync.clicked.connect(self.cancel_sync)
+        layout.addWidget(self.btn_cancel_sync)
+        self.report_button = QPushButton("Scan Report")
+        self.report_button.clicked.connect(self.show_scan_report)
+        layout.addWidget(self.report_button)
+        self.set_scan_controls_visible(False)
+        return footer
+
+    def set_scan_controls_visible(self, active):
+        self.scan_status_stack.setCurrentWidget(self.sync_dashboard if active else self.scan_status_label)
+        self.btn_pause_sync.setVisible(active)
+        self.btn_cancel_sync.setVisible(active)
 
     def setup_category_filters(self):
         while self.category_layout.count():
@@ -1286,6 +1317,7 @@ class MainWindow(QMainWindow):
         self.disk_path_label.setVisible(disk)
         self.disk_up_button.setVisible(disk)
         self.disk_path_label.setText(self.browse_folder if disk else "")
+        self.disk_path_label.setToolTip(self.browse_folder if disk else "")
         self.disk_up_button.setEnabled(disk and path_key(self.browse_folder) != path_key(self.selected_directory))
 
     def enter_disk_folder(self, path):
@@ -1341,6 +1373,14 @@ class MainWindow(QMainWindow):
         self.close()
 
     def closeEvent(self, event):
+        if not self.closing and self.isVisible() and not self.isMinimized():
+            try:
+                self.db.set_settings({
+                    "window_geometry": bytes(self.saveGeometry().toHex()).decode("ascii"),
+                    "face_panel_visible": str(int(self.face_panel_button.isChecked())),
+                })
+            except sqlite3.Error:
+                logger.exception("Could not save window layout")
         if not self.quit_requested and not self.closing and self.close_to_tray and self.tray_available():
             event.ignore()
             self.hide()
@@ -1383,11 +1423,13 @@ class MainWindow(QMainWindow):
             report = self.db.get_scan_report(path_key(directory))
             count = len(self.db.get_scan_issues(path_key(directory)))
             self.report_button.setText(f"Scan Report ({count:,})" if count else "Scan Report")
-            if report:
-                self.scan_status_label.setText(report_summary(report))
+            text = report_summary(report) if report else "Ready to scan"
+            self.scan_status_label.setText(text)
+            self.scan_status_label.setToolTip(text)
         else:
             self.report_button.setText("Scan Report")
             self.scan_status_label.clear()
+            self.scan_status_label.setToolTip("")
 
     def show_scan_report(self):
         if not self.selected_directory:
@@ -1469,8 +1511,9 @@ class MainWindow(QMainWindow):
             return
         self.pending_folder_scan = False
         self.scan_refresh_count = 0
-        self.scan_status_label.clear()
-        self.sync_dashboard.show()
+        self.last_scan_progress = None
+        self.scan_counts_label.clear()
+        self.set_scan_controls_visible(True)
         self.progress_bar.setRange(0, 0)
         self.btn_pause_sync.setText("Pause")
         self.btn_pause_sync.setEnabled(True)
@@ -1534,8 +1577,9 @@ class MainWindow(QMainWindow):
                 self.progress_bar.setRange(0, 100)
                 self.progress_bar.setFormat("%p%")
                 self.progress_bar.setValue(min(100, int(processed * 100 / total)) if total else 100)
-                self.sync_status_label.setText(
-                    f"{processed:,} of {total:,} checked  |  {updated:,} indexed  |  {failed:,} failed"
+                self.sync_status_label.setText(f"{processed:,} of {total:,} checked")
+                self.scan_counts_label.setText(
+                    f"{updated:,} indexed  /  {unchanged:,} unchanged  /  {failed:,} failed"
                 )
                 self.progress_bar.setToolTip(f"{unchanged:,} unchanged; {previews:,} new previews")
         if changed != self.scan_refresh_count:
@@ -1558,7 +1602,7 @@ class MainWindow(QMainWindow):
         if self.pending_folder_scan:
             self.start_indexing()
             return
-        self.sync_dashboard.hide()
+        self.set_scan_controls_visible(False)
         self.update_library_controls()
         if worker.error and self.isVisible():
             self.scan_status_label.setText("Scan stopped. Open Scan Report for details.")
@@ -1617,6 +1661,7 @@ class MainWindow(QMainWindow):
 
         self.ref_file_path = file_path
         self.ref_embedding = encodings[0]
+        self.face_panel_button.setChecked(True)
         self.btn_clear_face.setEnabled(True)
         if self.view_mode == "browse":
             self.btn_view_library.setChecked(True)
