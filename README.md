@@ -1,8 +1,20 @@
-# LIMO
+<p align="center">
+  <img src="docs/assets/limo-mark.webp" width="100" height="100" alt="">
+</p>
 
-**Free, open-source offline photo organizer and face search for Windows.**
+<h1 align="center">LIMO</h1>
+<p align="center"><strong>Free, open-source offline photo organizer and face search for Windows.</strong></p>
 
-[Get LIMO 1.4.1 for Windows](https://github.com/HeyAvijitRoy/limo/releases/download/v1.4.1/LIMO_Setup-1.4.1.exe) · [Standalone EXE](https://github.com/HeyAvijitRoy/limo/releases/download/v1.4.1/LIMO-1.4.1.exe) · [Website](https://avijitroy.com/limo/) · [User guide](https://avijitroy.com/limo/guide/) · [Changelog](CHANGELOG.md)
+<p align="center">
+  <a href="https://github.com/HeyAvijitRoy/limo/releases/download/v1.4.1/LIMO_Setup-1.4.1.exe"><img alt="Get LIMO 1.4.1 for Windows" src="https://img.shields.io/badge/Get%20LIMO%201.4.1-Windows-15599B?style=for-the-badge"></a>
+  <a href="https://github.com/HeyAvijitRoy/limo/releases/download/v1.4.1/LIMO-1.4.1.exe"><img alt="Standalone EXE" src="https://img.shields.io/badge/Standalone%20EXE-15599B?style=for-the-badge"></a>
+</p>
+
+<p align="center">
+  <a href="https://avijitroy.com/limo/"><img alt="Website" src="https://img.shields.io/badge/Website-36475A?style=for-the-badge"></a>
+  <a href="https://avijitroy.com/limo/guide/"><img alt="User guide" src="https://img.shields.io/badge/User%20guide-36475A?style=for-the-badge"></a>
+  <a href="CHANGELOG.md"><img alt="Changelog" src="https://img.shields.io/badge/Changelog-36475A?style=for-the-badge"></a>
+</p>
 
 ![LIMO showing a sample indexed photo library with gallery filters, face-search controls, and a status bar](docs/assets/limo-library.jpg)
 
