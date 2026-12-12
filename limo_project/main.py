@@ -17,11 +17,12 @@ if parent_dir not in sys.path:
     sys.path.insert(0, parent_dir)
 
 from PyQt6.QtGui import QIcon
-from PyQt6.QtCore import QLockFile, QStandardPaths
+from PyQt6.QtCore import QLockFile, QStandardPaths, QTimer
 from PyQt6.QtNetwork import QLocalServer, QLocalSocket
 from PyQt6.QtWidgets import QApplication, QMessageBox
 from limo_project import __version__
 from limo_project.engine.app_storage import prepare_database
+from limo_project.engine.updates import is_installed_copy, remove_finished_installers
 from limo_project.engine.windows_startup import WindowsStartup
 from limo_project.ui.main_window import MainWindow, get_icon_path
 
@@ -111,7 +112,11 @@ def main():
         db_path = prepare_database(data_directory, legacy)
         installed_default = getattr(sys, "frozen", False) and args.data_dir is None
         startup = WindowsStartup(sys.executable if installed_default else None)
-        window = MainWindow(db_path=db_path, startup=startup)
+        update_directory = None
+        if installed_default and is_installed_copy(sys.executable):
+            update_directory = data_directory.parent / "Updates"
+            QTimer.singleShot(5_000, lambda: remove_finished_installers(update_directory, __version__))
+        window = MainWindow(db_path=db_path, startup=startup, update_directory=update_directory)
         listen_for_activation(window, activation_endpoint(data_directory))
     except Exception as exc:
         QMessageBox.critical(None, "LIMO library unavailable", f"Could not open the local library.\n\n{exc}")

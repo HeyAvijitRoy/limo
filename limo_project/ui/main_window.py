@@ -19,6 +19,7 @@ from limo_project import __version__
 from limo_project.engine.database import DatabaseManager
 from limo_project.engine.gallery import LibraryFilters, get_gallery_page, read_disk_thumbnail
 from limo_project.engine.indexing import path_key, scan_library
+from limo_project.engine.updates import launch_installer
 from limo_project.engine.windows_startup import WindowsStartup
 from limo_project.ui.library_dialogs import ScanReportDialog, SettingsDialog, report_summary
 from limo_project.ui.duplicate_review import DuplicateReview
@@ -26,6 +27,7 @@ from limo_project.ui.photo_viewer import PhotoViewer
 from limo_project.ui.people import choose_face, face_previews
 from limo_project.ui.photo_compare import PhotoCompare
 from limo_project.ui.photo_info_panel import PhotoInfoPanel
+from limo_project.ui.updates import UpdateController
 from limo_project.engine.vision_core import (
     load_and_downscale_image,
     extract_faces_and_embeddings,
@@ -781,7 +783,7 @@ class ImageTile(QWidget):
 
 
 class MainWindow(QMainWindow):
-    def __init__(self, db_path, startup=None):
+    def __init__(self, db_path, startup=None, update_directory=None):
         super().__init__()
         self.db = DatabaseManager(db_path)
         self.startup = startup or WindowsStartup()
@@ -798,6 +800,10 @@ class MainWindow(QMainWindow):
         self.pending_folder_scan = False
         self.closing = False
         self.quit_requested = False
+        self.update_installer = None
+        self.updates = UpdateController(self, update_directory)
+        self.updates.installer_ready.connect(self.apply_update)
+        self.updates.settled.connect(self.finish_update_check)
         self.scan_refresh_count = 0
         self.gallery_thread = None
         self.thumbnail_thread = None
@@ -1028,6 +1034,7 @@ class MainWindow(QMainWindow):
         guide_action = QAction("User Guide...", self)
         guide_action.triggered.connect(self.show_user_guide_dialog)
         help_menu.addAction(guide_action)
+        self.updates.add_menu_action(help_menu)
         
         help_menu.addSeparator()
         
@@ -1564,6 +1571,14 @@ class MainWindow(QMainWindow):
         self.quit_requested = True
         self.close()
 
+    def apply_update(self, installer):
+        self.update_installer = installer
+        self.exit_application()
+
+    def finish_update_check(self):
+        if self.closing:
+            self.close()
+
     def closeEvent(self, event):
         if not self.closing and self.isVisible() and not self.isMinimized():
             try:
@@ -1590,9 +1605,27 @@ class MainWindow(QMainWindow):
             self.sync_status_label.setText("Saving scan progress before quitting...")
         if self.thumbnail_thread is not None:
             self.thumbnail_thread.requestInterruption()
-        if self.index_thread is not None or self.gallery_thread is not None or self.thumbnail_thread is not None:
+        self.updates.cancel()
+        if (self.index_thread is not None or self.gallery_thread is not None
+                or self.thumbnail_thread is not None or self.updates.busy):
             event.ignore()
             return
+        if self.update_installer is not None:
+            installer = self.update_installer
+            self.update_installer = None
+            try:
+                launch_installer(installer)
+            except OSError as exc:
+                logger.exception("Could not launch the LIMO update")
+                self.closing = False
+                self.quit_requested = False
+                self.configure_auto_sync()
+                self.set_scan_controls_visible(False)
+                self.update_library_controls()
+                self.refresh_index_view()
+                event.ignore()
+                QMessageBox.warning(self, "Could not start the LIMO update", str(exc))
+                return
         self.tray_icon.hide()
         event.accept()
         if self.quit_requested or not QApplication.instance().quitOnLastWindowClosed():

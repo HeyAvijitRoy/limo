@@ -11,6 +11,7 @@ Notable changes to LIMO are recorded here. Version dates follow the Git tags.
 - Compare two selected photos side by side with optional synchronized zoom and panning.
 - Group indexed photos by capture month, mark favorites, and reopen saved library filters.
 - Review byte-identical copies or visually similar candidates in a folder and open a pair in Compare.
+- Added **Help → Check for Updates**. Installed copies can download an approved update, verify GitHub’s published SHA-256 checksum, save scan progress, and upgrade in place. The installer reopens LIMO after a successful update. Portable copies can open the official release page.
 
 ## [1.4.1] - 2026-12-11
 
