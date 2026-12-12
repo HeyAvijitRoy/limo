@@ -21,6 +21,7 @@ from limo_project.engine.gallery import LibraryFilters, get_gallery_page, read_d
 from limo_project.engine.indexing import path_key, scan_library
 from limo_project.engine.windows_startup import WindowsStartup
 from limo_project.ui.library_dialogs import ScanReportDialog, SettingsDialog, report_summary
+from limo_project.ui.duplicate_review import DuplicateReview
 from limo_project.ui.photo_viewer import PhotoViewer
 from limo_project.ui.people import choose_face, face_previews
 from limo_project.ui.photo_compare import PhotoCompare
@@ -1007,6 +1008,7 @@ class MainWindow(QMainWindow):
         self.scan_action.triggered.connect(lambda: self.start_indexing())
         self.report_action = library_menu.addAction("Scan Report...")
         self.report_action.triggered.connect(self.show_scan_report)
+        library_menu.addAction("Review Duplicates…", self.review_duplicates)
         library_menu.addSeparator()
         settings_action = library_menu.addAction("Settings...")
         settings_action.setShortcut("Ctrl+,")
@@ -1293,10 +1295,10 @@ class MainWindow(QMainWindow):
         info = QPushButton("Info")
         info.setObjectName("GalleryInfoButton")
         info.setCheckable(True)
-        info.setToolTip("Show photo details beside the gallery (I)")
+        info.setToolTip("Show photo details beside the gallery (Ctrl+I)")
         info.toggled.connect(self.gallery_inspector.set_active)
         action = QAction("Photo Info", self)
-        action.setShortcut("I")
+        action.setShortcut("Ctrl+I")
         action.triggered.connect(info.click)
         self.addAction(action)
         layout.addWidget(info)
@@ -1745,6 +1747,13 @@ class MainWindow(QMainWindow):
     def show_user_guide_dialog(self):
         dialog = UserGuideDialog(self)
         dialog.exec()
+
+    def review_duplicates(self):
+        folder = (self.browse_folder if self.view_mode == "browse" else self.current_folder) or self.selected_directory
+        if folder and os.path.isdir(folder):
+            DuplicateReview(self, folder).exec()
+        else:
+            QMessageBox.information(self, "Review Duplicates", "Choose an available library folder first.")
 
     def show_about_dialog(self):
         dialog = AboutDialog(self)

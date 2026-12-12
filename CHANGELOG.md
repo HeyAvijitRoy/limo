@@ -10,6 +10,7 @@ Notable changes to LIMO are recorded here. Version dates follow the Git tags.
 - Inspect EXIF details alongside the gallery, resize thumbnails, and see how many photos are selected.
 - Compare two selected photos side by side with optional synchronized zoom and panning.
 - Group indexed photos by capture month, mark favorites, and reopen saved library filters.
+- Review byte-identical copies or visually similar candidates in a folder and open a pair in Compare.
 
 ## [1.4.1] - 2026-12-11
 
