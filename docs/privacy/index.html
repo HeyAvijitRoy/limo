@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en-US">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>LIMO Privacy | Offline Photo Indexing and Face Search</title>
+  <meta name="description" content="See how LIMO handles photos, face embeddings, EXIF location, and the local index, plus how this project website uses analytics.">
+  <meta name="robots" content="index, follow, max-image-preview:large">
+  <meta name="theme-color" content="#10151d">
+  <link rel="canonical" href="https://avijitroy.com/limo/privacy/">
+  <link rel="describedby" type="text/plain" href="https://avijitroy.com/limo/llms.txt">
+
+  <link rel="icon" href="../assets/favicon.ico">
+  <link rel="stylesheet" href="../styles.css">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="LIMO">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:title" content="LIMO Privacy | Offline Photo Indexing and Face Search">
+  <meta property="og:description" content="See how LIMO handles photos, face embeddings, EXIF location, and the local index, plus how this project website uses analytics.">
+  <meta property="og:url" content="https://avijitroy.com/limo/privacy/">
+  <meta property="og:image" content="https://avijitroy.com/limo/assets/limo-library.jpg">
+  <meta property="og:image:alt" content="LIMO library showing landscape photo thumbnails and local browsing controls">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="LIMO Privacy | Offline Photo Indexing and Face Search">
+  <meta name="twitter:description" content="See how LIMO handles photos, face embeddings, EXIF location, and the local index, plus how this project website uses analytics.">
+  <meta name="twitter:image" content="https://avijitroy.com/limo/assets/limo-library.jpg">
+  <meta name="twitter:image:alt" content="LIMO library showing a sample photo collection">
+  <script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebPage",
+      "@id": "https://avijitroy.com/limo/privacy/#page",
+      "url": "https://avijitroy.com/limo/privacy/",
+      "name": "LIMO Privacy | Offline Photo Indexing and Face Search",
+      "description": "See how LIMO handles photos, face embeddings, EXIF location, and the local index, plus how this project website uses analytics.",
+      "inLanguage": "en-US",
+      "isPartOf": {
+        "@id": "https://avijitroy.com/limo/#website"
+      },
+      "about": {
+        "@id": "https://avijitroy.com/limo/#software"
+      },
+      "dateModified": "2026-12-11",
+      "breadcrumb": {
+        "@id": "https://avijitroy.com/limo/privacy/#breadcrumb"
+      }
+    },
+    {
+      "@type": "BreadcrumbList",
+      "@id": "https://avijitroy.com/limo/privacy/#breadcrumb",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "LIMO",
+          "item": "https://avijitroy.com/limo/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "Privacy",
+          "item": "https://avijitroy.com/limo/privacy/"
+        }
+      ]
+    }
+  ]
+}
+  </script>
+  <script async src="https://www.googletagmanager.com/gtag/js?id=G-Y4VM6347X4"></script>
+  <script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag() { dataLayer.push(arguments); }
+    gtag('js', new Date());
+    gtag('config', 'G-Y4VM6347X4');
+  </script>
+</head>
+<body>
+  <a class="skip" href="#content">Skip to content</a>
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="../"><img src="../assets/limo-mark.webp" alt="" width="35" height="35">LIMO</a>
+      <nav aria-label="Main navigation"><a href="../#features">Features</a><a href="../guide/">Guide</a><a href="../privacy/" aria-current="page">Privacy</a><a href="../release-notes/">Release notes</a></nav>
+      <a class="button header-download" href="https://github.com/HeyAvijitRoy/limo/releases/download/v1.4.1/LIMO_Setup-1.4.1.exe">Download for Windows</a>
+    </div>
+  </header>
+  <main id="content" class="wrap inner-page">
+    <nav class="breadcrumbs" aria-label="Breadcrumb"><a href="../">LIMO</a> <span aria-hidden="true">/</span> <span aria-current="page">Privacy</span></nav>
+
+<h1>LIMO privacy</h1>
+<p class="lead">LIMO is a Windows desktop app that processes your photo library locally.</p>
+<section><h2>Photos and face search</h2><p>LIMO reads supported photos from folders you select. It uses the photos to generate thumbnails, find faces, compare face embeddings, and suggest categories on your device. These operations work offline, with your feedback kept in the local library.</p></section>
+<section><h2>What the app stores</h2><p>The default library database is <code>%LOCALAPPDATA%\LIMO\Library\face_index.db</code>. It stores selected folder and file paths, thumbnails, face embeddings, categories and overrides, match feedback, and scan details. The app also keeps local diagnostic logs.</p>
+<p>Treat the database as part of your private photo library. Use <strong>Settings → Open data folder</strong> to find it, and <strong>Library → Reset Library Index</strong> when you want to clear stored indexing data and feedback. Your original files remain in the selected folders.</p></section>
+<section><h2>EXIF and location</h2><p>The viewer reads metadata from the current photo when you open <strong>Info</strong>. GPS coordinates are revealed locally when you choose <strong>Show location</strong>. The viewer opens EXIF metadata in read-only mode.</p></section>
+<section><h2>The project website and downloads</h2><p>This website uses Google Analytics to measure website visits. Downloads, source code, and issue reports are hosted by GitHub. The website analytics are separate from the desktop app’s local photo processing.</p></section>
+<section><h2>Questions</h2><p>Open an issue on <a href="https://github.com/HeyAvijitRoy/limo/issues">GitHub</a> for a question about the app’s behavior. Share only the information you want to make public.</p></section>
+  </main>
+  <footer class="site-footer">
+    <div class="wrap footer-inner">
+      <p><strong>LIMO</strong> · Made by <a href="https://avijitroy.com/">Avijit Roy</a></p>
+      <nav aria-label="Project links">
+        <a href="https://github.com/HeyAvijitRoy/limo">Source code</a><a href="https://github.com/HeyAvijitRoy/limo/issues">Report an issue</a>
+        <a href="../privacy/">Privacy</a><a href="../llms.txt">LLM guide</a>
+      </nav>
+    </div>
+  </footer>
+</body>
+</html>

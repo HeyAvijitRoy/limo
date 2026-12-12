@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en-US">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>LIMO User Guide | Install, Index, Browse, and Search Photos</title>
+  <meta name="description" content="Install LIMO for Windows, index a folder, browse photos, search by face, view EXIF, and troubleshoot scans or a missing index.">
+  <meta name="robots" content="index, follow, max-image-preview:large">
+  <meta name="theme-color" content="#10151d">
+  <link rel="canonical" href="https://avijitroy.com/limo/guide/">
+  <link rel="describedby" type="text/plain" href="https://avijitroy.com/limo/llms.txt">
+  <link rel="alternate" type="text/markdown" title="LIMO User Guide (Markdown)" href="https://avijitroy.com/limo/guide.md">
+  <link rel="icon" href="../assets/favicon.ico">
+  <link rel="stylesheet" href="../styles.css">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="LIMO">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:title" content="LIMO User Guide | Install, Index, Browse, and Search Photos">
+  <meta property="og:description" content="Install LIMO for Windows, index a folder, browse photos, search by face, view EXIF, and troubleshoot scans or a missing index.">
+  <meta property="og:url" content="https://avijitroy.com/limo/guide/">
+  <meta property="og:image" content="https://avijitroy.com/limo/assets/limo-library.jpg">
+  <meta property="og:image:alt" content="LIMO library showing landscape photo thumbnails and local browsing controls">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="LIMO User Guide | Install, Index, Browse, and Search Photos">
+  <meta name="twitter:description" content="Install LIMO for Windows, index a folder, browse photos, search by face, view EXIF, and troubleshoot scans or a missing index.">
+  <meta name="twitter:image" content="https://avijitroy.com/limo/assets/limo-library.jpg">
+  <meta name="twitter:image:alt" content="LIMO library showing a sample photo collection">
+  <script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebPage",
+      "@id": "https://avijitroy.com/limo/guide/#page",
+      "url": "https://avijitroy.com/limo/guide/",
+      "name": "LIMO User Guide | Install, Index, Browse, and Search Photos",
+      "description": "Install LIMO for Windows, index a folder, browse photos, search by face, view EXIF, and troubleshoot scans or a missing index.",
+      "inLanguage": "en-US",
+      "isPartOf": {
+        "@id": "https://avijitroy.com/limo/#website"
+      },
+      "about": {
+        "@id": "https://avijitroy.com/limo/#software"
+      },
+      "dateModified": "2026-12-11",
+      "breadcrumb": {
+        "@id": "https://avijitroy.com/limo/guide/#breadcrumb"
+      }
+    },
+    {
+      "@type": "BreadcrumbList",
+      "@id": "https://avijitroy.com/limo/guide/#breadcrumb",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "LIMO",
+          "item": "https://avijitroy.com/limo/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "User Guide",
+          "item": "https://avijitroy.com/limo/guide/"
+        }
+      ]
+    }
+  ]
+}
+  </script>
+  <script async src="https://www.googletagmanager.com/gtag/js?id=G-Y4VM6347X4"></script>
+  <script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag() { dataLayer.push(arguments); }
+    gtag('js', new Date());
+    gtag('config', 'G-Y4VM6347X4');
+  </script>
+</head>
+<body>
+  <a class="skip" href="#content">Skip to content</a>
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="../"><img src="../assets/limo-mark.webp" alt="" width="35" height="35">LIMO</a>
+      <nav aria-label="Main navigation"><a href="../#features">Features</a><a href="../guide/" aria-current="page">Guide</a><a href="../privacy/">Privacy</a><a href="../release-notes/">Release notes</a></nav>
+      <a class="button header-download" href="https://github.com/HeyAvijitRoy/limo/releases/download/v1.4.1/LIMO_Setup-1.4.1.exe">Download for Windows</a>
+    </div>
+  </header>
+  <main id="content" class="wrap inner-page">
+    <nav class="breadcrumbs" aria-label="Breadcrumb"><a href="../">LIMO</a> <span aria-hidden="true">/</span> <span aria-current="page">User Guide</span></nav>
+
+<h1>LIMO user guide</h1>
+<p class="lead">Install LIMO, open a photo library, and use face search, scan reports, and the photo viewer on Windows.</p>
+<nav class="contents" aria-label="On this page">
+  <a href="#install">Install or upgrade</a><a href="#index">Browse and index</a><a href="#search">Face search</a><a href="#viewer">Photo viewer</a><a href="#troubleshoot">Troubleshooting</a>
+</nav>
+<section id="install"><h2>Install or upgrade</h2>
+  <ol><li>Download the <a href="https://github.com/HeyAvijitRoy/limo/releases/download/v1.4.1/LIMO_Setup-1.4.1.exe">64-bit Windows installer</a> and run it. Setup can create a desktop shortcut and open LIMO when it finishes.</li>
+  <li>Choose <strong>Library → Quit LIMO</strong> before upgrading a running copy, then run the new installer.</li>
+  <li>Choose your photo folder if prompted. A library already indexed with LIMO 1.1 or later can reuse its saved index and folder.</li></ol>
+  <p>Use the <a href="https://github.com/HeyAvijitRoy/limo/releases/download/v1.4.1/LIMO-1.4.1.exe">standalone EXE</a> to run LIMO directly. Both downloads are listed with <a href="https://github.com/HeyAvijitRoy/limo/releases/download/v1.4.1/SHA256SUMS.txt">SHA-256 checksums</a>.</p>
+</section>
+<section id="index"><h2>Browse and index a folder</h2>
+  <ol><li>Click <strong>Choose Folder</strong>. LIMO starts indexing and opens <strong>Browse Disk</strong>, where you can explore subfolders while the scan runs.</li>
+  <li>Use <strong>Library</strong> for indexed photos in one view, or <strong>Folders</strong> to browse indexed results by location.</li>
+  <li>Press <kbd>Ctrl</kbd>+<kbd>F</kbd> to focus the filename filter. Use the sort control and category filters to narrow the indexed view.</li></ol>
+  <p>Supported formats include JPEG, PNG, BMP, and WebP. During a scan, the status bar shows progress and file counts. <strong>Pause</strong> holds progress. <strong>Stop</strong> keeps completed index entries so a later scan can reuse them.</p>
+</section>
+<section id="search"><h2>Search for a face</h2>
+  <ol><li>Open <strong>Face Search</strong> and drop a clear reference photo onto the panel.</li>
+  <li>Adjust match tolerance to broaden or narrow the matches.</li>
+  <li>Use thumbs up or thumbs down when visible to confirm or reject a match. LIMO keeps your place in the gallery when results refresh.</li></ol>
+  <p>Reference quality and face visibility affect results. A tighter crop of the reference face can help when a photo contains multiple people.</p>
+</section>
+<section id="viewer"><h2>View a photo and its EXIF details</h2>
+  <p>Double-click a photo to open the viewer. Use the left and right arrow keys to move through the results. Open <strong>Info</strong> or press <kbd>I</kbd> for file type, dimensions, date taken, camera, lens, and available exposure settings. When a photo includes GPS metadata, choose <strong>Show location</strong> to reveal its coordinates locally.</p>
+</section>
+<section id="troubleshoot"><h2>Troubleshoot a scan or missing library</h2>
+  <h3>My folder disappeared after restart</h3>
+  <p>The <a href="https://github.com/HeyAvijitRoy/limo/issues/1">restart bug in LIMO 1.0.0</a> was fixed starting in 1.1.0 and is included in current downloads. Update to the current version, then select your photo folder again once if the old index was already lost.</p>
+  <h3>A photo or folder could not be scanned</h3>
+  <p>Open <strong>Scan Report</strong> for the path, stage, and reason. Reconnect unavailable drives or fix file access, then choose <strong>Retry Failed Items</strong>.</p>
+  <h3>LIMO is still running after I close the window</h3>
+  <p>Closing the window keeps LIMO in the Windows tray by default. Use <strong>Quit LIMO</strong> from the tray or Library menu for a full exit. The close behavior and launch-at-sign-in options are in <strong>Settings</strong>.</p>
+  <p>For other problems, share the LIMO version, Windows version, and reproduction steps in <a href="https://github.com/HeyAvijitRoy/limo/issues">GitHub Issues</a>. You can copy relevant Scan Report messages and remove any personal paths first.</p>
+</section>
+<section id="screenshot-credits"><h2>Screenshot credits</h2>
+<p>Product screenshots show a sample library with public-domain U.S. National Park Service photographs.</p>
+<ul>
+<li><a href="https://commons.wikimedia.org/wiki/File:View_of_Wonder_Lake_and_its_surrounding_mountains_in_Denali_National_Park_in_late_June,_2017._(bd44780c-93e9-42a6-bc92-905b78868472).JPG">Wonder Lake I</a> and <a href="https://commons.wikimedia.org/wiki/File:Views_of_Wonder_Lake_and_its_surrounding_mountains_in_Denali_National_Park_in_late_June,_2017._(5111406d-3293-4475-adb4-f5e62bc3cf13).JPG">Wonder Lake II</a> by Emily Mesner</li>
+<li><a href="https://commons.wikimedia.org/wiki/File:Denali_on_a_clear_and_sunny_day_as_seen_from_the_Eielson_Visitor_Center_on_Thursday,_June_1,_2017._(14a30d3c-ca1e-4b2f-b644-a863b772305e).JPG">Denali</a> by Emily Mesner</li>
+<li><a href="https://commons.wikimedia.org/wiki/File:Reflection_Pond_is_a_popular_spot_to_capture_a_mirror_image_of_Denali_(2d26d223-1dd8-b71c-07c9-23f9b774bbb9).jpg">Reflection Pond</a> by Tim Rains</li>
+</ul></section>
+  </main>
+  <footer class="site-footer">
+    <div class="wrap footer-inner">
+      <p><strong>LIMO</strong> · Made by <a href="https://avijitroy.com/">Avijit Roy</a></p>
+      <nav aria-label="Project links">
+        <a href="https://github.com/HeyAvijitRoy/limo">Source code</a><a href="https://github.com/HeyAvijitRoy/limo/issues">Report an issue</a>
+        <a href="../privacy/">Privacy</a><a href="../llms.txt">LLM guide</a>
+      </nav>
+    </div>
+  </footer>
+</body>
+</html>

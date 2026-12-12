@@ -1,26 +1,26 @@
 # LIMO
 
-> LIMO (Local Intelligent Media Organizer) is a free, open-source, offline-first photo organizer for Windows that automatically categorizes photos and finds people by face search, entirely on-device, with no cloud upload or account required.
+> LIMO (Local Intelligent Media Organizer) is a free, open-source offline photo organizer and face-search application for 64-bit Windows.
 
-## About
+LIMO opens photo folders while indexing runs. It provides reference-photo face search, automatic categories, continuous thumbnail scrolling, a photo viewer with EXIF, and a persistent local index. The current public version is 1.4.1, released December 11, 2026.
 
-LIMO is inspired by Google Picasa, the free desktop photo manager Google discontinued in 2016. It revives that simplicity with local computer vision: face recognition, automatic categorization (portraits, couples, groups, landscapes, documents), and a feedback loop (thumbs up/down) that improves face-search accuracy over time.
+## Download
 
-A common real-world use case: photo studios use LIMO's face search to locate a customer's past photo orders from a new snapshot or a scanned print, even when the customer has lost their order token or receipt number. The studio simply searches by face instead of by file name or order number.
+- [Windows installer](https://github.com/HeyAvijitRoy/limo/releases/download/v1.4.1/LIMO_Setup-1.4.1.exe): Installer with optional desktop shortcut.
+- [Standalone executable](https://github.com/HeyAvijitRoy/limo/releases/download/v1.4.1/LIMO-1.4.1.exe): Run LIMO directly.
+- [SHA-256 checksums](https://github.com/HeyAvijitRoy/limo/releases/download/v1.4.1/SHA256SUMS.txt): Digests for both downloads.
+- [Release notes](https://avijitroy.com/limo/release-notes/): Changes and upgrade guidance.
 
-## Key facts
+## Documentation
 
-- Free and open source, MIT License
-- Windows desktop application, built with Python and PyQt6
-- 100% offline: no cloud processing, no account, no telemetry
-- Local face search comparing face embeddings entirely on-device
-- Automatic photo categorization: portraits, couples, groups, landscapes, documents
-- Peak memory usage kept under 500MB even on large photo libraries
-- Current version: v1.0.0
+- [Project homepage](https://avijitroy.com/limo/): Features, screenshots, and frequently asked questions.
+- [User guide](https://avijitroy.com/limo/guide.md): Installation, face search, EXIF, and scan troubleshooting in Markdown.
+- [Privacy and local storage](https://avijitroy.com/limo/privacy/): Local app data and project website analytics.
+- [Changelog](https://github.com/HeyAvijitRoy/limo/blob/main/CHANGELOG.md): History of all tagged versions.
 
-## Links
+## Project links
 
-- [Homepage](https://avijitroy.com/limo/)
-- [Source code](https://github.com/HeyAvijitRoy/limo)
-- [Download / Releases](https://github.com/HeyAvijitRoy/limo/releases/tag/v1.0.0)
-- [License (MIT)](https://github.com/HeyAvijitRoy/limo/blob/main/LICENSE)
+- [Source code](https://github.com/HeyAvijitRoy/limo): Desktop application, tests, installer, and website.
+- [Resolved restart issue](https://github.com/HeyAvijitRoy/limo/issues/1): Reported against 1.0.0. The fix is in the current Windows release.
+- [Issue tracker](https://github.com/HeyAvijitRoy/limo/issues): Report bugs and request features.
+- [MIT license](https://github.com/HeyAvijitRoy/limo/blob/main/LICENSE): License for the LIMO project.

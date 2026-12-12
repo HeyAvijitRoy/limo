@@ -1,0 +1,35 @@
+# LIMO User Guide
+
+LIMO is a free, open-source offline photo organizer and face-search app for 64-bit Windows. The current public version is 1.4.1.
+
+## Install or upgrade
+
+Download the [Windows installer](https://github.com/HeyAvijitRoy/limo/releases/download/v1.4.1/LIMO_Setup-1.4.1.exe) or [standalone executable](https://github.com/HeyAvijitRoy/limo/releases/download/v1.4.1/LIMO-1.4.1.exe). [SHA-256 checksums](https://github.com/HeyAvijitRoy/limo/releases/download/v1.4.1/SHA256SUMS.txt) are available for both files. Quit LIMO before upgrading a running copy.
+
+## Browse and index a folder
+
+1. Click **Choose Folder**. **Browse Disk** opens immediately while indexing runs.
+2. Use **Library** or **Folders** for indexed photos. Filter by filename, sort, or select a category. Ctrl+F focuses the filename filter.
+3. Double-click a photo to open the viewer. Press **I** for Photo Info. When embedded coordinates are available, choose **Show location** to reveal them locally.
+
+Supported photo formats include JPEG, PNG, BMP, and WebP. Thumbnails load as you scroll.
+
+## Search by face
+
+Open **Face Search** and choose a reference image. Adjust match tolerance and confirm or reject possible matches. Results depend on the reference and how clearly faces are visible. Face search uses the completed local index.
+
+## Stop or resume a scan
+
+The status bar shows scan counts and progress. Pause holds progress, and Stop keeps completed work. Open **Scan Report** for the affected files and reasons, then use **Retry Failed Items** after correcting file access or reconnecting a drive.
+
+## Upgrade after the LIMO 1.0.0 restart bug
+
+LIMO 1.0.0 could lose the index when the packaged app closed. The fix is available in [LIMO 1.4.1](https://github.com/HeyAvijitRoy/limo/releases/tag/v1.4.1). If an old index was already lost, choose your folder once after upgrading. Current releases save completed indexing work and remember the selected folder.
+
+## Local storage and support
+
+The default database is `%LOCALAPPDATA%\LIMO\Library\face_index.db`. LIMO processes photos and face-search data on your PC. See [privacy and local storage](https://avijitroy.com/limo/privacy/) for details.
+
+Close the window to keep LIMO running in the tray by default, or choose **Quit LIMO** to exit. Close behavior, scan interval, and optional Windows sign-in launch are in Settings.
+
+Use the [GitHub issue tracker](https://github.com/HeyAvijitRoy/limo/issues) to report problems. Include the app version, Windows version, and reproduction steps. Remove private paths from any diagnostic text you share.
