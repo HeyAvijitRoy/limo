@@ -161,3 +161,24 @@ html:has(.screenshot-dialog[open]) { overflow: hidden; scrollbar-gutter: stable;
   .screenshot-dialog { width: calc(100% - 1rem); }
   .screenshot-toolbar h2 { flex-basis: 100%; }
 }
+
+/* Face search guide and compact comparison */
+.guide-shot { margin-top: 1rem; }
+.face-guide .download-box { max-width: none; }
+.tour-comparison { display: none; }
+
+@media (max-width: 850px) {
+  .tour-panel > :is(.tour-media, .product-shot) { grid-row: 1; }
+}
+
+@media (max-width: 520px) {
+  .tour-comparison {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+    gap: .8rem;
+    margin-bottom: .75rem;
+  }
+  .tour-comparison p { margin-bottom: .25rem; font-size: .85rem; font-weight: 650; color: var(--night-text); }
+  .tour-comparison img { width: 100%; border-radius: .35rem; }
+  .tour-portraits { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .35rem; }
+}

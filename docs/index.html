@@ -11,7 +11,7 @@
   <link rel="describedby" type="text/plain" href="https://avijitroy.com/limo/llms.txt">
 
   <link rel="icon" href="./assets/favicon.ico">
-  <link rel="stylesheet" href="./styles.css?v=screenshots">
+  <link rel="stylesheet" href="./styles.css?v=face-guide">
   <script src="./tour.js" defer></script>
   <script src="./screenshots.js?v=alt" defer></script>
   <meta property="og:type" content="website">
@@ -20,15 +20,15 @@
   <meta property="og:title" content="LIMO | Free Offline Photo Organizer and Face Search for Windows">
   <meta property="og:description" content="Organize folders, find photos by face, and view EXIF data with LIMO, a free open-source Windows photo organizer that works offline.">
   <meta property="og:url" content="https://avijitroy.com/limo/">
-  <meta property="og:image" content="https://avijitroy.com/limo/assets/limo-library.jpg">
-  <meta property="og:image:alt" content="LIMO library showing landscape photo thumbnails and local browsing controls">
+  <meta property="og:image" content="https://avijitroy.com/limo/assets/limo-social-card.jpg">
+  <meta property="og:image:alt" content="LIMO sharing card with the headline &quot;Find photos by face. Offline.&quot; and four face-search matches in the app">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="LIMO | Free Offline Photo Organizer and Face Search for Windows">
   <meta name="twitter:description" content="Organize folders, find photos by face, and view EXIF data with LIMO, a free open-source Windows photo organizer that works offline.">
-  <meta name="twitter:image" content="https://avijitroy.com/limo/assets/limo-library.jpg">
-  <meta name="twitter:image:alt" content="LIMO library showing a sample photo collection">
+  <meta name="twitter:image" content="https://avijitroy.com/limo/assets/limo-social-card.jpg">
+  <meta name="twitter:image:alt" content="LIMO sharing card with the headline &quot;Find photos by face. Offline.&quot; and four face-search matches in the app">
   <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -46,7 +46,7 @@
       "about": {
         "@id": "https://avijitroy.com/limo/#software"
       },
-      "dateModified": "2026-12-11",
+      "dateModified": "2026-12-12",
       "mainEntity": {
         "@id": "https://avijitroy.com/limo/#software"
       }
@@ -192,7 +192,22 @@
           <h3 id="step-matches">Review matches</h3>
           <p>LIMO compares the reference with faces in the local index. In this folder, four photos match at the default tolerance, including the reference photo itself.</p>
         </div>
-        <figure class="product-shot"><a href="assets/limo-face-matches.jpg" data-screenshot="Review matches" aria-label="Enlarge screenshot: Review matches"><img src="assets/limo-face-matches.jpg" width="1200" height="620" loading="lazy" decoding="async" alt="The reference portrait is loaded and four photos appear in the face-search results at 0.55 tolerance"></a></figure>
+        <div class="tour-media">
+          <div class="tour-comparison" role="group" aria-label="Reference photo and two of its matches">
+            <div>
+              <p>Reference</p>
+              <img src="assets/face-example-reference.webp" width="192" height="192" loading="lazy" decoding="async" alt="Reference portrait against a pale sky">
+            </div>
+            <div>
+              <p>Two of four matches</p>
+              <div class="tour-portraits">
+                <img src="assets/face-example-cafe.webp" width="192" height="192" loading="lazy" decoding="async" alt="The same person sitting at an outdoor café">
+                <img src="assets/face-example-overlook.webp" width="192" height="192" loading="lazy" decoding="async" alt="The same person wearing a denim jacket at a coastal overlook">
+              </div>
+            </div>
+          </div>
+          <figure class="product-shot"><a href="assets/limo-face-matches.jpg" data-screenshot="Review matches" aria-label="Enlarge screenshot: Review matches"><img src="assets/limo-face-matches.jpg" width="1200" height="620" loading="lazy" decoding="async" alt="The reference portrait is loaded and four photos appear in the face-search results at 0.55 tolerance"></a></figure>
+        </div>
       </article>
       <article class="tour-panel" id="tour-refine" aria-labelledby="step-refine">
         <div class="tour-copy">
@@ -202,14 +217,14 @@
         <figure class="product-shot"><a href="assets/limo-face-refine.jpg" data-screenshot="Refine results" aria-label="Enlarge screenshot: Refine results"><img src="assets/limo-face-refine.jpg" width="1200" height="620" loading="lazy" decoding="async" alt="Three photos remain after lowering the match tolerance from 0.55 to 0.43"></a></figure>
       </article>
     </div>
-    <p class="tour-credit">Select a screenshot to enlarge it. Captured in LIMO with AI-generated sample photos. <a href="./guide/#search">Read the face-search guide</a></p>
+    <p class="tour-credit">Select a screenshot to enlarge it. Captured in LIMO with AI-generated sample photos. <a href="./face-search/">Read the face-search guide</a></p>
   </div>
 </section>
 
 <section class="wrap section" id="features" aria-labelledby="features-title">
   <h2 id="features-title">Find the photo you’re looking for</h2>
   <div class="card-grid">
-    <article><h3>Search by face</h3><p>Choose a reference photo to find likely matches in your indexed folders. Adjust match tolerance and confirm or reject results to refine the current search.</p></article>
+    <article><h3>Search by face</h3><p>Choose a reference photo to find likely matches in your indexed folders. Adjust match tolerance and confirm or reject results to refine the current search.</p><a href="./face-search/">How to search photos by face</a></article>
     <article><h3>Browse and organize</h3><p>Start browsing directly from disk while LIMO analyzes photos. Filter by filename or category and scroll through thumbnails as they load.</p></article>
     <article><h3>Keep your scan progress</h3><p>LIMO saves your selected folder and index in your Windows profile. Reopen the app, check for changes, and pick up where you left off.</p></article>
     <article><h3>Open photos and read EXIF</h3><p>Use the built-in viewer to step through photos and see camera, lens, capture date, and exposure details. Reveal GPS coordinates only when you choose.</p></article>
