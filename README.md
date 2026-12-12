@@ -63,7 +63,7 @@ Media files are classified dynamically based on a multi-feature computer vision 
 
 LIMO stores its per-user index, selected media folder, manual categories, and face-match feedback in `%LOCALAPPDATA%\LIMO\Library\face_index.db`. The library opens from disk on launch and checks for changes in the background. Unchanged photos skip image decoding and face analysis. If you stop a scan, the next scan resumes from results already committed. If a folder is unavailable, its saved results are kept.
 
-New and changed photos show their thumbnails before face analysis completes. **Browse Disk** lists the selected folder directly and reads thumbnails on demand, so you can open photos while indexing runs. Double-click a photo to open the viewer. Use Left and Right to move between photos in the current view.
+New and changed photos show their thumbnails before face analysis completes. **Browse Disk** lists the selected folder directly and reads thumbnails on demand, so you can open photos while indexing runs. Double-click a photo to open the viewer. Use Left and Right to move between photos in the current view. Open **Info** or press **I** to view dimensions, date taken, camera, lens, and exposure settings when available. If the photo contains GPS information, **Show location** displays the coordinates locally.
 
 The gallery loads thumbnails as you scroll. Face-match feedback updates the results where you are. LIMO opens maximized on first launch and remembers your window layout. Use the Face Search button to hide or show that panel and Ctrl+F to focus the filename filter.
 

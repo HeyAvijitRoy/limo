@@ -4,6 +4,12 @@ Notable changes to LIMO are recorded here. Version dates follow the Git tags.
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-11
+
+### Added
+
+- Added a read-only **Info** panel in the photo viewer with image dimensions, file type, and available EXIF camera settings. Details load on demand. **Show location** reveals embedded GPS coordinates for the current photo.
+
 ## [1.3.2] - 2026-12-11
 
 ### Fixed

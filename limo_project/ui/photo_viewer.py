@@ -2,9 +2,11 @@
 
 from pathlib import Path
 
-from PyQt6.QtCore import QSize, Qt, QUrl
+from PyQt6.QtCore import QEvent, QSize, Qt, QUrl
 from PyQt6.QtGui import QDesktopServices, QImageReader, QKeySequence, QPixmap, QShortcut
-from PyQt6.QtWidgets import QDialog, QHBoxLayout, QLabel, QPushButton, QVBoxLayout
+from PyQt6.QtWidgets import QDialog, QHBoxLayout, QLabel, QPushButton, QSizePolicy, QVBoxLayout
+
+from limo_project.ui.photo_info_panel import PhotoInfoPanel
 
 
 class PhotoViewer(QDialog):
@@ -21,7 +23,13 @@ class PhotoViewer(QDialog):
         self.image.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.image.setStyleSheet("background: #101015; border-radius: 5px;")
         self.image.setMinimumSize(1, 1)
-        layout.addWidget(self.image, 1)
+        self.image.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Ignored)
+        self.image.installEventFilter(self)
+        content = QHBoxLayout()
+        content.addWidget(self.image, 1)
+        self.photo_info = PhotoInfoPanel(self)
+        content.addWidget(self.photo_info)
+        layout.addLayout(content, 1)
 
         controls = QHBoxLayout()
         self.previous = QPushButton("Previous")
@@ -33,7 +41,14 @@ class PhotoViewer(QDialog):
         self.detail = QLabel()
         self.detail.setTextFormat(Qt.TextFormat.PlainText)
         self.detail.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        self.detail.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
         controls.addWidget(self.detail, 1)
+        self.info_button = QPushButton("Info")
+        self.info_button.setCheckable(True)
+        self.info_button.setStyleSheet("QPushButton:checked { background-color: #5143a2; }")
+        self.info_button.setToolTip("Show photo information (I)")
+        self.info_button.toggled.connect(self.photo_info.set_active)
+        controls.addWidget(self.info_button)
         original = QPushButton("Open Original")
         original.clicked.connect(self.open_original)
         controls.addWidget(original)
@@ -44,6 +59,8 @@ class PhotoViewer(QDialog):
 
         QShortcut(QKeySequence(Qt.Key.Key_Left), self, activated=lambda: self.move(-1))
         QShortcut(QKeySequence(Qt.Key.Key_Right), self, activated=lambda: self.move(1))
+        QShortcut(QKeySequence("I"), self, activated=self.info_button.click)
+        self.finished.connect(self.deleteLater)
         self.load_photo()
 
     def move(self, delta):
@@ -54,6 +71,7 @@ class PhotoViewer(QDialog):
 
     def load_photo(self):
         path = self.paths[self.index]
+        self.photo_info.set_photo(path)
         reader = QImageReader(path)
         reader.setAutoTransform(True)
         size = reader.size()
@@ -79,9 +97,10 @@ class PhotoViewer(QDialog):
                 self.image.size(), Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation
             ))
 
-    def resizeEvent(self, event):
-        super().resizeEvent(event)
-        self.fit_photo()
+    def eventFilter(self, watched, event):
+        if watched is self.image and event.type() == QEvent.Type.Resize:
+            self.fit_photo()
+        return super().eventFilter(watched, event)
 
     def open_original(self):
         QDesktopServices.openUrl(QUrl.fromLocalFile(self.paths[self.index]))
