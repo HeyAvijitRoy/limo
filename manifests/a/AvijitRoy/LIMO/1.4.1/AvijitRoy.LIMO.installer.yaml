@@ -3,6 +3,7 @@ PackageIdentifier: AvijitRoy.LIMO
 PackageVersion: 1.4.1
 InstallerType: inno
 Scope: machine
+ElevationRequirement: elevationRequired
 UpgradeBehavior: install
 InstallModes:
 - interactive
