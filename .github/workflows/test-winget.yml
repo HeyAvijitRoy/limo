@@ -1,4 +1,4 @@
-﻿name: Verify LIMO WinGet 1.4.1
+name: Verify the LIMO 1.4.1 installer
 on:
   push:
     branches: [verify/winget-limo-1.4.1]
@@ -10,7 +10,7 @@ jobs:
   installer:
     name: ${{ matrix.scenario }}
     runs-on: windows-2025
-    timeout-minutes: 15
+    timeout-minutes: 8
     strategy:
       fail-fast: false
       matrix:
@@ -24,4 +24,4 @@ jobs:
           persist-credentials: false
       - name: Test the published installer on a disposable Windows runner
         shell: pwsh
-        run: .github/test-winget-install.ps1
+        run: .github/test-release-installer.ps1
