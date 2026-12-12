@@ -1,6 +1,7 @@
 """Interactive update checks and downloads, off the GUI thread."""
 
 import logging
+import sqlite3
 
 from PyQt6.QtCore import QObject, QThread, Qt, QUrl, pyqtSignal
 from PyQt6.QtGui import QDesktopServices
@@ -11,22 +12,24 @@ from limo_project.engine.updates import check_for_update, download_installer
 
 
 logger = logging.getLogger(__name__)
+LAST_VERIFIED_KEY = "latest_verified_update"
 
 
 class UpdateThread(QThread):
     progress = pyqtSignal(int)
 
-    def __init__(self, parent, release=None, directory=None):
+    def __init__(self, parent, release=None, directory=None, highest_verified=""):
         super().__init__(parent)
         self.release = release
         self.directory = directory
+        self.highest_verified = highest_verified
         self.result = None
         self.error = None
 
     def run(self):
         try:
             if self.release is None:
-                self.result = check_for_update(__version__)
+                self.result = check_for_update(__version__, self.highest_verified)
             else:
                 self.result = download_installer(
                     self.release, self.directory, self.progress.emit, self.isInterruptionRequested
@@ -69,7 +72,13 @@ class UpdateController(QObject):
             self.start_worker()
 
     def start_worker(self, release=None):
-        worker = UpdateThread(self, release, self.directory)
+        try:
+            highest_verified = self.window.db.get_setting(LAST_VERIFIED_KEY) if release is None else ""
+        except sqlite3.Error:
+            logger.exception("Could not read the last verified update version")
+            QMessageBox.warning(self.window, "LIMO Updates", "Could not read the saved update history.")
+            return
+        worker = UpdateThread(self, release, self.directory, highest_verified)
         self.worker = worker
         self.cancel_requested = False
         self.action.setEnabled(False)
@@ -100,7 +109,7 @@ class UpdateController(QObject):
         if self.window.closing or self.cancel_requested:
             if worker.release is not None and worker.result is not None:
                 try:
-                    worker.result.unlink(missing_ok=True)
+                    worker.result.discard()
                 except OSError:
                     logger.warning("Could not remove canceled update download")
             self.settled.emit()
@@ -114,31 +123,46 @@ class UpdateController(QObject):
             if worker.result is not None:
                 self.installer_ready.emit(worker.result)
         elif worker.result is None:
-            QMessageBox.information(self.window, "LIMO Updates", f"LIMO {__version__} is up to date.")
+            QMessageBox.information(
+                self.window, "LIMO Updates", f"GitHub did not report a release newer than LIMO {__version__}."
+            )
         else:
+            if worker.result.manifest is not None:
+                try:
+                    release = worker.result
+                    self.window.db.set_setting(LAST_VERIFIED_KEY, f"{release.version}:{release.manifest.sha256}")
+                except sqlite3.Error:
+                    logger.exception("Could not record the verified update version")
+                    QMessageBox.warning(self.window, "LIMO Updates", "Could not save the verified update history.")
+                    return
             self.show_available_release(worker.result)
 
     def show_available_release(self, release):
-        dialog = QMessageBox(QMessageBox.Icon.Information, "LIMO Update Available",
-                             f"LIMO {release.version} is available. You have {__version__}.",
+        summary = f"LIMO {release.version} is available. You have {__version__}."
+        if release.manifest is None:
+            summary = f"GitHub reports LIMO {release.version}. You have {__version__}."
+        dialog = QMessageBox(QMessageBox.Icon.Information, "LIMO Update Available", summary,
                              parent=self.window)
         install = None
-        if self.directory is not None and release.installer_digest:
+        notes = None
+        if release.manifest is None:
+            dialog.setInformativeText("This build has no trusted release key. In-app installation is unavailable.")
+        elif self.directory is not None:
             dialog.setInformativeText(
-                "LIMO will download and verify the installer from GitHub, save scan progress, and close. "
+                "LIMO verified the release signature. It will check the downloaded installer, save scan progress, "
+                "and close. "
                 "Windows may ask for administrator approval. LIMO reopens after a successful update."
             )
             install = dialog.addButton("Download and Install", QMessageBox.ButtonRole.AcceptRole)
-        elif self.directory is None:
-            dialog.setInformativeText("Open the official GitHub release to update this copy of LIMO.")
         else:
-            dialog.setInformativeText("Open the official GitHub release to view the available downloads.")
-        notes = dialog.addButton("Open Release", QMessageBox.ButtonRole.ActionRole)
+            dialog.setInformativeText("LIMO verified the release signature. This copy uses manual updates.")
+        if release.manifest is not None:
+            notes = dialog.addButton("View Release Notes", QMessageBox.ButtonRole.ActionRole)
         close = dialog.addButton(QMessageBox.StandardButton.Close)
         dialog.setDefaultButton(close)
         dialog.exec()
         button = dialog.clickedButton()
         if install is not None and button == install:
             self.start_worker(release)
-        elif button == notes:
+        elif notes is not None and button == notes:
             QDesktopServices.openUrl(QUrl(release.page_url))

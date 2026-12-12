@@ -1615,7 +1615,7 @@ class MainWindow(QMainWindow):
             self.update_installer = None
             try:
                 launch_installer(installer)
-            except OSError as exc:
+            except (OSError, ValueError) as exc:
                 logger.exception("Could not launch the LIMO update")
                 self.closing = False
                 self.quit_requested = False
