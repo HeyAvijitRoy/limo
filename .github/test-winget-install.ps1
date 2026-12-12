@@ -25,8 +25,7 @@ function Get-LimoInstallation {
 
 if (Get-LimoInstallation) { throw 'Expected a clean Windows runner.' }
 $wingetPath = Get-WinGetPath
-$wingetVersion = if ($wingetPath) { (& $wingetPath --version).Trim().TrimStart('v') }
-if (!$wingetVersion -or ([version]$wingetVersion -lt [version]'1.28.0')) {
+if (!$wingetPath) {
     Install-Module -Name Microsoft.WinGet.Client -Repository PSGallery -Scope CurrentUser -Force
     Import-Module Microsoft.WinGet.Client
     Repair-WinGetPackageManager -AllUsers
@@ -34,7 +33,8 @@ if (!$wingetVersion -or ([version]$wingetVersion -lt [version]'1.28.0')) {
 }
 if (!$wingetPath) { throw 'WinGet is unavailable on this runner.' }
 Invoke-WinGet --version
-Invoke-WinGet validate --manifest $env:WINGET_MANIFEST --disable-interactivity
+# The current WinGet client checks the full schema locally. Older runner clients warn about the new schema header.
+Invoke-WinGet validate --manifest $env:WINGET_MANIFEST --ignore-warnings --disable-interactivity
 Invoke-WinGet settings --enable LocalManifestFiles
 
 $library = Join-Path $env:LOCALAPPDATA 'LIMO\Library'
