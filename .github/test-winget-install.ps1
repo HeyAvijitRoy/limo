@@ -1,10 +1,10 @@
-﻿$ErrorActionPreference = 'Stop'
+$ErrorActionPreference = 'Stop'
 
 function Get-WinGetPath {
-    $command = Get-Command winget.exe -ErrorAction SilentlyContinue
-    if ($command) { return $command.Source }
     $package = Get-AppxPackage -Name Microsoft.DesktopAppInstaller
     if ($package) { return Join-Path $package.InstallLocation 'winget.exe' }
+    $command = Get-Command winget.exe -ErrorAction SilentlyContinue
+    if ($command) { return $command.Source }
 }
 
 function Invoke-WinGet {
@@ -25,7 +25,8 @@ function Get-LimoInstallation {
 
 if (Get-LimoInstallation) { throw 'Expected a clean Windows runner.' }
 $wingetPath = Get-WinGetPath
-if (!$wingetPath) {
+$wingetVersion = if ($wingetPath) { (& $wingetPath --version).Trim().TrimStart('v') }
+if (!$wingetVersion -or ([version]$wingetVersion -lt [version]'1.28.0')) {
     Install-Module -Name Microsoft.WinGet.Client -Repository PSGallery -Scope CurrentUser -Force
     Import-Module Microsoft.WinGet.Client
     Repair-WinGetPackageManager -AllUsers
