@@ -8,8 +8,6 @@ if (typeof screenshotDialog.showModal === "function") {
   let screenshotOpener;
   let pointerOnBackdrop = false;
 
-  screenshotFrame.append(screenshotImage);
-
   function setActualSize(actualSize) {
     screenshotFrame.classList.toggle("actual-size", actualSize);
     screenshotZoom.textContent = actualSize ? "Fit to window" : "Actual size";
@@ -26,6 +24,7 @@ if (typeof screenshotDialog.showModal === "function") {
       screenshotTitle.textContent = link.dataset.screenshot;
       screenshotImage.alt = link.querySelector("img").alt;
       screenshotImage.src = link.href;
+      screenshotFrame.replaceChildren(screenshotImage);
       setActualSize(false);
       screenshotDialog.showModal();
     });
