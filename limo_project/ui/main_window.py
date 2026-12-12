@@ -10,9 +10,9 @@ from PyQt6.QtWidgets import (
     QMainWindow, QWidget, QVBoxLayout, QHBoxLayout, QLabel, QLineEdit,
     QPushButton, QFileDialog, QProgressBar, QSlider, QComboBox, QScrollArea,
     QFrame, QSplitter, QMessageBox, QMenu, QSystemTrayIcon, QButtonGroup,
-    QApplication, QDialog, QSizePolicy, QStackedWidget
+    QApplication, QDialog, QInputDialog, QSizePolicy, QStackedWidget
 )
-from PyQt6.QtCore import QByteArray, Qt, pyqtSignal, QThread, QSize, QTimer, QEvent, QPoint, QUrl
+from PyQt6.QtCore import QByteArray, Qt, pyqtSignal, QThread, QSize, QTimer, QEvent, QPoint, QUrl, QSignalBlocker
 from PyQt6.QtGui import QPixmap, QIcon, QAction, QPainter, QColor, QBrush, QPen, QPolygon, QDesktopServices
 from limo_project import __version__
 from limo_project.engine.database import DatabaseManager
@@ -21,6 +21,7 @@ from limo_project.engine.indexing import path_key, scan_library
 from limo_project.engine.windows_startup import WindowsStartup
 from limo_project.ui.library_dialogs import ScanReportDialog, SettingsDialog, report_summary
 from limo_project.ui.photo_viewer import PhotoViewer
+from limo_project.ui.people import choose_face, face_previews
 from limo_project.engine.vision_core import (
     load_and_downscale_image,
     extract_faces_and_embeddings,
@@ -777,6 +778,8 @@ class MainWindow(QMainWindow):
         self.index_thread = None
         self.ref_embedding = None
         self.ref_file_path = None
+        self.ref_preview = None
+        self.active_person_id = None
         self.selected_directory = self.db.get_selected_directory()
         self.pending_folder_scan = False
         self.closing = False
@@ -1063,6 +1066,25 @@ class MainWindow(QMainWindow):
         lbl_search_header.setStyleSheet("font-weight: bold; font-size: 14px; color: #6c5ce7;")
         left_layout.addWidget(lbl_search_header)
 
+        people_row = QHBoxLayout()
+        self.people_combo = QComboBox(self.face_panel)
+        self.people_combo.setAccessibleName("Saved people")
+        self.people_combo.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
+        self.people_combo.currentIndexChanged.connect(self.on_person_selected)
+        people_row.addWidget(self.people_combo, 1)
+        self.manage_person = QPushButton("⋯", self.face_panel)
+        self.manage_person.setAccessibleName("Manage selected person")
+        self.manage_person.setToolTip("Rename or remove the selected person")
+        self.manage_person.setFixedWidth(36)
+        person_menu = QMenu(self.manage_person)
+        person_menu.addAction("Rename person…", self.rename_person)
+        person_menu.addAction("Remove person…", self.remove_person)
+        self.manage_person.setMenu(person_menu)
+        self.manage_person.setEnabled(False)
+        people_row.addWidget(self.manage_person)
+        left_layout.addLayout(people_row)
+        self.refresh_people()
+
         self.drop_zone = ImageDropZone(self)
         self.drop_zone.setFixedHeight(144)
         self.drop_zone.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
@@ -1070,6 +1092,11 @@ class MainWindow(QMainWindow):
         self.drop_zone.fileDropped.connect(self.load_reference_image)
         self.drop_zone.clicked.connect(self.select_reference_image)
         left_layout.addWidget(self.drop_zone)
+
+        self.save_person_button = QPushButton("Save as Person…", self.face_panel)
+        self.save_person_button.setEnabled(False)
+        self.save_person_button.clicked.connect(self.save_person)
+        left_layout.addWidget(self.save_person_button)
 
         self.btn_clear_face = QPushButton("Clear Face Search", self)
         self.btn_clear_face.setEnabled(False)
@@ -1630,7 +1657,7 @@ class MainWindow(QMainWindow):
         reply = QMessageBox.question(
             self,
             "Clear Cache Data",
-            "Clear all indexed photos, category overrides, and face-match feedback?",
+            "Clear all indexed photos, category overrides, saved people, and face-match feedback?",
             QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No
         )
         if reply == QMessageBox.StandardButton.Yes:
@@ -1643,6 +1670,7 @@ class MainWindow(QMainWindow):
             self.update_library_controls()
             CategoryClassifier.train_model(self.db)
             self.clear_reference_image()
+            self.refresh_people()
             self.clear_grid()
             self.status_label.setText("Cache database cleared.")
             QMessageBox.information(self, "Cache Cleared", "The database has been reset successfully.")
@@ -1671,15 +1699,28 @@ class MainWindow(QMainWindow):
             QMessageBox.warning(self, "No Face Found", "Could not detect any face in the reference photo.")
             return
 
-        self.ref_file_path = file_path
-        self.ref_embedding = encodings[0]
+        previews = face_previews(img_bgr, face_locations)
+        selected = choose_face(self, previews)
+        if selected is None:
+            self.status_label.setText("Face selection canceled.")
+            return
+        reference = file_path if selected == 0 else f"face:{selected}:{file_path}"
+        self.set_face_reference(reference, encodings[selected], previews[selected])
+        self.status_label.setText("Reference face loaded.")
+
+    def set_face_reference(self, reference, embedding, preview, person_id=None, *, preserve_scroll=False):
+        self.ref_file_path = reference
+        self.ref_embedding = embedding
+        self.ref_preview = preview
+        self.active_person_id = person_id
+        with QSignalBlocker(self.people_combo):
+            self.people_combo.setCurrentIndex(max(0, self.people_combo.findData(person_id)))
+        self.manage_person.setEnabled(person_id is not None)
+        self.save_person_button.setEnabled(person_id is None)
         self.face_panel_button.setChecked(True)
         self.btn_clear_face.setEnabled(True)
-        if self.view_mode == "browse":
-            self.btn_view_library.setChecked(True)
-            self.set_library_view_mode()
-
-        pixmap = QPixmap(file_path)
+        pixmap = QPixmap()
+        pixmap.loadFromData(preview)
         scaled = pixmap.scaled(
             self.drop_zone.width() - 8,
             self.drop_zone.height() - 8,
@@ -1687,13 +1728,98 @@ class MainWindow(QMainWindow):
             Qt.TransformationMode.SmoothTransformation
         )
         self.drop_zone.setPixmap(scaled)
-        
-        self.status_label.setText("Reference face loaded.")
-        self.trigger_search()
+        self.selected_files.clear()
+        if not preserve_scroll:
+            self.set_gallery_rows([])
+        if self.view_mode == "browse":
+            self.btn_view_library.setChecked(True)
+            self.set_library_view_mode()
+        else:
+            self.request_gallery(preserve_scroll=preserve_scroll)
+
+    def refresh_people(self):
+        with QSignalBlocker(self.people_combo):
+            self.people_combo.clear()
+            self.people_combo.addItem("Saved people")
+            for row in self.db.list_people():
+                self.people_combo.addItem(row["name"], row["person_id"])
+            self.people_combo.setCurrentIndex(max(0, self.people_combo.findData(self.active_person_id)))
+
+    def on_person_selected(self, index):
+        person_id = self.people_combo.itemData(index)
+        if person_id is None:
+            if self.active_person_id is not None:
+                self.clear_reference_image()
+            return
+        person = self.db.get_person(person_id)
+        if person is not None:
+            self.set_face_reference(self.db.person_reference(person_id), person["embedding"],
+                                    person["thumbnail"], person_id)
+            self.status_label.setText(f"Finding photos of {person['name']}.")
+
+    def save_person(self):
+        if self.ref_preview is None or self.active_person_id is not None:
+            return
+        name, accepted = QInputDialog.getText(self, "Save Person", "Name")
+        if not accepted:
+            return
+        try:
+            person_id = self.db.save_person(name, self.ref_embedding, self.ref_preview, self.ref_file_path)
+        except (ValueError, sqlite3.Error) as exc:
+            self.show_person_error(exc)
+            return
+        self.active_person_id = person_id
+        self.refresh_people()
+        self.set_face_reference(self.db.person_reference(person_id), self.ref_embedding,
+                                self.ref_preview, person_id, preserve_scroll=True)
+        self.status_label.setText(f"Saved {name.strip()} in People.")
+
+    def rename_person(self):
+        person_id = self.active_person_id
+        if person_id is None:
+            return
+        name, accepted = QInputDialog.getText(self, "Rename Person", "Name", text=self.people_combo.currentText())
+        if accepted:
+            try:
+                self.db.rename_person(person_id, name)
+            except (ValueError, sqlite3.Error) as exc:
+                self.show_person_error(exc)
+            else:
+                self.refresh_people()
+
+    def remove_person(self):
+        person_id = self.active_person_id
+        if person_id is None:
+            return
+        reply = QMessageBox.question(self, "Remove Person", "Remove this saved person and their match feedback?")
+        if reply == QMessageBox.StandardButton.Yes:
+            try:
+                self.db.delete_person(person_id)
+            except sqlite3.Error as exc:
+                self.show_person_error(exc)
+                return
+            self.clear_reference_image()
+            self.refresh_people()
+
+    def show_person_error(self, exc):
+        if isinstance(exc, sqlite3.IntegrityError):
+            message = "That name is already in People. Enter a different name."
+        elif isinstance(exc, ValueError):
+            message = str(exc)
+        else:
+            logger.warning("Could not update People: %s", exc)
+            message = "Could not save the change to the local library. Try again."
+        QMessageBox.warning(self, "People", message)
 
     def clear_reference_image(self):
         self.ref_file_path = None
         self.ref_embedding = None
+        self.ref_preview = None
+        self.active_person_id = None
+        with QSignalBlocker(self.people_combo):
+            self.people_combo.setCurrentIndex(0)
+        self.manage_person.setEnabled(False)
+        self.save_person_button.setEnabled(False)
         self.btn_clear_face.setEnabled(False)
         self.drop_zone.setPixmap(QPixmap())
         self.drop_zone.setText("Drag & Drop Reference Face Image Here\nor Click to Browse")

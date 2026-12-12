@@ -64,6 +64,15 @@ class DatabaseManager:
             cursor.execute("CREATE INDEX IF NOT EXISTS idx_face_file ON face_embeddings(file_id)")
             cursor.execute("CREATE INDEX IF NOT EXISTS idx_feedback_face ON face_feedback(target_embedding_id)")
             cursor.execute("CREATE TABLE IF NOT EXISTS settings (name TEXT PRIMARY KEY, value TEXT NOT NULL)")
+            cursor.execute("""
+                CREATE TABLE IF NOT EXISTS named_faces (
+                    person_id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    name TEXT NOT NULL,
+                    name_key TEXT NOT NULL UNIQUE,
+                    embedding BLOB NOT NULL,
+                    thumbnail BLOB NOT NULL
+                )
+            """)
             conn.commit()
 
     def _run_migrations(self):
@@ -451,6 +460,57 @@ class DatabaseManager:
             """, (reference_path, target_embedding_id, int(is_match)))
             conn.commit()
 
+    @staticmethod
+    def person_reference(person_id):
+        return f"person:{person_id}"
+
+    def list_people(self):
+        with self._transaction() as conn:
+            return conn.execute("SELECT person_id, name FROM named_faces ORDER BY name_key").fetchall()
+
+    def get_person(self, person_id):
+        with self._transaction() as conn:
+            row = conn.execute(
+                "SELECT person_id, name, embedding, thumbnail FROM named_faces WHERE person_id = ?",
+                (person_id,),
+            ).fetchone()
+        if row is None:
+            return None
+        person = dict(row)
+        person["embedding"] = np.frombuffer(row["embedding"], dtype=np.float64)
+        return person
+
+    def save_person(self, name, embedding, thumbnail, reference_path):
+        name = name.strip()
+        if not name:
+            raise ValueError("Enter a name for this face.")
+        vector = np.asarray(embedding, dtype=np.float64)
+        if vector.shape != (128,) or not np.isfinite(vector).all():
+            raise ValueError("This face does not have a valid reference encoding.")
+        with self._transaction() as conn:
+            person_id = conn.execute(
+                "INSERT INTO named_faces (name, name_key, embedding, thumbnail) VALUES (?, ?, ?, ?)",
+                (name, name.casefold(), vector.tobytes(), thumbnail),
+            ).lastrowid
+            conn.execute("""
+                INSERT INTO face_feedback (reference_path, target_embedding_id, is_match)
+                SELECT ?, target_embedding_id, is_match FROM face_feedback WHERE reference_path = ?
+            """, (self.person_reference(person_id), reference_path))
+            return person_id
+
+    def rename_person(self, person_id, name):
+        name = name.strip()
+        if not name:
+            raise ValueError("Enter a name for this face.")
+        with self._transaction() as conn:
+            conn.execute("UPDATE named_faces SET name = ?, name_key = ? WHERE person_id = ?",
+                         (name, name.casefold(), person_id))
+
+    def delete_person(self, person_id):
+        with self._transaction() as conn:
+            conn.execute("DELETE FROM face_feedback WHERE reference_path = ?", (self.person_reference(person_id),))
+            conn.execute("DELETE FROM named_faces WHERE person_id = ?", (person_id,))
+
     def get_feedback_for_reference(self, reference_path):
         """
         Returns a dictionary mapping target_embedding_id -> is_match (1 or 0) for a reference.
@@ -567,6 +627,7 @@ class DatabaseManager:
         with self._transaction() as conn:
             cursor = conn.cursor()
             cursor.execute("DELETE FROM face_feedback;")
+            cursor.execute("DELETE FROM named_faces;")
             cursor.execute("DELETE FROM face_embeddings;")
             cursor.execute("DELETE FROM media_files;")
             cursor.execute("DELETE FROM scan_issues;")

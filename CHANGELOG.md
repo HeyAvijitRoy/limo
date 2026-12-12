@@ -4,6 +4,10 @@ Notable changes to LIMO are recorded here. Version dates follow the Git tags.
 
 ## [Unreleased]
 
+### Added
+
+- Save a reference face as a named person and reopen it from Face Search. Choose a specific face in group photos, and rename or remove saved people locally.
+
 ## [1.4.1] - 2026-12-11
 
 ### Fixed
