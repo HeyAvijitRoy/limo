@@ -96,6 +96,8 @@ class IndexThread(QThread):
 
 
 class GalleryThread(QThread):
+    month_progress = pyqtSignal(int, int)
+
     def __init__(self, db, request, parent):
         super().__init__(parent)
         self.db = db
@@ -104,7 +106,8 @@ class GalleryThread(QThread):
 
     def run(self):
         try:
-            self.page = get_gallery_page(self.db, *self.request, cancelled=self.isInterruptionRequested)
+            self.page = get_gallery_page(self.db, *self.request, cancelled=self.isInterruptionRequested,
+                                         month_progress=self.month_progress.emit)
         except Exception:
             logger.exception("Unable to query gallery results")
 
@@ -1183,6 +1186,8 @@ class MainWindow(QMainWindow):
         header_controls_layout.addWidget(self.combo_sort)
 
         # View Mode toggle button group
+        view_controls_layout = QHBoxLayout()
+        view_controls_layout.setSpacing(6)
         self.view_mode_group = QButtonGroup(self)
         self.view_mode_group.setExclusive(True)
 
@@ -1190,38 +1195,39 @@ class MainWindow(QMainWindow):
         self.btn_view_library.setChecked(True)
         self.btn_view_library.clicked.connect(self.set_library_view_mode)
         self.view_mode_group.addButton(self.btn_view_library)
-        header_controls_layout.addWidget(self.btn_view_library)
+        view_controls_layout.addWidget(self.btn_view_library)
 
         self.btn_view_folder = ViewModePill("Folders", self)
         self.btn_view_folder.clicked.connect(self.set_folder_view_mode)
         self.view_mode_group.addButton(self.btn_view_folder)
-        header_controls_layout.addWidget(self.btn_view_folder)
+        view_controls_layout.addWidget(self.btn_view_folder)
         self.btn_view_disk = ViewModePill("Browse Disk", self)
         self.btn_view_disk.clicked.connect(self.set_disk_view_mode)
         self.view_mode_group.addButton(self.btn_view_disk)
-        header_controls_layout.addWidget(self.btn_view_disk)
+        view_controls_layout.addWidget(self.btn_view_disk)
 
         self.face_panel_button = ViewModePill("Face Search", self)
         self.face_panel_button.setCheckable(True)
         self.face_panel_button.setChecked(True)
         self.face_panel_button.setToolTip("Show or hide the face-search controls")
         self.face_panel_button.toggled.connect(self.face_panel.setVisible)
-        header_controls_layout.addWidget(self.face_panel_button)
+        view_controls_layout.addWidget(self.face_panel_button)
+        view_controls_layout.addStretch()
 
-        right_layout.addLayout(header_controls_layout)
-        right_layout.addWidget(self.category_container)
-        views_row = QHBoxLayout()
         self.views_button = QPushButton("Views")
         self.views_button.setToolTip("Group by capture month, filter favorites, or open a saved library view")
         self.view_menu = QMenu(self.views_button)
         self.view_menu.aboutToShow.connect(self.build_view_menu)
         self.views_button.setMenu(self.view_menu)
-        views_row.addWidget(self.views_button)
+        header_controls_layout.addWidget(self.views_button)
+        right_layout.addLayout(header_controls_layout)
+        right_layout.addLayout(view_controls_layout)
+        right_layout.addWidget(self.category_container)
         self.filter_summary = QLabel()
         self.filter_summary.setTextFormat(Qt.TextFormat.PlainText)
         self.filter_summary.setObjectName("Muted")
-        views_row.addWidget(self.filter_summary, 1)
-        right_layout.addLayout(views_row)
+        self.filter_summary.hide()
+        right_layout.addWidget(self.filter_summary)
         disk_nav = QHBoxLayout()
         self.disk_up_button = QPushButton("Up")
         self.disk_up_button.clicked.connect(self.browse_up)
@@ -1424,6 +1430,7 @@ class MainWindow(QMainWindow):
             if filters.by_month:
                 labels.append("Capture months" if filters.month is None else self.month_label(filters.month))
         self.filter_summary.setText(" · ".join(labels))
+        self.filter_summary.setVisible(bool(labels))
 
     @staticmethod
     def month_label(month):
@@ -2019,8 +2026,13 @@ class MainWindow(QMainWindow):
             self.lbl_grid_loading.setText("Loading...")
             self.lbl_grid_loading.show()
         self.gallery_thread = GalleryThread(self.db, request, self)
+        self.gallery_thread.month_progress.connect(self.show_capture_progress)
         self.gallery_thread.finished.connect(self.on_gallery_finished)
         self.gallery_thread.start()
+
+    def show_capture_progress(self, checked, total):
+        if self.gallery_thread is self.sender() and not self.gallery_query_background and self.pending_gallery is None:
+            self.lbl_grid_loading.setText(f"Reading capture dates · {checked:,} of {total:,}")
 
     def on_gallery_finished(self):
         worker = self.gallery_thread

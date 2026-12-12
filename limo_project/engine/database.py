@@ -3,6 +3,7 @@ import sqlite3
 from datetime import datetime, timezone
 import os
 from collections import defaultdict, deque
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing, contextmanager
 import numpy as np
 
@@ -428,7 +429,7 @@ class DatabaseManager:
         with self._transaction() as conn:
             conn.execute("DELETE FROM saved_views WHERE name = ?", (name,))
 
-    def get_capture_months(self, paths, cancelled=lambda: False):
+    def get_capture_months(self, paths, cancelled=lambda: False, progress=lambda *_: None):
         wanted = set(paths)
         with self._transaction() as conn:
             rows = conn.execute("""
@@ -439,24 +440,32 @@ class DatabaseManager:
                 WHERE available = 1
             """).fetchall()
         months = {}
-        pending = []
+        missing = []
         for path, revision, cached_revision, month in rows:
-            if cancelled():
-                break
             if path not in wanted:
                 continue
-            if cached_revision != revision:
-                month = read_capture_month(path)
-                if month is None:
-                    months[path] = ""
-                    continue
-                pending.append((path, revision, month))
-                if len(pending) >= 128:
+            if cached_revision == revision:
+                months[path] = month
+            else:
+                missing.append((path, revision))
+        if not missing or cancelled():
+            return months
+
+        progress(0, len(missing))
+        with ThreadPoolExecutor(max_workers=4) as readers:
+            for start in range(0, len(missing), 128):
+                if cancelled():
+                    break
+                batch = missing[start:start + 128]
+                values = readers.map(read_capture_month, (path for path, _ in batch))
+                pending = []
+                for (path, revision), month in zip(batch, values):
+                    months[path] = month or ""
+                    if month is not None:
+                        pending.append((path, revision, month))
+                if pending:
                     self.cache_capture_months(pending)
-                    pending.clear()
-            months[path] = month
-        if pending:
-            self.cache_capture_months(pending)
+                progress(start + len(batch), len(missing))
         return months
 
     def cache_capture_months(self, rows):

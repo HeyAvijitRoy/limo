@@ -30,7 +30,8 @@ class LibraryFilters:
 
 
 def get_gallery_page(db, category, folder_view, folder, order, page, reference, reference_path, tolerance,
-                     filename="", disk_directory=None, filters=LibraryFilters(), cancelled=lambda: False):
+                     filename="", disk_directory=None, filters=LibraryFilters(), *, cancelled=lambda: False,
+                     month_progress=lambda *_: None):
     metadata_only = page is None
     if disk_directory is not None:
         return get_disk_page(disk_directory, filename, order, page)
@@ -60,7 +61,7 @@ def get_gallery_page(db, category, folder_view, folder, order, page, reference, 
             favorites = db.get_favorites()
             matches = [item for item in matches if item["absolute_path"] in favorites]
         if filters.by_month:
-            months = db.get_capture_months((item["absolute_path"] for item in matches), cancelled)
+            months = db.get_capture_months((item["absolute_path"] for item in matches), cancelled, month_progress)
             if filters.month is None:
                 grouped = Counter(months.get(item["absolute_path"], "") for item in matches)
                 items, total, page = slice_page(sorted(grouped.items(), reverse=True), page)
