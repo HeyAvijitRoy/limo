@@ -22,6 +22,8 @@ from limo_project.engine.windows_startup import WindowsStartup
 from limo_project.ui.library_dialogs import ScanReportDialog, SettingsDialog, report_summary
 from limo_project.ui.photo_viewer import PhotoViewer
 from limo_project.ui.people import choose_face, face_previews
+from limo_project.ui.photo_compare import PhotoCompare
+from limo_project.ui.photo_info_panel import PhotoInfoPanel
 from limo_project.engine.vision_core import (
     load_and_downscale_image,
     extract_faces_and_embeddings,
@@ -569,7 +571,7 @@ class ImageTile(QWidget):
     rightClicked = pyqtSignal(str)              # file_path
 
     def __init__(self, file_path, name, category, thumbnail_blob, distance=None, embedding_id=None,
-                 is_selected=False, parent=None, *, disk_only=False):
+                 is_selected=False, parent=None, *, disk_only=False, width=160):
         super().__init__(parent)
         self.file_path = file_path
         self.embedding_id = embedding_id
@@ -579,18 +581,19 @@ class ImageTile(QWidget):
         
         self.has_feedback = (distance is not None and distance > 0.40 and embedding_id is not None)
 
-        self.setFixedWidth(160)
+        self.setFixedWidth(width)
+        extra = width - 160
         if self.has_feedback:
-            self.setFixedHeight(235)
+            self.setFixedHeight(235 + extra)
         else:
-            self.setFixedHeight(210)
+            self.setFixedHeight(210 + extra)
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(6, 6, 6, 6)
         layout.setSpacing(4)
 
         self.img_label = QLabel(self)
-        self.img_label.setFixedSize(148, 120)
+        self.img_label.setFixedSize(width - 12, 120 + extra)
         self.img_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.img_label.setStyleSheet("background-color: #0c0c0e; border-radius: 4px; border: 1px solid #1a1a20;")
 
@@ -604,7 +607,7 @@ class ImageTile(QWidget):
         self.name_label.setToolTip(file_path)
         self.name_label.setStyleSheet("font-weight: bold; color: #ffffff; font-size: 12px;")
         metrics = self.name_label.fontMetrics()
-        elided_name = metrics.elidedText(name, Qt.TextElideMode.ElideRight, 140)
+        elided_name = metrics.elidedText(name, Qt.TextElideMode.ElideRight, width - 20)
         self.name_label.setText(elided_name)
 
         self.cat_label = QLabel(category, self)
@@ -687,7 +690,7 @@ class ImageTile(QWidget):
         pixmap = QPixmap()
         if pixmap.loadFromData(thumbnail):
             self.img_label.setPixmap(pixmap.scaled(
-                148, 120, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation
+                self.img_label.size(), Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation
             ))
 
     def update_style(self):
@@ -717,11 +720,11 @@ class ImageTile(QWidget):
         self.update_style()
 
     def mousePressEvent(self, event):
-        if not self.disk_only and event.button() == Qt.MouseButton.LeftButton:
+        if event.button() == Qt.MouseButton.LeftButton:
             # Toggle selection
             self.setSelected(not self.is_selected)
             self.selectionChanged.emit(self.file_path, self.is_selected)
-        elif not self.disk_only and event.button() == Qt.MouseButton.RightButton:
+        elif event.button() == Qt.MouseButton.RightButton:
             self.rightClicked.emit(self.file_path)
         super().mousePressEvent(event)
 
@@ -794,6 +797,7 @@ class MainWindow(QMainWindow):
         self.gallery_disk_view = False
         self.gallery_folder_view = False
         self.gallery_row_height = 222
+        self.gallery_tile_width = 160
         self.browse_folder = self.selected_directory
         self.last_scan_progress = None
         self.pending_gallery = None
@@ -1225,6 +1229,9 @@ class MainWindow(QMainWindow):
         right_layout.addWidget(self.scroll_area, 1)
         splitter.addWidget(right_panel)
         splitter.setStretchFactor(1, 1)
+        self.gallery_inspector = PhotoInfoPanel(splitter)
+        splitter.addWidget(self.gallery_inspector)
+        splitter.setCollapsible(2, False)
         main_layout.addWidget(splitter, 1)
         main_layout.addWidget(self.create_workspace_status())
 
@@ -1241,6 +1248,9 @@ class MainWindow(QMainWindow):
         self.gallery_count_label = QLabel()
         self.gallery_count_label.setObjectName("GalleryCount")
         results.addWidget(self.gallery_count_label)
+        self.selection_count = QLabel()
+        self.selection_count.setObjectName("Muted")
+        results.addWidget(self.selection_count)
         results.addWidget(self.lbl_grid_loading)
         results.addStretch()
         gallery_status.addLayout(results)
@@ -1249,6 +1259,30 @@ class MainWindow(QMainWindow):
         self.status_label.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
         gallery_status.addWidget(self.status_label)
         layout.addLayout(gallery_status, 2)
+
+        self.thumbnail_size = QSlider(Qt.Orientation.Horizontal)
+        self.thumbnail_size.setRange(0, 2)
+        self.thumbnail_size.setFixedWidth(70)
+        self.thumbnail_size.setToolTip("Thumbnail size")
+        self.thumbnail_size.setAccessibleName("Thumbnail size")
+        self.thumbnail_size.valueChanged.connect(self.resize_gallery_tiles)
+        layout.addWidget(self.thumbnail_size)
+
+        info = QPushButton("Info")
+        info.setObjectName("GalleryInfoButton")
+        info.setCheckable(True)
+        info.setToolTip("Show photo details beside the gallery (I)")
+        info.toggled.connect(self.gallery_inspector.set_active)
+        action = QAction("Photo Info", self)
+        action.setShortcut("I")
+        action.triggered.connect(info.click)
+        self.addAction(action)
+        layout.addWidget(info)
+        self.compare_button = QPushButton("Compare")
+        self.compare_button.setEnabled(False)
+        self.compare_button.setToolTip("Compare two selected photos")
+        self.compare_button.clicked.connect(self.compare_selection)
+        layout.addWidget(self.compare_button)
 
         self.scan_status_stack = QStackedWidget()
         self.scan_status_stack.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
@@ -1729,6 +1763,7 @@ class MainWindow(QMainWindow):
         )
         self.drop_zone.setPixmap(scaled)
         self.selected_files.clear()
+        self.update_gallery_selection()
         if not preserve_scroll:
             self.set_gallery_rows([])
         if self.view_mode == "browse":
@@ -1834,6 +1869,7 @@ class MainWindow(QMainWindow):
 
     def trigger_search(self):
         self.selected_files.clear()
+        self.update_gallery_selection()
         self.request_gallery()
 
     def request_gallery(self, *, preserve_scroll=False, background=False):
@@ -1912,7 +1948,7 @@ class MainWindow(QMainWindow):
             self.empty_label.setText(message)
 
         scroll = self.scroll_area.verticalScrollBar().value() if self.gallery_query_preserve else 0
-        self.gallery_row_height = 247 if reference and not page.folder_view else 222
+        self.gallery_row_height = (247 if reference and not page.folder_view else 222) + self.gallery_tile_width - 160
         self.set_gallery_rows([None, *page.items] if show_up else page.items)
         self.empty_label.setVisible(show_empty)
         self.scroll_area.setVisible(not show_empty)
@@ -1980,6 +2016,7 @@ class MainWindow(QMainWindow):
         action = "confirmed as match 👍" if is_match == 1 else "rejected as match 👎"
         self.status_label.setText(f"Feedback recorded: Face {action}. Reinforcing search model...")
         self.selected_files.clear()
+        self.update_gallery_selection()
         self.request_gallery(preserve_scroll=True)
 
     def on_category_changed_manually(self, file_path, new_category):
@@ -1992,6 +2029,7 @@ class MainWindow(QMainWindow):
             
         CategoryClassifier.train_model(self.db)
         self.selected_files.clear()
+        self.update_gallery_selection()
         self.status_label.setText(f"Category of {len(targets)} photo(s) modified to '{new_category}'. ML model reinforced.")
         self.request_gallery(preserve_scroll=True)
 
@@ -2001,10 +2039,25 @@ class MainWindow(QMainWindow):
         else:
             self.selected_files.discard(file_path)
             
-        if self.selected_files:
-            self.status_label.setText(f"Selected {len(self.selected_files)} photo(s) to categorize.")
-        else:
-            self.status_label.setText("Ready.")
+        self.update_gallery_selection(file_path if is_selected else None)
+
+    def update_gallery_selection(self, inspected=None):
+        count = len(self.selected_files)
+        self.selection_count.setText(f"· {count:,} selected" if count else "")
+        self.compare_button.setEnabled(count == 2)
+        if inspected is None:
+            previous = self.gallery_inspector.path
+            inspected = previous if previous in self.selected_files else min(self.selected_files, default=None)
+        if inspected != self.gallery_inspector.path:
+            self.gallery_inspector.set_photo(inspected)
+
+    def compare_selection(self):
+        if not self.compare_button.isEnabled():
+            return
+        paths = [item["absolute_path"] for item in self.gallery_items
+                 if isinstance(item, dict) and item["absolute_path"] in self.selected_files]
+        if len(paths) == 2:
+            PhotoCompare(self, paths).exec()
 
     def on_tile_right_clicked(self, file_path):
         if file_path not in self.selected_files:
@@ -2013,6 +2066,7 @@ class MainWindow(QMainWindow):
     def select_single_file_for_menu(self, file_path):
         self.selected_files.clear()
         self.selected_files.add(file_path)
+        self.update_gallery_selection(file_path)
         for tile in self.gallery_tiles.values():
             if isinstance(tile, ImageTile):
                 tile.setSelected(tile.file_path == file_path)
@@ -2034,7 +2088,18 @@ class MainWindow(QMainWindow):
             self.viewport_timer.start(0)
 
     def gallery_columns(self):
-        return max(1, (self.scroll_area.viewport().width() - 10) // 172)
+        return max(1, (self.scroll_area.viewport().width() - 10) // (self.gallery_tile_width + 12))
+
+    def resize_gallery_tiles(self, level):
+        bar = self.scroll_area.verticalScrollBar()
+        anchor = (bar.value() // self.gallery_row_height) * self.gallery_columns()
+        width = 160 + 24 * level
+        self.gallery_row_height += width - self.gallery_tile_width
+        self.gallery_tile_width = width
+        self.clear_grid()
+        self.update_gallery_height()
+        bar.setValue((anchor // self.gallery_columns()) * self.gallery_row_height)
+        self.schedule_viewport_update()
 
     def update_gallery_height(self):
         columns = self.gallery_columns()
@@ -2064,7 +2129,7 @@ class MainWindow(QMainWindow):
                 self.gallery_tiles[index] = self.create_gallery_tile(index)
             tile = self.gallery_tiles[index]
             row, column = divmod(index, columns)
-            tile.move(5 + column * 172, 5 + row * self.gallery_row_height)
+            tile.move(5 + column * (self.gallery_tile_width + 12), 5 + row * self.gallery_row_height)
             tile.show()
             if isinstance(tile, ImageTile):
                 if index not in self.thumbnail_cache:
@@ -2103,13 +2168,14 @@ class MainWindow(QMainWindow):
             thumbnail_blob=self.thumbnail_cache.get(index),
             distance=item.get("distance"), embedding_id=item.get("embedding_id"),
             is_selected=path in self.selected_files, parent=self.grid_widget, disk_only=self.gallery_disk_view,
+            width=self.gallery_tile_width,
         )
         if index not in self.thumbnail_cache:
             tile.img_label.setText("Loading preview...")
         tile.doubleClicked.connect(self.open_photo_viewer)
+        tile.selectionChanged.connect(self.on_tile_selection_changed)
+        tile.rightClicked.connect(self.on_tile_right_clicked)
         if not self.gallery_disk_view:
             tile.feedbackClicked.connect(self.on_feedback_received)
             tile.categoryChanged.connect(self.on_category_changed_manually)
-            tile.selectionChanged.connect(self.on_tile_selection_changed)
-            tile.rightClicked.connect(self.on_tile_right_clicked)
         return tile

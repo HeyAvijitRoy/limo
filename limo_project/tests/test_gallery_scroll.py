@@ -107,6 +107,50 @@ def test_disk_viewer_navigates_beyond_the_old_page_end(tmp_path, monkeypatch):
         wait_for(app, lambda: not window.isVisible())
 
 
+def test_gallery_inspector_and_compare_work_while_browsing_disk(tmp_path, monkeypatch):
+    from PIL import Image
+    from PyQt6.QtCore import QPointF
+    from PyQt6.QtWidgets import QPushButton
+    from limo_project.ui.photo_compare import PhotoCompare
+
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    app = QApplication.instance() or QApplication([])
+    folder = tmp_path / "photos"
+    folder.mkdir()
+    left, right = (str(folder / name) for name in ("left.jpg", "right.jpg"))
+    for path in (left, right):
+        Image.new("RGB", (128, 96), "navy").save(path)
+    window = MainWindow(tmp_path / "library.db")
+    window.show()
+    try:
+        window.selected_directory = window.browse_folder = str(folder)
+        window.set_disk_view_mode()
+        wait_for(app, lambda: window.gallery_thread is None and window.gallery_total == 2)
+        window.findChild(QPushButton, "GalleryInfoButton").click()
+        window.on_tile_selection_changed(left, True)
+        wait_for(app, lambda: window.gallery_inspector.fields.rowCount() >= 2)
+        assert window.gallery_inspector.path == left
+        window.on_tile_selection_changed(right, True)
+        assert window.compare_button.isEnabled()
+        assert window.gallery_inspector.path == right
+        window.thumbnail_size.setValue(2)
+        wait_for(app, lambda: bool(window.gallery_tiles) and window.gallery_tiles[0].width() == 208)
+
+        compare = PhotoCompare(window, (left, right))
+        compare.show()
+        app.processEvents()
+        first, second = compare.panes
+        first.view_changed.emit(2., QPointF(.6, .6))
+        assert second.zoom == 2.
+        compare.sync.setChecked(False)
+        first.view_changed.emit(3., QPointF(.6, .6))
+        assert second.zoom == 2.
+        compare.close()
+    finally:
+        window.close()
+        wait_for(app, lambda: not window.isVisible())
+
+
 def test_bottom_status_controls_and_window_layout_are_persistent(tmp_path, monkeypatch):
     from PyQt6.QtCore import QPoint
 
