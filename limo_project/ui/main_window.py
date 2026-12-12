@@ -852,9 +852,21 @@ class MainWindow(QMainWindow):
                 border-radius: 8px;
             }
             QLabel#GalleryCount { color: #f0edf9; font-weight: 600; }
-            QPushButton#StopScan { color: #ffd2d2; background-color: #45282e; }
-            QPushButton#StopScan:hover { background-color: #613138; }
-            QPushButton#StopScan:disabled { color: #9292a5; background-color: #242430; }
+            QFrame#WorkspaceStatus QPushButton {
+                color: #d6d3e3;
+                background-color: transparent;
+                border: 1px solid #3a3a4b;
+                border-radius: 4px;
+                padding: 4px 8px;
+                font-size: 12px;
+                font-weight: normal;
+            }
+            QFrame#WorkspaceStatus QPushButton:hover { background-color: #292938; }
+            QFrame#WorkspaceStatus QPushButton:focus { border-color: #a397eb; }
+            QFrame#WorkspaceStatus QPushButton#StopScan { color: #e5a6ac; }
+            QFrame#WorkspaceStatus QPushButton#StopScan:hover { background-color: #37282e; }
+            QFrame#WorkspaceStatus QPushButton:disabled { color: #858598; border-color: #30303f; }
+            QFrame#WorkspaceStatus QProgressBar { height: 15px; font-size: 11px; }
             QFrame#ControlPanel, QFrame#ResultsPanel, QFrame#LibraryHeader {
                 background-color: #1a1a20;
                 border: 1px solid #272733;
@@ -1193,7 +1205,7 @@ class MainWindow(QMainWindow):
         footer = QFrame(self)
         footer.setObjectName("WorkspaceStatus")
         layout = QHBoxLayout(footer)
-        layout.setContentsMargins(12, 6, 12, 6)
+        layout.setContentsMargins(12, 5, 12, 5)
         layout.setSpacing(10)
 
         gallery_status = QVBoxLayout()
@@ -1238,7 +1250,7 @@ class MainWindow(QMainWindow):
         layout.addWidget(self.scan_status_stack, 4)
 
         self.btn_pause_sync = QPushButton("Pause")
-        self.btn_pause_sync.setMinimumWidth(88)
+        self.btn_pause_sync.setMinimumWidth(65)
         self.btn_pause_sync.clicked.connect(self.toggle_pause_sync)
         layout.addWidget(self.btn_pause_sync)
         self.btn_cancel_sync = QPushButton("Stop")
