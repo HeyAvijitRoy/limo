@@ -4,6 +4,16 @@ Notable changes to LIMO are recorded here. Version dates follow the Git tags.
 
 ## [Unreleased]
 
+## [1.4.1] - 2026-12-11
+
+### Fixed
+
+- Fixed clipped checkmarks in the Windows setup wizard by using native checkbox controls for the desktop shortcut and the final **Launch LIMO** option.
+
+### Changed
+
+- The **Launch LIMO** option is checked by default on the final page. Clear it before choosing **Finish** to close setup without opening the app.
+
 ## [1.4.0] - 2026-12-11
 
 ### Added

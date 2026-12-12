@@ -1,7 +1,7 @@
 ; limo.iss
 ; Inno Setup Compiler Script for LIMO
 
-#define LimoVersion "1.4.0"
+#define LimoVersion "1.4.1"
 
 [Setup]
 AppId={{D1C083BE-2D12-4AB5-AA04-170BF1AE1CFD}
@@ -45,39 +45,75 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: 
 
 [Code]
 var
-  LaunchLimoButton: TNewButton;
+  ShortcutPage: TWizardPage;
+  DesktopShortcutCheckBox: TNewCheckBox;
+  LaunchLimoCheckBox: TNewCheckBox;
 
-procedure LaunchLimo(Sender: TObject);
-var
-  ErrorCode: Integer;
+procedure UpdateDesktopShortcut(Sender: TObject);
 begin
-  if not ExecAsOriginalUser(ExpandConstant('{app}\LIMO.exe'), '',
-    ExpandConstant('{app}'), SW_SHOWNORMAL, ewNoWait, ErrorCode) then
-  begin
-    MsgBox('Could not launch LIMO.' + #13#10 + SysErrorMessage(ErrorCode), mbError, MB_OK);
-    Exit;
-  end;
-  WizardForm.NextButton.OnClick(WizardForm.NextButton);
+  if DesktopShortcutCheckBox.Checked then
+    WizardSelectTasks('desktopicon')
+  else
+    WizardSelectTasks('!desktopicon');
 end;
 
 procedure InitializeWizard;
 begin
-  LaunchLimoButton := TNewButton.Create(WizardForm);
-  LaunchLimoButton.Parent := WizardForm;
-  LaunchLimoButton.Caption := '&Launch LIMO';
-  LaunchLimoButton.Left := ScaleX(12);
-  LaunchLimoButton.Top := WizardForm.NextButton.Top;
-  LaunchLimoButton.Width := ScaleX(112);
-  LaunchLimoButton.Height := WizardForm.NextButton.Height;
-  LaunchLimoButton.Anchors := [akLeft, akBottom];
-  LaunchLimoButton.TabOrder := WizardForm.NextButton.TabOrder;
-  LaunchLimoButton.Visible := False;
-  LaunchLimoButton.OnClick := @LaunchLimo;
+  ShortcutPage := CreateCustomPage(wpSelectTasks, 'Desktop Shortcut',
+    'Choose whether to add a LIMO shortcut to your desktop.');
+  DesktopShortcutCheckBox := TNewCheckBox.Create(ShortcutPage);
+  DesktopShortcutCheckBox.Parent := ShortcutPage.Surface;
+  DesktopShortcutCheckBox.Caption := ExpandConstant('{cm:CreateDesktopIcon}');
+  DesktopShortcutCheckBox.Left := ScaleX(8);
+  DesktopShortcutCheckBox.Top := ScaleY(8);
+  DesktopShortcutCheckBox.Width := ShortcutPage.SurfaceWidth - ScaleX(16);
+  DesktopShortcutCheckBox.Height := ScaleY(24);
+  DesktopShortcutCheckBox.Anchors := [akLeft, akTop, akRight];
+  DesktopShortcutCheckBox.TabStop := True;
+  DesktopShortcutCheckBox.OnClick := @UpdateDesktopShortcut;
+
+  LaunchLimoCheckBox := TNewCheckBox.Create(WizardForm);
+  LaunchLimoCheckBox.Parent := WizardForm.FinishedPage;
+  LaunchLimoCheckBox.Caption := '&Launch LIMO';
+  LaunchLimoCheckBox.Left := WizardForm.FinishedLabel.Left + ScaleX(4);
+  LaunchLimoCheckBox.Width := WizardForm.FinishedLabel.Width - ScaleX(4);
+  LaunchLimoCheckBox.Height := ScaleY(24);
+  LaunchLimoCheckBox.Anchors := [akLeft, akTop, akRight];
+  LaunchLimoCheckBox.Checked := True;
+  LaunchLimoCheckBox.TabStop := True;
+  LaunchLimoCheckBox.Visible := False;
+end;
+
+function ShouldSkipPage(PageID: Integer): Boolean;
+begin
+  { The native checkbox mirrors the task used for command-line installs. }
+  Result := (PageID = wpSelectTasks) or ((PageID = ShortcutPage.ID) and WizardSilent);
 end;
 
 procedure CurPageChanged(CurPageID: Integer);
 begin
-  LaunchLimoButton.Visible := (CurPageID = wpFinished) and
-    not WizardSilent and not WizardForm.YesRadio.Visible and
-    FileExists(ExpandConstant('{app}\LIMO.exe'));
+  if CurPageID = ShortcutPage.ID then
+    DesktopShortcutCheckBox.Checked := WizardIsTaskSelected('desktopicon');
+
+  if CurPageID = wpFinished then
+  begin
+    LaunchLimoCheckBox.Top := WizardForm.FinishedLabel.Top + WizardForm.FinishedLabel.Height;
+    LaunchLimoCheckBox.Visible := not WizardSilent and not WizardForm.YesRadio.Visible and
+      FileExists(ExpandConstant('{app}\LIMO.exe'));
+  end;
+end;
+
+function NextButtonClick(CurPageID: Integer): Boolean;
+var
+  ErrorCode: Integer;
+begin
+  Result := True;
+  if (CurPageID = wpFinished) and not WizardSilent and
+    LaunchLimoCheckBox.Visible and LaunchLimoCheckBox.Checked then
+  begin
+    Result := ExecAsOriginalUser(ExpandConstant('{app}\LIMO.exe'), '',
+      ExpandConstant('{app}'), SW_SHOWNORMAL, ewNoWait, ErrorCode);
+    if not Result then
+      MsgBox('Could not launch LIMO.' + #13#10 + SysErrorMessage(ErrorCode), mbError, MB_OK);
+  end;
 end;

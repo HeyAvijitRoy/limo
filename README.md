@@ -146,7 +146,7 @@ Copy-Item "dist\LIMO-$LimoVersion.exe" installer\ -Force
 # 3. Compile the installer with Inno Setup
 & $ISCC installer\limo.iss
 ```
-The build produces `dist\LIMO-<version>.exe` and `installer\LIMO_Setup-<version>.exe`. The installer uses `LIMO.exe` as the installed filename so Windows shortcuts and startup entries continue working. On the final setup screen, choose **Launch LIMO** to start the app immediately or **Finish** to close setup.
+The build produces `dist\LIMO-<version>.exe` and `installer\LIMO_Setup-<version>.exe`. The installer uses `LIMO.exe` as the installed filename so Windows shortcuts and startup entries continue working. The final setup screen has **Launch LIMO** checked by default. Clear the checkbox before choosing **Finish** to close setup without opening the app.
 
 If `installer/logo.png` changes, regenerate the derived icon/wizard images first:
 ```powershell
