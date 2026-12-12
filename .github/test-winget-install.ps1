@@ -38,6 +38,10 @@ Invoke-WinGet validate --manifest $env:WINGET_MANIFEST --ignore-warnings --disab
 Invoke-WinGet settings --enable LocalManifestFiles
 # Limit this disposable runner to the community package source.
 Invoke-WinGet source remove --name msstore --disable-interactivity
+$settingsDir = Join-Path $env:LOCALAPPDATA 'Packages\Microsoft.DesktopAppInstaller_8wekyb3d8bbwe\LocalState'
+New-Item -ItemType Directory -Path $settingsDir -Force | Out-Null
+@{network=@{downloader='wininet'}; visual=@{progressBar='disabled'}} |
+    ConvertTo-Json | Set-Content -LiteralPath (Join-Path $settingsDir 'settings.json') -Encoding utf8
 
 $library = Join-Path $env:LOCALAPPDATA 'LIMO\Library'
 if (Test-Path -LiteralPath $library) { throw 'Expected an empty user library on the runner.' }
@@ -56,10 +60,9 @@ if ($env:SCENARIO -eq 'upgrade-from-1.0.0') {
     if ($result.ExitCode -ne 0 -or (Get-LimoInstallation).DisplayVersion -ne '1.0.0') {
         throw "Could not install v1.0.0 (exit $($result.ExitCode))."
     }
-    Invoke-WinGet upgrade --manifest $env:WINGET_MANIFEST --silent --disable-interactivity
-} else {
-    Invoke-WinGet install --manifest $env:WINGET_MANIFEST --silent --disable-interactivity
 }
+# Before catalog publication, install from the local manifest to exercise the same Inno upgrade in place.
+Invoke-WinGet install --manifest $env:WINGET_MANIFEST --silent --disable-interactivity
 
 $installations = @(Get-LimoInstallation)
 if ($installations.Count -ne 1 -or $installations[0].DisplayVersion -ne '1.4.1' -or $installations[0].Publisher -ne 'Avijit Roy') {
