@@ -3,6 +3,7 @@ import sys
 import logging
 import sqlite3
 from collections import OrderedDict
+from datetime import datetime
 from threading import Condition
 from pathlib import Path
 from PIL import Image
@@ -10,17 +11,21 @@ from PyQt6.QtWidgets import (
     QMainWindow, QWidget, QVBoxLayout, QHBoxLayout, QLabel, QLineEdit,
     QPushButton, QFileDialog, QProgressBar, QSlider, QComboBox, QScrollArea,
     QFrame, QSplitter, QMessageBox, QMenu, QSystemTrayIcon, QButtonGroup,
-    QApplication, QDialog, QSizePolicy, QStackedWidget
+    QApplication, QDialog, QInputDialog, QSizePolicy, QStackedWidget
 )
-from PyQt6.QtCore import QByteArray, Qt, pyqtSignal, QThread, QSize, QTimer, QEvent, QPoint, QUrl
+from PyQt6.QtCore import QByteArray, Qt, pyqtSignal, QThread, QSize, QTimer, QEvent, QPoint, QUrl, QSignalBlocker
 from PyQt6.QtGui import QPixmap, QIcon, QAction, QPainter, QColor, QBrush, QPen, QPolygon, QDesktopServices
 from limo_project import __version__
 from limo_project.engine.database import DatabaseManager
-from limo_project.engine.gallery import get_gallery_page, read_disk_thumbnail
+from limo_project.engine.gallery import LibraryFilters, get_gallery_page, read_disk_thumbnail
 from limo_project.engine.indexing import path_key, scan_library
 from limo_project.engine.windows_startup import WindowsStartup
 from limo_project.ui.library_dialogs import ScanReportDialog, SettingsDialog, report_summary
+from limo_project.ui.duplicate_review import DuplicateReview
 from limo_project.ui.photo_viewer import PhotoViewer
+from limo_project.ui.people import choose_face, face_previews
+from limo_project.ui.photo_compare import PhotoCompare
+from limo_project.ui.photo_info_panel import PhotoInfoPanel
 from limo_project.engine.vision_core import (
     load_and_downscale_image,
     extract_faces_and_embeddings,
@@ -91,6 +96,8 @@ class IndexThread(QThread):
 
 
 class GalleryThread(QThread):
+    month_progress = pyqtSignal(int, int)
+
     def __init__(self, db, request, parent):
         super().__init__(parent)
         self.db = db
@@ -99,7 +106,8 @@ class GalleryThread(QThread):
 
     def run(self):
         try:
-            self.page = get_gallery_page(self.db, *self.request)
+            self.page = get_gallery_page(self.db, *self.request, cancelled=self.isInterruptionRequested,
+                                         month_progress=self.month_progress.emit)
         except Exception:
             logger.exception("Unable to query gallery results")
 
@@ -566,30 +574,33 @@ class ImageTile(QWidget):
     categoryChanged = pyqtSignal(str, str)      # file_path, new_category
     selectionChanged = pyqtSignal(str, bool)     # file_path, is_selected
     rightClicked = pyqtSignal(str)              # file_path
+    favoriteClicked = pyqtSignal(str, bool)
 
     def __init__(self, file_path, name, category, thumbnail_blob, distance=None, embedding_id=None,
-                 is_selected=False, parent=None, *, disk_only=False):
+                 is_selected=False, parent=None, *, disk_only=False, width=160, favorite=False):
         super().__init__(parent)
         self.file_path = file_path
         self.embedding_id = embedding_id
         self.is_selected = is_selected
         self.disk_only = disk_only
+        self.favorite = favorite
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
         
         self.has_feedback = (distance is not None and distance > 0.40 and embedding_id is not None)
 
-        self.setFixedWidth(160)
+        self.setFixedWidth(width)
+        extra = width - 160
         if self.has_feedback:
-            self.setFixedHeight(235)
+            self.setFixedHeight(235 + extra)
         else:
-            self.setFixedHeight(210)
+            self.setFixedHeight(210 + extra)
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(6, 6, 6, 6)
         layout.setSpacing(4)
 
         self.img_label = QLabel(self)
-        self.img_label.setFixedSize(148, 120)
+        self.img_label.setFixedSize(width - 12, 120 + extra)
         self.img_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.img_label.setStyleSheet("background-color: #0c0c0e; border-radius: 4px; border: 1px solid #1a1a20;")
 
@@ -599,11 +610,13 @@ class ImageTile(QWidget):
             self.img_label.setText("Preview unavailable")
             self.img_label.setStyleSheet("background-color: #0c0c0e; color: #a0a0b0; border-radius: 4px;")
 
+        name = f"★ {name}" if favorite else name
         self.name_label = QLabel(name, self)
+        self.name_label.setTextFormat(Qt.TextFormat.PlainText)
         self.name_label.setToolTip(file_path)
         self.name_label.setStyleSheet("font-weight: bold; color: #ffffff; font-size: 12px;")
         metrics = self.name_label.fontMetrics()
-        elided_name = metrics.elidedText(name, Qt.TextElideMode.ElideRight, 140)
+        elided_name = metrics.elidedText(name, Qt.TextElideMode.ElideRight, width - 20)
         self.name_label.setText(elided_name)
 
         self.cat_label = QLabel(category, self)
@@ -686,7 +699,7 @@ class ImageTile(QWidget):
         pixmap = QPixmap()
         if pixmap.loadFromData(thumbnail):
             self.img_label.setPixmap(pixmap.scaled(
-                148, 120, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation
+                self.img_label.size(), Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation
             ))
 
     def update_style(self):
@@ -716,11 +729,11 @@ class ImageTile(QWidget):
         self.update_style()
 
     def mousePressEvent(self, event):
-        if not self.disk_only and event.button() == Qt.MouseButton.LeftButton:
+        if event.button() == Qt.MouseButton.LeftButton:
             # Toggle selection
             self.setSelected(not self.is_selected)
             self.selectionChanged.emit(self.file_path, self.is_selected)
-        elif not self.disk_only and event.button() == Qt.MouseButton.RightButton:
+        elif event.button() == Qt.MouseButton.RightButton:
             self.rightClicked.emit(self.file_path)
         super().mousePressEvent(event)
 
@@ -751,6 +764,8 @@ class ImageTile(QWidget):
         original_action = QAction("Open Original", menu)
         original_action.triggered.connect(lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(self.file_path)))
         menu.addAction(original_action)
+        menu.addAction("Remove from Favorites" if self.favorite else "Add to Favorites",
+                       lambda: self.favoriteClicked.emit(self.file_path, not self.favorite))
         if not self.disk_only:
             cat_menu = QMenu("Change Category", menu)
             cat_menu.setStyleSheet(menu.styleSheet())
@@ -777,6 +792,8 @@ class MainWindow(QMainWindow):
         self.index_thread = None
         self.ref_embedding = None
         self.ref_file_path = None
+        self.ref_preview = None
+        self.active_person_id = None
         self.selected_directory = self.db.get_selected_directory()
         self.pending_folder_scan = False
         self.closing = False
@@ -790,7 +807,11 @@ class MainWindow(QMainWindow):
         self.gallery_rows = []
         self.gallery_disk_view = False
         self.gallery_folder_view = False
+        self.gallery_month_view = False
+        self.library_filters = LibraryFilters()
+        self.favorite_paths = self.db.get_favorites()
         self.gallery_row_height = 222
+        self.gallery_tile_width = 160
         self.browse_folder = self.selected_directory
         self.last_scan_progress = None
         self.pending_gallery = None
@@ -990,6 +1011,7 @@ class MainWindow(QMainWindow):
         self.scan_action.triggered.connect(lambda: self.start_indexing())
         self.report_action = library_menu.addAction("Scan Report...")
         self.report_action.triggered.connect(self.show_scan_report)
+        library_menu.addAction("Review Duplicates…", self.review_duplicates)
         library_menu.addSeparator()
         settings_action = library_menu.addAction("Settings...")
         settings_action.setShortcut("Ctrl+,")
@@ -1063,6 +1085,25 @@ class MainWindow(QMainWindow):
         lbl_search_header.setStyleSheet("font-weight: bold; font-size: 14px; color: #6c5ce7;")
         left_layout.addWidget(lbl_search_header)
 
+        people_row = QHBoxLayout()
+        self.people_combo = QComboBox(self.face_panel)
+        self.people_combo.setAccessibleName("Saved people")
+        self.people_combo.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
+        self.people_combo.currentIndexChanged.connect(self.on_person_selected)
+        people_row.addWidget(self.people_combo, 1)
+        self.manage_person = QPushButton("⋯", self.face_panel)
+        self.manage_person.setAccessibleName("Manage selected person")
+        self.manage_person.setToolTip("Rename or remove the selected person")
+        self.manage_person.setFixedWidth(36)
+        person_menu = QMenu(self.manage_person)
+        person_menu.addAction("Rename person…", self.rename_person)
+        person_menu.addAction("Remove person…", self.remove_person)
+        self.manage_person.setMenu(person_menu)
+        self.manage_person.setEnabled(False)
+        people_row.addWidget(self.manage_person)
+        left_layout.addLayout(people_row)
+        self.refresh_people()
+
         self.drop_zone = ImageDropZone(self)
         self.drop_zone.setFixedHeight(144)
         self.drop_zone.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
@@ -1070,6 +1111,11 @@ class MainWindow(QMainWindow):
         self.drop_zone.fileDropped.connect(self.load_reference_image)
         self.drop_zone.clicked.connect(self.select_reference_image)
         left_layout.addWidget(self.drop_zone)
+
+        self.save_person_button = QPushButton("Save as Person…", self.face_panel)
+        self.save_person_button.setEnabled(False)
+        self.save_person_button.clicked.connect(self.save_person)
+        left_layout.addWidget(self.save_person_button)
 
         self.btn_clear_face = QPushButton("Clear Face Search", self)
         self.btn_clear_face.setEnabled(False)
@@ -1140,6 +1186,8 @@ class MainWindow(QMainWindow):
         header_controls_layout.addWidget(self.combo_sort)
 
         # View Mode toggle button group
+        view_controls_layout = QHBoxLayout()
+        view_controls_layout.setSpacing(6)
         self.view_mode_group = QButtonGroup(self)
         self.view_mode_group.setExclusive(True)
 
@@ -1147,26 +1195,39 @@ class MainWindow(QMainWindow):
         self.btn_view_library.setChecked(True)
         self.btn_view_library.clicked.connect(self.set_library_view_mode)
         self.view_mode_group.addButton(self.btn_view_library)
-        header_controls_layout.addWidget(self.btn_view_library)
+        view_controls_layout.addWidget(self.btn_view_library)
 
         self.btn_view_folder = ViewModePill("Folders", self)
         self.btn_view_folder.clicked.connect(self.set_folder_view_mode)
         self.view_mode_group.addButton(self.btn_view_folder)
-        header_controls_layout.addWidget(self.btn_view_folder)
+        view_controls_layout.addWidget(self.btn_view_folder)
         self.btn_view_disk = ViewModePill("Browse Disk", self)
         self.btn_view_disk.clicked.connect(self.set_disk_view_mode)
         self.view_mode_group.addButton(self.btn_view_disk)
-        header_controls_layout.addWidget(self.btn_view_disk)
+        view_controls_layout.addWidget(self.btn_view_disk)
 
         self.face_panel_button = ViewModePill("Face Search", self)
         self.face_panel_button.setCheckable(True)
         self.face_panel_button.setChecked(True)
         self.face_panel_button.setToolTip("Show or hide the face-search controls")
         self.face_panel_button.toggled.connect(self.face_panel.setVisible)
-        header_controls_layout.addWidget(self.face_panel_button)
+        view_controls_layout.addWidget(self.face_panel_button)
+        view_controls_layout.addStretch()
 
+        self.views_button = QPushButton("Views")
+        self.views_button.setToolTip("Group by capture month, filter favorites, or open a saved library view")
+        self.view_menu = QMenu(self.views_button)
+        self.view_menu.aboutToShow.connect(self.build_view_menu)
+        self.views_button.setMenu(self.view_menu)
+        header_controls_layout.addWidget(self.views_button)
         right_layout.addLayout(header_controls_layout)
+        right_layout.addLayout(view_controls_layout)
         right_layout.addWidget(self.category_container)
+        self.filter_summary = QLabel()
+        self.filter_summary.setTextFormat(Qt.TextFormat.PlainText)
+        self.filter_summary.setObjectName("Muted")
+        self.filter_summary.hide()
+        right_layout.addWidget(self.filter_summary)
         disk_nav = QHBoxLayout()
         self.disk_up_button = QPushButton("Up")
         self.disk_up_button.clicked.connect(self.browse_up)
@@ -1198,6 +1259,9 @@ class MainWindow(QMainWindow):
         right_layout.addWidget(self.scroll_area, 1)
         splitter.addWidget(right_panel)
         splitter.setStretchFactor(1, 1)
+        self.gallery_inspector = PhotoInfoPanel(splitter)
+        splitter.addWidget(self.gallery_inspector)
+        splitter.setCollapsible(2, False)
         main_layout.addWidget(splitter, 1)
         main_layout.addWidget(self.create_workspace_status())
 
@@ -1214,6 +1278,9 @@ class MainWindow(QMainWindow):
         self.gallery_count_label = QLabel()
         self.gallery_count_label.setObjectName("GalleryCount")
         results.addWidget(self.gallery_count_label)
+        self.selection_count = QLabel()
+        self.selection_count.setObjectName("Muted")
+        results.addWidget(self.selection_count)
         results.addWidget(self.lbl_grid_loading)
         results.addStretch()
         gallery_status.addLayout(results)
@@ -1222,6 +1289,30 @@ class MainWindow(QMainWindow):
         self.status_label.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
         gallery_status.addWidget(self.status_label)
         layout.addLayout(gallery_status, 2)
+
+        self.thumbnail_size = QSlider(Qt.Orientation.Horizontal)
+        self.thumbnail_size.setRange(0, 2)
+        self.thumbnail_size.setFixedWidth(70)
+        self.thumbnail_size.setToolTip("Thumbnail size")
+        self.thumbnail_size.setAccessibleName("Thumbnail size")
+        self.thumbnail_size.valueChanged.connect(self.resize_gallery_tiles)
+        layout.addWidget(self.thumbnail_size)
+
+        info = QPushButton("Info")
+        info.setObjectName("GalleryInfoButton")
+        info.setCheckable(True)
+        info.setToolTip("Show photo details beside the gallery (Ctrl+I)")
+        info.toggled.connect(self.gallery_inspector.set_active)
+        action = QAction("Photo Info", self)
+        action.setShortcut("Ctrl+I")
+        action.triggered.connect(info.click)
+        self.addAction(action)
+        layout.addWidget(info)
+        self.compare_button = QPushButton("Compare")
+        self.compare_button.setEnabled(False)
+        self.compare_button.setToolTip("Compare two selected photos")
+        self.compare_button.clicked.connect(self.compare_selection)
+        layout.addWidget(self.compare_button)
 
         self.scan_status_stack = QStackedWidget()
         self.scan_status_stack.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
@@ -1331,6 +1422,95 @@ class MainWindow(QMainWindow):
         self.disk_path_label.setText(self.browse_folder if disk else "")
         self.disk_path_label.setToolTip(self.browse_folder if disk else "")
         self.disk_up_button.setEnabled(disk and path_key(self.browse_folder) != path_key(self.selected_directory))
+        filters = self.library_filters
+        labels = []
+        if not disk:
+            if filters.favorites:
+                labels.append("Favorites only")
+            if filters.by_month:
+                labels.append("Capture months" if filters.month is None else self.month_label(filters.month))
+        self.filter_summary.setText(" · ".join(labels))
+        self.filter_summary.setVisible(bool(labels))
+
+    @staticmethod
+    def month_label(month):
+        return datetime.strptime(month, "%Y-%m").strftime("%B %Y") if month else "Unknown capture date"
+
+    def build_view_menu(self):
+        menu = self.view_menu
+        menu.clear()
+        for label, field, checked in (
+            ("Group by Capture Month", "by_month", self.library_filters.by_month),
+            ("Favorites Only", "favorites", self.library_filters.favorites),
+        ):
+            action = menu.addAction(label)
+            action.setCheckable(True)
+            action.setChecked(checked)
+            action.toggled.connect(lambda value, key=field: self.change_library_filter(key, value))
+        menu.addSeparator()
+        menu.addAction("Save Current Library View…", self.save_library_view).setEnabled(self.view_mode != "browse")
+        saved = self.db.list_saved_views()
+        if saved:
+            opened = menu.addMenu("Open Saved View")
+            removal = menu.addMenu("Remove Saved View")
+            for name, options in saved.items():
+                opened.addAction(name, lambda checked=False, settings=options: self.open_library_view(settings))
+                removal.addAction(name, lambda checked=False, view_name=name: self.remove_library_view(view_name))
+
+    def change_library_filter(self, field, value):
+        filters = self.library_filters
+        if field == "favorites":
+            self.library_filters = LibraryFilters(value, filters.by_month, filters.month)
+        else:
+            self.library_filters = LibraryFilters(filters.favorites, value)
+        if self.view_mode == "browse":
+            self.btn_view_library.setChecked(True)
+            self.set_library_view_mode()
+        else:
+            self.update_view_controls()
+            self.trigger_search()
+
+    def open_capture_month(self, month):
+        filters = self.library_filters
+        self.library_filters = LibraryFilters(filters.favorites, filters.by_month, month)
+        self.update_view_controls()
+        self.trigger_search()
+
+    def save_library_view(self):
+        name, accepted = QInputDialog.getText(self, "Save Library View", "Name")
+        name = name.strip()
+        if not accepted or not name:
+            return
+        filters = self.library_filters
+        try:
+            self.db.save_view(name, {
+                "category": self.selected_category, "filename": self.filename_filter.text(),
+                "sort": self.combo_sort.currentIndex(), "folder_view": self.view_mode == "folder",
+                "folder": self.current_folder, "favorites": filters.favorites,
+                "by_month": filters.by_month, "month": filters.month,
+            })
+        except sqlite3.IntegrityError:
+            QMessageBox.warning(self, "Library Views", "A view with that name already exists.")
+        else:
+            self.status_label.setText(f"Saved library view {name}.")
+
+    def open_library_view(self, options):
+        self.library_filters = LibraryFilters(options["favorites"], options["by_month"], options["month"])
+        self.view_mode = "folder" if options["folder_view"] else "library"
+        self.current_folder = options["folder"]
+        (self.btn_view_folder if options["folder_view"] else self.btn_view_library).setChecked(True)
+        self.selected_category = options["category"]
+        self.setup_category_filters()
+        self.filename_timer.stop()
+        with QSignalBlocker(self.filename_filter), QSignalBlocker(self.combo_sort):
+            self.filename_filter.setText(options["filename"])
+            self.combo_sort.setCurrentIndex(options["sort"])
+        self.update_view_controls()
+        self.clear_reference_image()
+
+    def remove_library_view(self, name):
+        if QMessageBox.question(self, "Remove Saved View", "Remove this saved library view?") == QMessageBox.StandardButton.Yes:
+            self.db.delete_view(name)
 
     def enter_disk_folder(self, path):
         self.browse_folder = path
@@ -1401,6 +1581,8 @@ class MainWindow(QMainWindow):
                 self.tray_icon.showMessage("LIMO is still running", "Use the tray icon to reopen or quit LIMO.")
             return
         self.closing = True
+        if self.gallery_thread is not None:
+            self.gallery_thread.requestInterruption()
         self.auto_sync_timer.stop()
         self.live_refresh_timer.stop()
         if self.index_thread is not None:
@@ -1573,6 +1755,13 @@ class MainWindow(QMainWindow):
         dialog = UserGuideDialog(self)
         dialog.exec()
 
+    def review_duplicates(self):
+        folder = (self.browse_folder if self.view_mode == "browse" else self.current_folder) or self.selected_directory
+        if folder and os.path.isdir(folder):
+            DuplicateReview(self, folder).exec()
+        else:
+            QMessageBox.information(self, "Review Duplicates", "Choose an available library folder first.")
+
     def show_about_dialog(self):
         dialog = AboutDialog(self)
         dialog.exec()
@@ -1630,11 +1819,13 @@ class MainWindow(QMainWindow):
         reply = QMessageBox.question(
             self,
             "Clear Cache Data",
-            "Clear all indexed photos, category overrides, and face-match feedback?",
+            "Clear indexed photos, category overrides, saved people, face feedback, favorites, and saved views?",
             QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No
         )
         if reply == QMessageBox.StandardButton.Yes:
             self.db.clear_cache()
+            self.favorite_paths.clear()
+            self.library_filters = LibraryFilters()
             self.db.set_selected_directory("")
             self.selected_directory = ""
             self.browse_folder = ""
@@ -1643,6 +1834,7 @@ class MainWindow(QMainWindow):
             self.update_library_controls()
             CategoryClassifier.train_model(self.db)
             self.clear_reference_image()
+            self.refresh_people()
             self.clear_grid()
             self.status_label.setText("Cache database cleared.")
             QMessageBox.information(self, "Cache Cleared", "The database has been reset successfully.")
@@ -1671,15 +1863,28 @@ class MainWindow(QMainWindow):
             QMessageBox.warning(self, "No Face Found", "Could not detect any face in the reference photo.")
             return
 
-        self.ref_file_path = file_path
-        self.ref_embedding = encodings[0]
+        previews = face_previews(img_bgr, face_locations)
+        selected = choose_face(self, previews)
+        if selected is None:
+            self.status_label.setText("Face selection canceled.")
+            return
+        reference = file_path if selected == 0 else f"face:{selected}:{file_path}"
+        self.set_face_reference(reference, encodings[selected], previews[selected])
+        self.status_label.setText("Reference face loaded.")
+
+    def set_face_reference(self, reference, embedding, preview, person_id=None, *, preserve_scroll=False):
+        self.ref_file_path = reference
+        self.ref_embedding = embedding
+        self.ref_preview = preview
+        self.active_person_id = person_id
+        with QSignalBlocker(self.people_combo):
+            self.people_combo.setCurrentIndex(max(0, self.people_combo.findData(person_id)))
+        self.manage_person.setEnabled(person_id is not None)
+        self.save_person_button.setEnabled(person_id is None)
         self.face_panel_button.setChecked(True)
         self.btn_clear_face.setEnabled(True)
-        if self.view_mode == "browse":
-            self.btn_view_library.setChecked(True)
-            self.set_library_view_mode()
-
-        pixmap = QPixmap(file_path)
+        pixmap = QPixmap()
+        pixmap.loadFromData(preview)
         scaled = pixmap.scaled(
             self.drop_zone.width() - 8,
             self.drop_zone.height() - 8,
@@ -1687,13 +1892,99 @@ class MainWindow(QMainWindow):
             Qt.TransformationMode.SmoothTransformation
         )
         self.drop_zone.setPixmap(scaled)
-        
-        self.status_label.setText("Reference face loaded.")
-        self.trigger_search()
+        self.selected_files.clear()
+        self.update_gallery_selection()
+        if not preserve_scroll:
+            self.set_gallery_rows([])
+        if self.view_mode == "browse":
+            self.btn_view_library.setChecked(True)
+            self.set_library_view_mode()
+        else:
+            self.request_gallery(preserve_scroll=preserve_scroll)
+
+    def refresh_people(self):
+        with QSignalBlocker(self.people_combo):
+            self.people_combo.clear()
+            self.people_combo.addItem("Saved people")
+            for row in self.db.list_people():
+                self.people_combo.addItem(row["name"], row["person_id"])
+            self.people_combo.setCurrentIndex(max(0, self.people_combo.findData(self.active_person_id)))
+
+    def on_person_selected(self, index):
+        person_id = self.people_combo.itemData(index)
+        if person_id is None:
+            if self.active_person_id is not None:
+                self.clear_reference_image()
+            return
+        person = self.db.get_person(person_id)
+        if person is not None:
+            self.set_face_reference(self.db.person_reference(person_id), person["embedding"],
+                                    person["thumbnail"], person_id)
+            self.status_label.setText(f"Finding photos of {person['name']}.")
+
+    def save_person(self):
+        if self.ref_preview is None or self.active_person_id is not None:
+            return
+        name, accepted = QInputDialog.getText(self, "Save Person", "Name")
+        if not accepted:
+            return
+        try:
+            person_id = self.db.save_person(name, self.ref_embedding, self.ref_preview, self.ref_file_path)
+        except (ValueError, sqlite3.Error) as exc:
+            self.show_person_error(exc)
+            return
+        self.active_person_id = person_id
+        self.refresh_people()
+        self.set_face_reference(self.db.person_reference(person_id), self.ref_embedding,
+                                self.ref_preview, person_id, preserve_scroll=True)
+        self.status_label.setText(f"Saved {name.strip()} in People.")
+
+    def rename_person(self):
+        person_id = self.active_person_id
+        if person_id is None:
+            return
+        name, accepted = QInputDialog.getText(self, "Rename Person", "Name", text=self.people_combo.currentText())
+        if accepted:
+            try:
+                self.db.rename_person(person_id, name)
+            except (ValueError, sqlite3.Error) as exc:
+                self.show_person_error(exc)
+            else:
+                self.refresh_people()
+
+    def remove_person(self):
+        person_id = self.active_person_id
+        if person_id is None:
+            return
+        reply = QMessageBox.question(self, "Remove Person", "Remove this saved person and their match feedback?")
+        if reply == QMessageBox.StandardButton.Yes:
+            try:
+                self.db.delete_person(person_id)
+            except sqlite3.Error as exc:
+                self.show_person_error(exc)
+                return
+            self.clear_reference_image()
+            self.refresh_people()
+
+    def show_person_error(self, exc):
+        if isinstance(exc, sqlite3.IntegrityError):
+            message = "That name is already in People. Enter a different name."
+        elif isinstance(exc, ValueError):
+            message = str(exc)
+        else:
+            logger.warning("Could not update People: %s", exc)
+            message = "Could not save the change to the local library. Try again."
+        QMessageBox.warning(self, "People", message)
 
     def clear_reference_image(self):
         self.ref_file_path = None
         self.ref_embedding = None
+        self.ref_preview = None
+        self.active_person_id = None
+        with QSignalBlocker(self.people_combo):
+            self.people_combo.setCurrentIndex(0)
+        self.manage_person.setEnabled(False)
+        self.save_person_button.setEnabled(False)
         self.btn_clear_face.setEnabled(False)
         self.drop_zone.setPixmap(QPixmap())
         self.drop_zone.setText("Drag & Drop Reference Face Image Here\nor Click to Browse")
@@ -1708,6 +1999,7 @@ class MainWindow(QMainWindow):
 
     def trigger_search(self):
         self.selected_files.clear()
+        self.update_gallery_selection()
         self.request_gallery()
 
     def request_gallery(self, *, preserve_scroll=False, background=False):
@@ -1719,10 +2011,13 @@ class MainWindow(QMainWindow):
             self.combo_sort.currentIndex(), None, self.ref_embedding,
             self.ref_file_path, self.slider_tolerance.value() / 100.0, self.filename_filter.text().strip(),
             self.browse_folder if self.view_mode == "browse" else None,
+            self.library_filters,
         )
         self.pending_gallery = (request, preserve_scroll, background)
         if self.gallery_thread is None:
             self.start_gallery_query()
+        elif self.gallery_thread.request[10].by_month and not background:
+            self.gallery_thread.requestInterruption()
 
     def start_gallery_query(self):
         request, self.gallery_query_preserve, self.gallery_query_background = self.pending_gallery
@@ -1731,8 +2026,13 @@ class MainWindow(QMainWindow):
             self.lbl_grid_loading.setText("Loading...")
             self.lbl_grid_loading.show()
         self.gallery_thread = GalleryThread(self.db, request, self)
+        self.gallery_thread.month_progress.connect(self.show_capture_progress)
         self.gallery_thread.finished.connect(self.on_gallery_finished)
         self.gallery_thread.start()
+
+    def show_capture_progress(self, checked, total):
+        if self.gallery_thread is self.sender() and not self.gallery_query_background and self.pending_gallery is None:
+            self.lbl_grid_loading.setText(f"Reading capture dates · {checked:,} of {total:,}")
 
     def on_gallery_finished(self):
         worker = self.gallery_thread
@@ -1752,7 +2052,7 @@ class MainWindow(QMainWindow):
             self.gallery_items = []
             self.gallery_count_label.clear()
             self.scroll_area.hide()
-            self.empty_label.setText("Could not open this folder." if worker.request[-1]
+            self.empty_label.setText("Could not open this folder." if worker.request[9]
                                      else "Could not load the library.")
             self.empty_label.show()
             return
@@ -1763,12 +2063,13 @@ class MainWindow(QMainWindow):
         self.gallery_items = page.items
         self.gallery_disk_view = page.disk_view
         self.gallery_folder_view = page.folder_view
+        self.gallery_month_view = page.month_view
         reference = worker.request[5] is not None and not page.disk_view
-        count_label = ("items" if page.disk_view else "folders" if page.folder_view else
+        count_label = ("items" if page.disk_view else "months" if page.month_view else "folders" if page.folder_view else
                        "matches" if reference else "photos")
         self.gallery_count_label.setText(f"{page.total:,} {count_label}")
 
-        show_up = worker.request[2] is not None
+        show_up = worker.request[2] is not None or (not page.disk_view and worker.request[10].month is not None)
         show_empty = not page.total and not show_up
         if show_empty:
             if page.disk_view:
@@ -1777,7 +2078,7 @@ class MainWindow(QMainWindow):
                 message = "Choose a folder to start your photo library."
             elif reference:
                 message = "No matches yet. Try another reference photo or adjust the filters."
-            elif worker.request[-2] or self.selected_category != "All":
+            elif worker.request[8] or self.selected_category != "All" or self.library_filters.favorites:
                 message = "No photos match these filters."
             elif self.index_thread is not None:
                 message = "Checking the folder. Previews will appear as photos are found."
@@ -1786,7 +2087,7 @@ class MainWindow(QMainWindow):
             self.empty_label.setText(message)
 
         scroll = self.scroll_area.verticalScrollBar().value() if self.gallery_query_preserve else 0
-        self.gallery_row_height = 247 if reference and not page.folder_view else 222
+        self.gallery_row_height = (247 if reference and not page.folder_view else 222) + self.gallery_tile_width - 160
         self.set_gallery_rows([None, *page.items] if show_up else page.items)
         self.empty_label.setVisible(show_empty)
         self.scroll_area.setVisible(not show_empty)
@@ -1854,6 +2155,7 @@ class MainWindow(QMainWindow):
         action = "confirmed as match 👍" if is_match == 1 else "rejected as match 👎"
         self.status_label.setText(f"Feedback recorded: Face {action}. Reinforcing search model...")
         self.selected_files.clear()
+        self.update_gallery_selection()
         self.request_gallery(preserve_scroll=True)
 
     def on_category_changed_manually(self, file_path, new_category):
@@ -1866,6 +2168,7 @@ class MainWindow(QMainWindow):
             
         CategoryClassifier.train_model(self.db)
         self.selected_files.clear()
+        self.update_gallery_selection()
         self.status_label.setText(f"Category of {len(targets)} photo(s) modified to '{new_category}'. ML model reinforced.")
         self.request_gallery(preserve_scroll=True)
 
@@ -1875,10 +2178,37 @@ class MainWindow(QMainWindow):
         else:
             self.selected_files.discard(file_path)
             
-        if self.selected_files:
-            self.status_label.setText(f"Selected {len(self.selected_files)} photo(s) to categorize.")
+        self.update_gallery_selection(file_path if is_selected else None)
+
+    def update_gallery_selection(self, inspected=None):
+        count = len(self.selected_files)
+        self.selection_count.setText(f"· {count:,} selected" if count else "")
+        self.compare_button.setEnabled(count == 2)
+        if inspected is None:
+            previous = self.gallery_inspector.path
+            inspected = previous if previous in self.selected_files else min(self.selected_files, default=None)
+        if inspected != self.gallery_inspector.path:
+            self.gallery_inspector.set_photo(inspected)
+
+    def compare_selection(self):
+        if not self.compare_button.isEnabled():
+            return
+        paths = [item["absolute_path"] for item in self.gallery_items
+                 if isinstance(item, dict) and item["absolute_path"] in self.selected_files]
+        if len(paths) == 2:
+            PhotoCompare(self, paths).exec()
+
+    def change_favorite(self, path, enabled):
+        try:
+            self.db.set_favorite(path, enabled)
+        except sqlite3.Error:
+            QMessageBox.warning(self, "Favorites", "Could not update Favorites. Try again.")
+            return
+        if enabled:
+            self.favorite_paths.add(path)
         else:
-            self.status_label.setText("Ready.")
+            self.favorite_paths.discard(path)
+        self.request_gallery(preserve_scroll=True)
 
     def on_tile_right_clicked(self, file_path):
         if file_path not in self.selected_files:
@@ -1887,6 +2217,7 @@ class MainWindow(QMainWindow):
     def select_single_file_for_menu(self, file_path):
         self.selected_files.clear()
         self.selected_files.add(file_path)
+        self.update_gallery_selection(file_path)
         for tile in self.gallery_tiles.values():
             if isinstance(tile, ImageTile):
                 tile.setSelected(tile.file_path == file_path)
@@ -1908,7 +2239,18 @@ class MainWindow(QMainWindow):
             self.viewport_timer.start(0)
 
     def gallery_columns(self):
-        return max(1, (self.scroll_area.viewport().width() - 10) // 172)
+        return max(1, (self.scroll_area.viewport().width() - 10) // (self.gallery_tile_width + 12))
+
+    def resize_gallery_tiles(self, level):
+        bar = self.scroll_area.verticalScrollBar()
+        anchor = (bar.value() // self.gallery_row_height) * self.gallery_columns()
+        width = 160 + 24 * level
+        self.gallery_row_height += width - self.gallery_tile_width
+        self.gallery_tile_width = width
+        self.clear_grid()
+        self.update_gallery_height()
+        bar.setValue((anchor // self.gallery_columns()) * self.gallery_row_height)
+        self.schedule_viewport_update()
 
     def update_gallery_height(self):
         columns = self.gallery_columns()
@@ -1938,7 +2280,7 @@ class MainWindow(QMainWindow):
                 self.gallery_tiles[index] = self.create_gallery_tile(index)
             tile = self.gallery_tiles[index]
             row, column = divmod(index, columns)
-            tile.move(5 + column * 172, 5 + row * self.gallery_row_height)
+            tile.move(5 + column * (self.gallery_tile_width + 12), 5 + row * self.gallery_row_height)
             tile.show()
             if isinstance(tile, ImageTile):
                 if index not in self.thumbnail_cache:
@@ -1959,7 +2301,15 @@ class MainWindow(QMainWindow):
         item = self.gallery_rows[index]
         if item is None:
             tile = UpFolderTile(self.grid_widget)
-            tile.doubleClicked.connect(self.exit_folder)
+            if self.library_filters.month is not None:
+                tile.doubleClicked.connect(lambda: self.open_capture_month(None))
+            else:
+                tile.doubleClicked.connect(self.exit_folder)
+            return tile
+        if self.gallery_month_view:
+            month, count = item
+            tile = FolderTile(month, self.month_label(month), count, parent=self.grid_widget)
+            tile.doubleClicked.connect(self.open_capture_month)
             return tile
         if self.gallery_folder_view:
             path, count = item
@@ -1977,13 +2327,15 @@ class MainWindow(QMainWindow):
             thumbnail_blob=self.thumbnail_cache.get(index),
             distance=item.get("distance"), embedding_id=item.get("embedding_id"),
             is_selected=path in self.selected_files, parent=self.grid_widget, disk_only=self.gallery_disk_view,
+            width=self.gallery_tile_width, favorite=path in self.favorite_paths,
         )
         if index not in self.thumbnail_cache:
             tile.img_label.setText("Loading preview...")
         tile.doubleClicked.connect(self.open_photo_viewer)
+        tile.selectionChanged.connect(self.on_tile_selection_changed)
+        tile.rightClicked.connect(self.on_tile_right_clicked)
+        tile.favoriteClicked.connect(self.change_favorite)
         if not self.gallery_disk_view:
             tile.feedbackClicked.connect(self.on_feedback_received)
             tile.categoryChanged.connect(self.on_category_changed_manually)
-            tile.selectionChanged.connect(self.on_tile_selection_changed)
-            tile.rightClicked.connect(self.on_tile_right_clicked)
         return tile

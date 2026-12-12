@@ -45,6 +45,13 @@
 
 If LIMO 1.0.0 lost its index, quit the old app before upgrading and choose the folder again after installation. [Original restart issue](https://github.com/HeyAvijitRoy/limo/issues/1)
 
+## Unreleased photo workflows
+
+- **Save people.** In Face Search, choose a face from a reference photo and select **Save as Person**. Pick a saved name to reopen its matches, or use the adjacent menu to rename or remove it.
+- **Inspect and compare.** Select a photo and use **Info** beside the gallery controls. Select two photos and choose **Compare** for side-by-side review with optional synchronized zoom and pan.
+- **Group and save views.** Use **Views** to group indexed photos by capture month, filter to favorites, or save the current category, folder, filename filter, and sort. Right-click a photo to mark it as a favorite.
+- **Review duplicates.** Choose **Library → Review Duplicates** for byte-identical copies or visually similar candidates in the current folder and its subfolders. Select two rows to compare them. The review leaves the photo files untouched.
+
 ## Architecture and technical highlights
 
 ~~~mermaid

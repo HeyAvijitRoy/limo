@@ -9,6 +9,15 @@ from PyQt6.QtWidgets import QDialog, QHBoxLayout, QLabel, QPushButton, QSizePoli
 from limo_project.ui.photo_info_panel import PhotoInfoPanel
 
 
+def read_photo_preview(path, max_edge=2400):
+    reader = QImageReader(path)
+    reader.setAutoTransform(True)
+    size = reader.size()
+    if size.isValid() and max(size.width(), size.height()) > max_edge:
+        reader.setScaledSize(size.scaled(QSize(max_edge, max_edge), Qt.AspectRatioMode.KeepAspectRatio))
+    return reader.read(), reader.errorString()
+
+
 class PhotoViewer(QDialog):
     def __init__(self, parent, paths, selected):
         super().__init__(parent)
@@ -72,12 +81,7 @@ class PhotoViewer(QDialog):
     def load_photo(self):
         path = self.paths[self.index]
         self.photo_info.set_photo(path)
-        reader = QImageReader(path)
-        reader.setAutoTransform(True)
-        size = reader.size()
-        if size.isValid() and max(size.width(), size.height()) > 2400:
-            reader.setScaledSize(size.scaled(QSize(2400, 2400), Qt.AspectRatioMode.KeepAspectRatio))
-        picture = reader.read()
+        picture, error = read_photo_preview(path)
         self.pixmap = QPixmap.fromImage(picture)
         name = Path(path).name
         self.setWindowTitle(name)
@@ -87,7 +91,7 @@ class PhotoViewer(QDialog):
         self.next.setEnabled(self.index + 1 < len(self.paths))
         if self.pixmap.isNull():
             self.image.clear()
-            self.image.setText("Could not display this photo. " + reader.errorString())
+            self.image.setText("Could not display this photo. " + error)
         else:
             self.fit_photo()
 

@@ -3,8 +3,11 @@ import sqlite3
 from datetime import datetime, timezone
 import os
 from collections import defaultdict, deque
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing, contextmanager
 import numpy as np
+
+from limo_project.engine.photo_metadata import read_capture_month
 
 class DatabaseManager:
     def __init__(self, db_path="face_index.db"):
@@ -64,6 +67,22 @@ class DatabaseManager:
             cursor.execute("CREATE INDEX IF NOT EXISTS idx_face_file ON face_embeddings(file_id)")
             cursor.execute("CREATE INDEX IF NOT EXISTS idx_feedback_face ON face_feedback(target_embedding_id)")
             cursor.execute("CREATE TABLE IF NOT EXISTS settings (name TEXT PRIMARY KEY, value TEXT NOT NULL)")
+            cursor.execute("""
+                CREATE TABLE IF NOT EXISTS named_faces (
+                    person_id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    name TEXT NOT NULL,
+                    name_key TEXT NOT NULL UNIQUE,
+                    embedding BLOB NOT NULL,
+                    thumbnail BLOB NOT NULL
+                )
+            """)
+            cursor.execute("CREATE TABLE IF NOT EXISTS favorites (absolute_path TEXT PRIMARY KEY)")
+            cursor.execute("CREATE TABLE IF NOT EXISTS saved_views (name TEXT PRIMARY KEY, options TEXT NOT NULL)")
+            cursor.execute("""
+                CREATE TABLE IF NOT EXISTS capture_months (
+                    absolute_path TEXT PRIMARY KEY, revision TEXT NOT NULL, month TEXT NOT NULL
+                )
+            """)
             conn.commit()
 
     def _run_migrations(self):
@@ -386,6 +405,77 @@ class DatabaseManager:
                 SELECT parent_path, COUNT(*) FROM media_files WHERE {conditions} GROUP BY parent_path
             """, params))
 
+    def get_favorites(self):
+        with self._transaction() as conn:
+            return {row[0] for row in conn.execute("SELECT absolute_path FROM favorites")}
+
+    def set_favorite(self, path, enabled):
+        with self._transaction() as conn:
+            if enabled:
+                conn.execute("INSERT OR IGNORE INTO favorites VALUES (?)", (path,))
+            else:
+                conn.execute("DELETE FROM favorites WHERE absolute_path = ?", (path,))
+
+    def list_saved_views(self):
+        with self._transaction() as conn:
+            return {row["name"]: json.loads(row["options"])
+                    for row in conn.execute("SELECT name, options FROM saved_views ORDER BY casefold(name)")}
+
+    def save_view(self, name, options):
+        with self._transaction() as conn:
+            conn.execute("INSERT INTO saved_views VALUES (?, ?)", (name, json.dumps(options)))
+
+    def delete_view(self, name):
+        with self._transaction() as conn:
+            conn.execute("DELETE FROM saved_views WHERE name = ?", (name,))
+
+    def get_capture_months(self, paths, cancelled=lambda: False, progress=lambda *_: None):
+        wanted = set(paths)
+        with self._transaction() as conn:
+            rows = conn.execute("""
+                SELECT media_files.absolute_path,
+                       printf('%s:%s:%s', mtime_ns, date_modified, size_bytes) AS current_revision,
+                       capture_months.revision, capture_months.month
+                FROM media_files LEFT JOIN capture_months USING (absolute_path)
+                WHERE available = 1
+            """).fetchall()
+        months = {}
+        missing = []
+        for path, revision, cached_revision, month in rows:
+            if path not in wanted:
+                continue
+            if cached_revision == revision:
+                months[path] = month
+            else:
+                missing.append((path, revision))
+        if not missing or cancelled():
+            return months
+
+        progress(0, len(missing))
+        with ThreadPoolExecutor(max_workers=4) as readers:
+            for start in range(0, len(missing), 128):
+                if cancelled():
+                    break
+                batch = missing[start:start + 128]
+                values = readers.map(read_capture_month, (path for path, _ in batch))
+                pending = []
+                for (path, revision), month in zip(batch, values):
+                    months[path] = month or ""
+                    if month is not None:
+                        pending.append((path, revision, month))
+                if pending:
+                    self.cache_capture_months(pending)
+                progress(start + len(batch), len(missing))
+        return months
+
+    def cache_capture_months(self, rows):
+        with self._transaction() as conn:
+            conn.executemany("""
+                INSERT OR REPLACE INTO capture_months (absolute_path, revision, month)
+                SELECT absolute_path, :revision, :month FROM media_files
+                WHERE absolute_path = :path AND printf('%s:%s:%s', mtime_ns, date_modified, size_bytes) = :revision
+            """, ({"path": path, "revision": revision, "month": month} for path, revision, month in rows))
+
     @staticmethod
     def _gallery_conditions(category, parent, filename):
         conditions = ["available = 1"]
@@ -450,6 +540,57 @@ class DatabaseManager:
             VALUES (?, ?, ?);
             """, (reference_path, target_embedding_id, int(is_match)))
             conn.commit()
+
+    @staticmethod
+    def person_reference(person_id):
+        return f"person:{person_id}"
+
+    def list_people(self):
+        with self._transaction() as conn:
+            return conn.execute("SELECT person_id, name FROM named_faces ORDER BY name_key").fetchall()
+
+    def get_person(self, person_id):
+        with self._transaction() as conn:
+            row = conn.execute(
+                "SELECT person_id, name, embedding, thumbnail FROM named_faces WHERE person_id = ?",
+                (person_id,),
+            ).fetchone()
+        if row is None:
+            return None
+        person = dict(row)
+        person["embedding"] = np.frombuffer(row["embedding"], dtype=np.float64)
+        return person
+
+    def save_person(self, name, embedding, thumbnail, reference_path):
+        name = name.strip()
+        if not name:
+            raise ValueError("Enter a name for this face.")
+        vector = np.asarray(embedding, dtype=np.float64)
+        if vector.shape != (128,) or not np.isfinite(vector).all():
+            raise ValueError("This face does not have a valid reference encoding.")
+        with self._transaction() as conn:
+            person_id = conn.execute(
+                "INSERT INTO named_faces (name, name_key, embedding, thumbnail) VALUES (?, ?, ?, ?)",
+                (name, name.casefold(), vector.tobytes(), thumbnail),
+            ).lastrowid
+            conn.execute("""
+                INSERT INTO face_feedback (reference_path, target_embedding_id, is_match)
+                SELECT ?, target_embedding_id, is_match FROM face_feedback WHERE reference_path = ?
+            """, (self.person_reference(person_id), reference_path))
+            return person_id
+
+    def rename_person(self, person_id, name):
+        name = name.strip()
+        if not name:
+            raise ValueError("Enter a name for this face.")
+        with self._transaction() as conn:
+            conn.execute("UPDATE named_faces SET name = ?, name_key = ? WHERE person_id = ?",
+                         (name, name.casefold(), person_id))
+
+    def delete_person(self, person_id):
+        with self._transaction() as conn:
+            conn.execute("DELETE FROM face_feedback WHERE reference_path = ?", (self.person_reference(person_id),))
+            conn.execute("DELETE FROM named_faces WHERE person_id = ?", (person_id,))
 
     def get_feedback_for_reference(self, reference_path):
         """
@@ -567,6 +708,10 @@ class DatabaseManager:
         with self._transaction() as conn:
             cursor = conn.cursor()
             cursor.execute("DELETE FROM face_feedback;")
+            cursor.execute("DELETE FROM named_faces;")
+            cursor.execute("DELETE FROM favorites;")
+            cursor.execute("DELETE FROM saved_views;")
+            cursor.execute("DELETE FROM capture_months;")
             cursor.execute("DELETE FROM face_embeddings;")
             cursor.execute("DELETE FROM media_files;")
             cursor.execute("DELETE FROM scan_issues;")

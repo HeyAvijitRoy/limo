@@ -5,6 +5,7 @@ from dataclasses import dataclass
 
 from PIL import Image, ImageOps
 from io import BytesIO
+from collections import Counter
 
 from limo_project.engine.vision_core import IMAGE_EXTENSIONS, search_similar_faces
 
@@ -18,32 +19,55 @@ class GalleryPage:
     page: int
     folder_view: bool = False
     disk_view: bool = False
+    month_view: bool = False
+
+
+@dataclass(frozen=True)
+class LibraryFilters:
+    favorites: bool = False
+    by_month: bool = False
+    month: str | None = None
 
 
 def get_gallery_page(db, category, folder_view, folder, order, page, reference, reference_path, tolerance,
-                     filename="", disk_directory=None):
+                     filename="", disk_directory=None, filters=LibraryFilters(), *, cancelled=lambda: False,
+                     month_progress=lambda *_: None):
     metadata_only = page is None
     if disk_directory is not None:
         return get_disk_page(disk_directory, filename, order, page)
-    if reference is None and not (folder_view and folder is None):
+    custom_filter = filters.favorites or filters.by_month
+    if reference is None and not custom_filter and not (folder_view and folder is None):
         items, total, page = db.get_gallery_page(category, folder, order, page, PAGE_SIZE, filename)
         return GalleryPage(items, total, page)
 
-    if reference is None:
+    if reference is None and not custom_filter:
         folders = db.get_gallery_folders(category, filename)
     else:
-        embeddings = db.get_all_embeddings(include_thumbnails=False)
-        feedback = db.get_feedback_for_reference(reference_path)
-        matches = search_similar_faces(reference, embeddings, feedback, tolerance)
-        if filename:
-            matches = [item for item in matches if filename.casefold() in item["file_name"].casefold()]
-        if category.lower() != "all":
-            matches = [item for item in matches if item["category_label"] == category]
-        if not folder_view or folder is not None:
+        if reference is None:
+            matches, _, _ = db.get_gallery_page(category, folder, order, None, PAGE_SIZE, filename)
+        else:
+            embeddings = db.get_all_embeddings(include_thumbnails=False)
+            feedback = db.get_feedback_for_reference(reference_path)
+            matches = search_similar_faces(reference, embeddings, feedback, tolerance)
+            if filename:
+                matches = [item for item in matches if filename.casefold() in item["file_name"].casefold()]
+            if category.lower() != "all":
+                matches = [item for item in matches if item["category_label"] == category]
             if folder is not None:
                 matches = [item for item in matches if os.path.dirname(item["absolute_path"]) == folder]
             if order in (2, 3):
                 matches.sort(key=lambda item: item["file_name"].lower(), reverse=order == 3)
+        if filters.favorites:
+            favorites = db.get_favorites()
+            matches = [item for item in matches if item["absolute_path"] in favorites]
+        if filters.by_month:
+            months = db.get_capture_months((item["absolute_path"] for item in matches), cancelled, month_progress)
+            if filters.month is None:
+                grouped = Counter(months.get(item["absolute_path"], "") for item in matches)
+                items, total, page = slice_page(sorted(grouped.items(), reverse=True), page)
+                return GalleryPage(items, total, page, month_view=True)
+            matches = [item for item in matches if months.get(item["absolute_path"], "") == filters.month]
+        if filters.by_month or not folder_view or folder is not None:
             items, total, page = slice_page(matches, page)
             if not metadata_only:
                 thumbnails = db.get_thumbnails(item["file_id"] for item in items)

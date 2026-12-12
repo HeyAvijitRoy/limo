@@ -62,6 +62,22 @@ def _capture_time(value, offset):
     return f"{value} {offset}" if offset else value
 
 
+def read_capture_month(path):
+    try:
+        with Image.open(path) as image:
+            exif = image.getexif()
+            value = exif.get_ifd(IFD.Exif).get(Base.DateTimeOriginal) or exif.get(Base.DateTimeOriginal)
+    except OSError:
+        return None
+    except METADATA_ERRORS:
+        return ""
+    try:
+        captured = datetime.strptime(_text(value), "%Y:%m:%d %H:%M:%S")
+    except ValueError:
+        return ""
+    return f"{captured.year:04d}-{captured.month:02d}"
+
+
 def read_photo_info(path):
     try:
         with Image.open(path) as image:

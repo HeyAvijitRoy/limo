@@ -1,4 +1,4 @@
-"""On-demand, read-only photo details for the viewer."""
+"""On-demand, read-only photo details for the viewer and gallery."""
 
 import logging
 
@@ -112,7 +112,7 @@ class PhotoInfoPanel(QScrollArea):
         self.location_button.hide()
         while self.fields.rowCount():
             self.fields.removeRow(0)
-        self.note.setText("Reading photo info..." if self.active and path else "")
+        self.note.setText(("Reading photo info…" if path else "Select a photo to see its details.") if self.active else "")
         self.note.setVisible(bool(self.note.text()))
         if self.active and path:
             self.read()
