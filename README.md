@@ -15,6 +15,7 @@
   <a href="https://avijitroy.com/limo/"><img alt="Website" src="https://img.shields.io/badge/Website-36475A?style=for-the-badge"></a>
   <a href="https://avijitroy.com/limo/guide/"><img alt="User guide" src="https://img.shields.io/badge/User%20guide-36475A?style=for-the-badge"></a>
   <a href="CHANGELOG.md"><img alt="Changelog" src="https://img.shields.io/badge/Changelog-36475A?style=for-the-badge"></a>
+  <a href="#support-and-license"><img alt="Support LIMO" src="https://img.shields.io/badge/Support%20LIMO-36475A?style=for-the-badge"></a>
 </p>
 
 <p align="center">
@@ -118,4 +119,14 @@ The [reproducibility guide](research/reproducibility/README.md) covers the bench
 
 For a bug report, include the LIMO version, Windows version, and steps to reproduce it. If you include Scan Report details, remove personal paths first. [GitHub Issues](https://github.com/HeyAvijitRoy/limo/issues)
 
-Built by [Avijit Roy](https://avijitroy.com/) · [MIT License](LICENSE) · [Screenshot credits](https://avijitroy.com/limo/guide/#screenshot-credits)
+<h3 align="center">Support LIMO</h3>
+<p align="center">LIMO is free, open source, and ad-free. If it’s saved you time, buying me a coffee helps me keep improving it.</p>
+
+<p align="center">
+  <a href="https://ko-fi.com/heyavijitroy"><img alt="Support LIMO on Ko-fi" src="https://img.shields.io/badge/Ko--fi-99423D?style=for-the-badge&amp;logo=kofi&amp;logoColor=white"></a>
+  <a href="https://www.paypal.com/donate/?business=BH8LPC5J78KAQ&amp;no_recurring=0&amp;item_name=LIMO+is+free%2C+open+source%2C+and+ad-free.+If+it%E2%80%99s+saved+you+time%2C+buying+me+a+coffee+helps+me+keep+improving+it.&amp;currency_code=USD"><img alt="Support LIMO with PayPal" src="https://img.shields.io/badge/PayPal-273B66?style=for-the-badge&amp;logo=paypal&amp;logoColor=white"></a>
+</p>
+
+<p align="center">
+  Built by <a href="https://avijitroy.com/">Avijit Roy</a> · <a href="LICENSE">MIT License</a> · <a href="https://avijitroy.com/limo/guide/#screenshot-credits">Screenshot credits</a>
+</p>
