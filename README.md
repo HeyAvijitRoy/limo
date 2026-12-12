@@ -3,10 +3,11 @@
 </p>
 
 <h1 align="center">LIMO</h1>
-<p align="center"><strong>Free, open-source photo organizer with offline face search for Windows.</strong></p>
+<p align="center"><strong>Local Intelligent Media Organizer</strong></p>
+<p align="center">Free, open-source photo organizer and offline face search for Windows.</p>
 
 <p align="center">
-  <a href="https://github.com/HeyAvijitRoy/limo/releases/download/v1.4.1/LIMO_Setup-1.4.1.exe"><img alt="Get LIMO 1.4.1 for Windows" src="https://img.shields.io/badge/Windows%20installer-1.4.1-15599B?style=for-the-badge"></a>
+  <a href="https://github.com/HeyAvijitRoy/limo/releases/download/v1.4.1/LIMO_Setup-1.4.1.exe"><img alt="Windows installer, version 1.4.1" src="https://img.shields.io/badge/Windows%20installer-1.4.1-15599B?style=for-the-badge"></a>
   <a href="https://github.com/HeyAvijitRoy/limo/releases/download/v1.4.1/LIMO-1.4.1.exe"><img alt="Standalone EXE" src="https://img.shields.io/badge/Standalone%20EXE-15599B?style=for-the-badge"></a>
 </p>
 
@@ -20,35 +21,62 @@
   <img src="docs/assets/limo-library.jpg" width="820" alt="LIMO browsing a sample photo library with Face Search and the scan status bar visible">
 </p>
 
-## What LIMO does
+## 🌟 Key Features
 
-- **Browse while indexing.** Open a folder and start viewing photos immediately.
-- **Find photos by face.** Start with a reference photo and adjust the match tolerance. [See the walkthrough](https://avijitroy.com/limo/#face-search).
-- **Resume scans.** Keep your index across restarts and retry problem files from Scan Report.
-- **View EXIF.** Check the camera, lens, capture date, and exposure settings when available.
+- **📂 Browse while indexing.** Open photos and subfolders immediately in **Browse Disk**. In the indexed views, use **Library** for a flat gallery or **Folders** for folder-by-folder navigation.
+- **🔎 Offline face search.** Drop in a reference photo and adjust **Match tolerance** to control which likely matches appear. [See the face-search walkthrough](https://avijitroy.com/limo/#face-search).
+- **👍 Refine matches with feedback.** Confirm a match to add another example for that reference, or reject it to remove it from those results. The gallery keeps your scroll position when feedback refreshes the results.
+- **🗂️ Automatic categories.** LIMO suggests Portrait, Couple, Group, Landscape, and Documents categories. Select multiple photos to change their category together, and LIMO can apply saved corrections to similar photos. Selected tiles stay highlighted while you work.
+- **♻️ Persistent library and resumable scans.** The selected folder, index, and feedback survive restarts. Scans reuse completed work, skip unchanged files, and preserve saved results if a drive is unavailable.
+- **⚡ Continuous scrolling.** Thumbnails load on demand as you move through folders and face-search results. New photos can appear in the gallery while face analysis is still running.
+- **📋 Progress, pause, and retry.** The status bar shows counts and scan progress. Pause or stop a scan, or open **Scan Report** to see the affected path, stage, and reason and retry failed items.
+- **🖼️ Photo viewer with EXIF.** Use the arrow keys to move through results. Open **Info** to see image dimensions, capture date, camera, lens, and exposure settings when available. **Show location** reveals embedded GPS coordinates on your device.
+- **🖥️ Windows desktop controls.** Use **Ctrl+F** to focus the filename filter. LIMO remembers the window layout and Face Search panel visibility. Settings include automatic scan intervals, close-to-tray behavior, and optional launch at Windows sign-in.
+- **🌐 Windows filename support.** Browse and index photos in paths with spaces, accented characters, and other Unicode text.
+- **🔒 Local processing.** Indexing, face comparisons, category suggestions, and metadata reads happen on your PC. [Privacy and local storage](https://avijitroy.com/limo/privacy/).
 
-## Quick start
+## 🚀 Getting started
 
-1. Run the installer or open the standalone EXE on 64-bit Windows. [Verify your download](https://github.com/HeyAvijitRoy/limo/releases/download/v1.4.1/SHA256SUMS.txt).
-2. Select **Choose Folder**. LIMO browses and indexes JPEG, PNG, BMP, and WebP photos.
-3. Double-click a photo to open it. Press **I** for Photo Info or use **Face Search** to find matches.
+1. Run the Windows installer or open the standalone EXE on 64-bit Windows. [SHA-256 checksums](https://github.com/HeyAvijitRoy/limo/releases/download/v1.4.1/SHA256SUMS.txt)
+2. Select **Choose Folder**. LIMO opens **Browse Disk** and starts indexing JPEG, PNG, BMP, and WebP photos.
+3. Double-click a photo to open the viewer. Press **I** for Photo Info, or open **Face Search** and choose a reference photo to look for matches in the index.
+4. If you close the window with close-to-tray enabled, double-click the tray icon to return. Choose **Quit LIMO** from the tray or Library menu to exit.
 
-Photo processing and the search index stay on your PC. [Privacy and local storage](https://avijitroy.com/limo/privacy/)
+If LIMO 1.0.0 lost its index, quit the old app before upgrading and choose the folder again after installation. [Original restart issue](https://github.com/HeyAvijitRoy/limo/issues/1)
 
-## Help
+## ⚙️ Architecture and technical highlights
 
-If LIMO 1.0.0 lost your index, install the current version and select your folder again once. [Original restart issue](https://github.com/HeyAvijitRoy/limo/issues/1)
+~~~mermaid
+flowchart LR
+    A["Selected photo folder"] --> B["Browse Disk"]
+    A --> C["Background scanner"]
+    C --> D{"Completed index entry still current?"}
+    D -->|Yes| E["Reuse stored result"]
+    D -->|No| F["Decode and create preview"]
+    F --> G["Analyze faces and suggest categories"]
+    G --> H[("Local SQLite index")]
+    E --> H
+    H --> I["Library, Folders, and Face Search"]
+    I -->|Feedback and category corrections| H
+~~~
 
-For other problems, include your LIMO version, Windows version, and the steps to reproduce the issue. [Report a problem](https://github.com/HeyAvijitRoy/limo/issues)
+### Face matching
 
-<details>
-<summary>Build, test, and benchmark LIMO</summary>
+LIMO compares 128-dimensional face embeddings with Euclidean distance in bounded NumPy batches. For a given reference, confirmed faces become additional comparison examples, and rejected faces are excluded from that search.
 
-### Run from source
+### Photo categories and large libraries
+
+The indexer combines detected face counts with image features such as aspect ratio, edge patterns, and color cues. Saved manual category corrections can influence later suggestions. The scanner bounds parallel analysis, and the gallery renders only the rows near the current scroll position.
+
+### Local database
+
+LIMO saves the folder selection, thumbnails, face embeddings, categories, and feedback in `%LOCALAPPDATA%\LIMO\Library\face_index.db`. Completed analysis is committed per photo so restarting an interrupted scan can reuse its progress. Source launches also support importing an earlier source-run index into the default data directory.
+
+## 🛠️ Run from source
 
 The desktop app and tests are in [limo_project/](limo_project/). The Windows installer sources are in [installer/](installer/).
 
-From the repository root, use Python 3.12 and the Windows C++ build tools required by `dlib`.
+Use Python 3.12 and the Windows C++ build tools required by `dlib`. Run these commands from the repository root.
 
 ```powershell
 python -m venv .venv
@@ -58,7 +86,7 @@ python -m venv .venv
 
 Use `--data-dir PATH` with the source or packaged executable to open a separate local library.
 
-### Build and test
+## 📦 Build and test
 
 Install [Inno Setup 6](https://jrsoftware.org/isinfo.php) on Windows and make `ISCC.exe` available on your PATH. Regenerate the installer graphics from `installer/logo.png` before building if the generated files are missing.
 
@@ -73,9 +101,9 @@ Copy-Item "dist\LIMO-$LimoVersion.exe" installer\ -Force
 & ISCC.exe installer\limo.iss
 ```
 
-The versioned executable is built as `dist\LIMO-<version>.exe`. Inno Setup writes `installer\LIMO_Setup-<version>.exe` and uses `LIMO.exe` as the installed filename for Windows shortcuts and startup settings.
+The versioned executable is built as `dist\LIMO-<version>.exe`. Inno Setup writes `installer\LIMO_Setup-<version>.exe` and uses `LIMO.exe` as the installed filename for Windows shortcuts and startup settings. **Launch LIMO** is checked by default on the final setup screen.
 
-### Reproduce performance measurements
+## 📊 Benchmark indexing
 
 Compare fresh and cached scans on the same folder with the production scanner. The benchmark creates a separate temporary database.
 
@@ -86,6 +114,8 @@ Compare fresh and cached scans on the same folder with the production scanner. T
 
 The [reproducibility guide](research/reproducibility/README.md) covers the benchmark datasets, analysis notebook, and historical run artifacts.
 
-</details>
+## Support and license
+
+For a bug report, include the LIMO version, Windows version, and steps to reproduce it. If you include Scan Report details, remove personal paths first. [GitHub Issues](https://github.com/HeyAvijitRoy/limo/issues)
 
 Built by [Avijit Roy](https://avijitroy.com/) · [MIT License](LICENSE) · [Screenshot credits](https://avijitroy.com/limo/guide/#screenshot-credits)
