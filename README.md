@@ -22,7 +22,7 @@ Built by <a href="https://avijitroy.com" target="_blank" rel="noopener noreferre
 *   **🧠 Explorer Multi-Selection**: Left-click to select multiple image tiles with a beautiful glowing highlight. Right-click to change the category for all selected photos in bulk.
 *   **📂 Yellow Directory Navigation**: Switch between flat library grids and yellow grouped folder cards showing file counts. Navigate directories with natural double-clicks.
 *   **🎨 Tactile Hover highlights**: Interactive color-shifted hover animations for Pills, folder tiles (gold), navigation buttons (grey), and image tiles (purple).
-*   **⚡ Real-Time Incremental Loader**: Replaced full-screen loading modals with a QTimer-based progressive batch loader rendering images in real-time, keeping the UI thread fluid.
+*   **⚡ Continuous Gallery**: Scroll through photos and search results. LIMO loads nearby thumbnails in the background and renders only the visible rows and a small buffer.
 *   **🔄 Live Scan Refreshing**: Autosync and live refresh during folder scans showing photos in the grid in real-time.
 *   **📥 System Tray Minimization**: Minimizing LIMO docks it safely to your Windows system tray, displaying notification bubbles for auto-index completions.
 *   **⚡ Windows Unicode Resilient**: Fully supports spaces, non-ASCII characters, and emojis in system paths via memory buffer encoding.
@@ -61,7 +61,9 @@ Media files are classified dynamically based on a multi-feature computer vision 
 
 LIMO stores its per-user index, selected media folder, manual categories, and face-match feedback in `%LOCALAPPDATA%\LIMO\Library\face_index.db`. The library opens from disk on launch and checks for changes in the background. Unchanged photos skip image decoding and face analysis. If you stop a scan, the next scan resumes from results already committed. If a folder is unavailable, its saved results are kept.
 
-New and changed photos show their thumbnails before face analysis completes. **Browse Disk** lists the selected folder directly and reads thumbnails on demand, so you can open photos while indexing runs. Double-click a photo to open the viewer. Use Left and Right to move between photos on that page.
+New and changed photos show their thumbnails before face analysis completes. **Browse Disk** lists the selected folder directly and reads thumbnails on demand, so you can open photos while indexing runs. Double-click a photo to open the viewer. Use Left and Right to move between photos in the current view.
+
+The gallery loads thumbnails as you scroll. Face-match feedback updates the results where you are.
 
 The progress bar shows a percentage after discovering the files in scope and holds its position when paused. Open **Scan Report** for elapsed time, counts, and unresolved issues with their path, stage, and reason. Reports survive restart. **Retry Failed Items** retries failed photos and checks previously inaccessible subfolders.
 
@@ -136,12 +138,13 @@ Remove-Item -Recurse -Force build, dist -ErrorAction SilentlyContinue
 .venv\Scripts\python.exe -m PyInstaller --noconfirm LIMO.spec
 
 # 2. Copy the freshly built exe into the installer folder
-Copy-Item dist\LIMO.exe installer\LIMO.exe -Force
+$LimoVersion = & .venv\Scripts\python.exe -c "from limo_project import __version__; print(__version__)"
+Copy-Item "dist\LIMO-$LimoVersion.exe" installer\ -Force
 
 # 3. Compile the installer with Inno Setup
 & $ISCC installer\limo.iss
 ```
-The final installer is written to `installer\LIMO_Setup.exe` — that single file is all you need to distribute a release.
+The build produces `dist\LIMO-<version>.exe` and `installer\LIMO_Setup-<version>.exe`. The installer uses `LIMO.exe` as the installed filename so Windows shortcuts and startup entries continue working.
 
 If `installer/logo.png` changes, regenerate the derived icon/wizard images first:
 ```powershell

@@ -1,5 +1,10 @@
 # -*- mode: python ; coding: utf-8 -*-
+from pathlib import Path
+from runpy import run_path
+
 from PyInstaller.utils.hooks import collect_data_files
+
+version = run_path(str(Path(SPECPATH) / "limo_project" / "__init__.py"))["__version__"]
 
 datas = []
 datas += collect_data_files('face_recognition_models')
@@ -31,7 +36,7 @@ exe = EXE(
     a.binaries,
     a.datas,
     [],
-    name='LIMO',
+    name=f"LIMO-{version}",
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,

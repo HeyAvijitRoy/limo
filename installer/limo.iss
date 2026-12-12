@@ -1,11 +1,13 @@
 ; limo.iss
 ; Inno Setup Compiler Script for LIMO
 
+#define LimoVersion "1.3.0"
+
 [Setup]
 AppId={{D1C083BE-2D12-4AB5-AA04-170BF1AE1CFD}
 AppName=Local Intelligent Media Organizer (LIMO)
-AppVersion=1.2.0
-VersionInfoVersion=1.2.0
+AppVersion={#LimoVersion}
+VersionInfoVersion={#LimoVersion}
 AppPublisher=Avijit Roy
 AppPublisherURL=https://avijitroy.com
 AppSupportURL=https://limo.avijitroy.com
@@ -14,7 +16,7 @@ DefaultDirName={autopf}\LIMO
 DefaultGroupName=LIMO
 LicenseFile=license.txt
 OutputDir=.
-OutputBaseFilename=LIMO_Setup
+OutputBaseFilename=LIMO_Setup-{#LimoVersion}
 Compression=lzma
 SolidCompression=yes
 WizardStyle=modern
@@ -31,7 +33,7 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 
 [Files]
-Source: "LIMO.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "LIMO-{#LimoVersion}.exe"; DestDir: "{app}"; DestName: "LIMO.exe"; Flags: ignoreversion
 Source: "logo.ico"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]

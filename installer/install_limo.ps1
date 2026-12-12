@@ -2,10 +2,12 @@
 # Native Windows Installer Script for LIMO
 
 $AppName = "LIMO"
+$AppVersion = "1.3.0"
 $AppDir = "$env:LOCALAPPDATA\LIMO"
 $ExeName = "LIMO.exe"
 $IconName = "logo.ico"
-$SrcExe = Join-Path $PSScriptRoot $ExeName
+$PortableName = "LIMO-$AppVersion.exe"
+$SrcExe = Join-Path $PSScriptRoot $PortableName
 $SrcIcon = Join-Path $PSScriptRoot $IconName
 $DestExe = Join-Path $AppDir $ExeName
 $DestIcon = Join-Path $AppDir $IconName
@@ -24,8 +26,8 @@ if (-not (Test-Path $AppDir)) {
 
 # 2. Copy Executable
 if (-not (Test-Path $SrcExe)) {
-    Write-Host "Error: LIMO.exe not found in source directory." -ForegroundColor Red
-    Write-Host "Please make sure LIMO.exe is in the same folder as this installer script." -ForegroundColor Red
+    Write-Host "Error: $PortableName not found in source directory." -ForegroundColor Red
+    Write-Host "Please make sure $PortableName is in the same folder as this installer script." -ForegroundColor Red
     Read-Host "Press Enter to exit..."
     Exit 1
 }
@@ -123,7 +125,7 @@ Set-ItemProperty -Path $RegPath -Name "DisplayName" -Value "Local Intelligent Me
 Set-ItemProperty -Path $RegPath -Name "UninstallString" -Value "powershell.exe -ExecutionPolicy Bypass -File `"$UninstallScriptPath`"" -Force
 Set-ItemProperty -Path $RegPath -Name "DisplayIcon" -Value $ShortcutIcon -Force
 Set-ItemProperty -Path $RegPath -Name "Publisher" -Value "Avijit Roy" -Force
-Set-ItemProperty -Path $RegPath -Name "DisplayVersion" -Value "1.2.0" -Force
+Set-ItemProperty -Path $RegPath -Name "DisplayVersion" -Value $AppVersion -Force
 Set-ItemProperty -Path $RegPath -Name "HelpLink" -Value "https://limo.avijitroy.com" -Force
 
 Write-Host ""
