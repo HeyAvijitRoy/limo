@@ -14,6 +14,7 @@ LIMO opens photo folders while indexing runs. It provides reference-photo face s
 ## Documentation
 
 - [Project homepage](https://avijitroy.com/limo/): Features, screenshots, and frequently asked questions.
+- [Face-search walkthrough](https://avijitroy.com/limo/#face-search)
 - [User guide](https://avijitroy.com/limo/guide.md): Installation, face search, EXIF, and scan troubleshooting in Markdown.
 - [Privacy and local storage](https://avijitroy.com/limo/privacy/): Local app data and project website analytics.
 - [Changelog](https://github.com/HeyAvijitRoy/limo/blob/main/CHANGELOG.md): History of all tagged versions.

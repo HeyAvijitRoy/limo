@@ -18,6 +18,8 @@ Supported photo formats include JPEG, PNG, BMP, and WebP. Thumbnails load as you
 
 Open **Face Search** and choose a reference image. Adjust match tolerance and confirm or reject possible matches. Results depend on the reference and how clearly faces are visible. Face search uses the completed local index.
 
+[See the face-search walkthrough](https://avijitroy.com/limo/#face-search) for an example using a sample library.
+
 ## Stop or resume a scan
 
 The status bar shows scan counts and progress. Pause holds progress, and Stop keeps completed work. Open **Scan Report** for the affected files and reasons, then use **Retry Failed Items** after correcting file access or reconnecting a drive.

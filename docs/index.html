@@ -12,6 +12,7 @@
 
   <link rel="icon" href="./assets/favicon.ico">
   <link rel="stylesheet" href="./styles.css">
+  <script src="./tour.js" defer></script>
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="LIMO">
   <meta property="og:locale" content="en_US">
@@ -78,6 +79,7 @@
       "image": "https://avijitroy.com/limo/assets/limo-library.jpg",
       "screenshot": [
         "https://avijitroy.com/limo/assets/limo-library.jpg",
+        "https://avijitroy.com/limo/assets/limo-face-matches.jpg",
         "https://avijitroy.com/limo/assets/limo-photo-info.jpg"
       ],
       "license": "https://github.com/HeyAvijitRoy/limo/blob/main/LICENSE",
@@ -124,7 +126,7 @@
   <header class="site-header">
     <div class="wrap header-inner">
       <a class="brand" href="./"><img src="./assets/limo-mark.webp" alt="" width="35" height="35">LIMO</a>
-      <nav aria-label="Main navigation"><a href="./#features">Features</a><a href="./guide/">Guide</a><a href="./privacy/">Privacy</a><a href="./release-notes/">Release notes</a></nav>
+      <nav aria-label="Main navigation"><a href="#face-search">Face search</a><a href="#features">Features</a><a href="./guide/">Guide</a><a href="./privacy/">Privacy</a><a href="./release-notes/">Release notes</a></nav>
       <a class="button header-download" href="https://github.com/HeyAvijitRoy/limo/releases/download/v1.4.1/LIMO_Setup-1.4.1.exe">Download for Windows</a>
     </div>
   </header>
@@ -139,7 +141,7 @@
       <p class="lead">Browse folders, find photos by face, and check camera details. Your library stays on your device.</p>
       <div class="actions">
         <a class="button primary" href="https://github.com/HeyAvijitRoy/limo/releases/download/v1.4.1/LIMO_Setup-1.4.1.exe">Download LIMO 1.4.1</a>
-        <a class="button secondary" href="release-notes/">What’s new</a>
+        <a class="button secondary" href="#face-search">See face search in action</a>
       </div>
       <p class="meta">64-bit Windows · MIT-licensed source · <a href="https://github.com/HeyAvijitRoy/limo/releases/download/v1.4.1/LIMO-1.4.1.exe">Standalone executable</a></p>
     </div>
@@ -147,6 +149,59 @@
       <img src="assets/limo-library.jpg" width="1200" height="630" fetchpriority="high" alt="LIMO photo library with a sample collection of Denali photographs, filename filter, face-search panel, and bottom status bar">
       <figcaption>Browse an indexed library or open photos directly from disk.</figcaption>
     </figure>
+  </div>
+</section>
+
+<section class="quick-start" aria-labelledby="quick-title">
+  <div class="wrap quick-grid">
+    <h2 id="quick-title">Quick start</h2>
+    <ol>
+      <li><strong>Install LIMO.</strong> Open the Windows installer.</li>
+      <li><strong>Choose a folder.</strong> Start browsing while LIMO indexes it.</li>
+      <li><strong>Find a photo.</strong> Filter by name or search indexed photos by face.</li>
+    </ol>
+  </div>
+</section>
+
+<section class="section face-tour" id="face-search" aria-labelledby="face-title" data-face-tour>
+  <div class="wrap">
+    <div class="tour-intro">
+      <div>
+        <p class="eyebrow">Face search</p>
+        <h2 id="face-title">Find one person across a folder of photos.</h2>
+      </div>
+      <p>Follow one search through a sample weekend album. Start with a reference photo and narrow the results to the ones you want to review.</p>
+    </div>
+
+    <div class="tour-tabs" role="tablist" aria-label="Face-search walkthrough" hidden>
+      <button type="button" role="tab" id="tab-reference" aria-controls="tour-reference" aria-selected="true">Choose a reference</button>
+      <button type="button" role="tab" id="tab-matches" aria-controls="tour-matches" aria-selected="false" tabindex="-1">Review matches</button>
+      <button type="button" role="tab" id="tab-refine" aria-controls="tour-refine" aria-selected="false" tabindex="-1">Refine results</button>
+    </div>
+    <div class="tour-stages">
+      <article class="tour-panel" id="tour-reference" aria-labelledby="step-reference">
+        <div class="tour-copy">
+          <h3 id="step-reference">Choose a reference</h3>
+          <p>Open <strong>Face Search</strong> and drop in a clear photo of the person you want to find, or click the drop zone to browse.</p>
+        </div>
+        <figure class="product-shot"><a href="assets/limo-face-reference.jpg" aria-label="View reference step screenshot at full size"><img src="assets/limo-face-reference.jpg" width="1200" height="620" loading="lazy" decoding="async" alt="LIMO opens the six-photo Coastal Weekend library next to an empty reference-photo drop zone"></a></figure>
+      </article>
+      <article class="tour-panel" id="tour-matches" aria-labelledby="step-matches">
+        <div class="tour-copy">
+          <h3 id="step-matches">Review matches</h3>
+          <p>LIMO compares the reference with faces in the local index. In this folder, four photos match at the default tolerance, including the reference photo itself.</p>
+        </div>
+        <figure class="product-shot"><a href="assets/limo-face-matches.jpg" aria-label="View matches step screenshot at full size"><img src="assets/limo-face-matches.jpg" width="1200" height="620" loading="lazy" decoding="async" alt="The reference portrait is loaded and four photos appear in the face-search results at 0.55 tolerance"></a></figure>
+      </article>
+      <article class="tour-panel" id="tour-refine" aria-labelledby="step-refine">
+        <div class="tour-copy">
+          <h3 id="step-refine">Refine results</h3>
+          <p>Lower <strong>Match tolerance</strong> to show closer matches. Here it reduces the results to three. You can also confirm or reject individual matches.</p>
+        </div>
+        <figure class="product-shot"><a href="assets/limo-face-refine.jpg" aria-label="View refined results screenshot at full size"><img src="assets/limo-face-refine.jpg" width="1200" height="620" loading="lazy" decoding="async" alt="Three photos remain after lowering the match tolerance from 0.55 to 0.43"></a></figure>
+      </article>
+    </div>
+    <p class="tour-credit">Select a screenshot to enlarge it. Captured in LIMO with AI-generated sample photos. <a href="./guide/#search">Read the face-search guide</a></p>
   </div>
 </section>
 
@@ -166,13 +221,9 @@
   <div class="wrap split">
     <figure class="product-shot"><img src="assets/limo-photo-info.jpg" width="960" height="700" loading="lazy" alt="LIMO photo viewer with a Denali photograph and its EXIF camera settings in the Photo Info panel"><figcaption>Photo Info reads available EXIF details for the open photo.</figcaption></figure>
     <div>
-      <h2>From a folder to a searchable library</h2>
-      <ol class="steps">
-        <li><strong>Choose a folder.</strong> Browse its photos and subfolders immediately.</li>
-        <li><strong>Let LIMO index.</strong> The status bar reports progress and scan failures. Completed work is saved as the scan runs.</li>
-        <li><strong>Find and open a photo.</strong> Filter filenames, browse categories, or search by face. Double-click a result to open the viewer.</li>
-      </ol>
-      <a href="guide/">Read the Windows user guide</a>
+      <h2>See how a photo was taken.</h2>
+      <p class="lead">Double-click a photo to open the viewer. In <strong>Photo Info</strong>, find the camera, lens, capture date, and exposure settings when the file has them.</p>
+      <a href="guide/#viewer">Open the photo viewer guide</a>
     </div>
   </div>
 </section>
@@ -207,7 +258,7 @@
       <p><strong>LIMO</strong> · Made by <a href="https://avijitroy.com/">Avijit Roy</a></p>
       <nav aria-label="Project links">
         <a href="https://github.com/HeyAvijitRoy/limo">Source code</a><a href="https://github.com/HeyAvijitRoy/limo/issues">Report an issue</a>
-        <a href="./privacy/">Privacy</a><a href="./llms.txt">LLM guide</a>
+        <a href="./privacy/">Privacy</a>
       </nav>
     </div>
   </footer>
