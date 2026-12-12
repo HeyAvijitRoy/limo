@@ -36,6 +36,8 @@ Invoke-WinGet --version
 # The current WinGet client checks the full schema locally. Older runner clients warn about the new schema header.
 Invoke-WinGet validate --manifest $env:WINGET_MANIFEST --ignore-warnings --disable-interactivity
 Invoke-WinGet settings --enable LocalManifestFiles
+# Limit this disposable runner to the community package source.
+Invoke-WinGet source remove --name msstore --disable-interactivity
 
 $library = Join-Path $env:LOCALAPPDATA 'LIMO\Library'
 if (Test-Path -LiteralPath $library) { throw 'Expected an empty user library on the runner.' }
