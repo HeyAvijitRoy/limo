@@ -182,3 +182,26 @@ html:has(.screenshot-dialog[open]) { overflow: hidden; scrollbar-gutter: stable;
   .tour-comparison img { width: 100%; border-radius: .35rem; }
   .tour-portraits { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .35rem; }
 }
+
+/* Optional project support */
+.support-section { padding-top: 0; }
+.support-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 1.2rem 3rem;
+  padding: clamp(1.15rem, 3vw, 2rem);
+  border: 1px solid #ded7c7;
+  border-left: 4px solid #c2913b;
+  border-radius: .7rem;
+  background: #fbf7ee;
+}
+.support-card h2 { font-size: clamp(1.5rem, 2.5vw, 2rem); }
+.support-card h2 + p { max-width: 58ch; margin-bottom: 0; color: var(--muted); }
+.support-options .button { min-width: 6.5rem; gap: .4rem; white-space: nowrap; font-weight: 650; }
+.support-options img { width: auto; height: 1.25rem; }
+.support-paypal { background: #273b66; border-color: #273b66; color: #fff; }
+
+@media (max-width: 760px) {
+  .support-card { grid-template-columns: minmax(0, 1fr); }
+}
