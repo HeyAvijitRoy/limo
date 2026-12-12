@@ -11,6 +11,8 @@ A premium, privacy-focused desktop utility designed to index, organize, filter, 
 
 Built by <a href="https://avijitroy.com" target="_blank" rel="noopener noreferrer">Avijit Roy</a>.
 
+See the [changelog](CHANGELOG.md) for version history.
+
 ---
 
 ## 🌟 Key Features

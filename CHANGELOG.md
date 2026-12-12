@@ -1,0 +1,71 @@
+# Changelog
+
+Notable changes to LIMO are recorded here. Version dates follow the Git tags.
+
+## [Unreleased]
+
+## [1.3.2] - 2026-12-11
+
+### Fixed
+
+- Replaced the misrendered **Launch LIMO** checkbox on the Windows installer’s final screen with a dedicated button. **Launch LIMO** opens the app and completes setup. **Finish** closes setup. Silent installs skip the launch action.
+
+## [1.3.1] - 2026-12-11
+
+### Added
+
+- Added a collapsible Face Search panel and a **Ctrl+F** shortcut for the filename filter.
+- LIMO opens maximized on first launch and remembers the window geometry and Face Search panel visibility.
+
+### Changed
+
+- Moved the gallery count, scan counts, progress, and scan controls into a compact bottom status bar.
+
+## [1.3.0] - 2026-12-11
+
+### Changed
+
+- Replaced gallery pagination with continuous scrolling in the library, indexed folders, Browse Disk, and face-search results. Thumbnails load as needed, and only nearby rows are rendered.
+- Extended photo-viewer navigation across the full result set.
+- Added version numbers to the downloadable Windows installer and standalone executable filenames. The installed executable keeps the name `LIMO.exe` for shortcuts and launch-at-sign-in settings.
+
+### Fixed
+
+- Confirming or rejecting a face match keeps the current scroll position when results refresh.
+
+## [1.2.0] - 2026-12-11
+
+### Added
+
+- Added **Browse Disk** to browse photos and subfolders directly, with a built-in photo viewer and filename filtering.
+- Added persistent **Scan Report** details for unresolved issues, including the affected path, stage, and reason. Reports support filtering, copying selected entries, and retrying failed items.
+- Added Settings for close-to-tray behavior, automatic scan intervals, and optional Windows sign-in launch.
+
+### Changed
+
+- New or changed photos can appear in the indexed gallery as soon as their previews are ready, with pending face analysis indicated.
+- The window closes to the tray by default. **Quit LIMO** exits, and a second launch brings back the existing window.
+
+### Fixed
+
+- The progress bar shows a percentage after file discovery and stops animating while a scan is paused.
+
+## [1.1.0] - 2026-12-11
+
+### Added
+
+- Restored the selected library folder on startup and added import for existing source-run indexes.
+- Added bounded parallel analysis for new and changed photos, paged galleries, and background face-search queries.
+- Added production indexing benchmarks and reproducibility tools.
+
+### Fixed
+
+- Fixed loss of the index after exiting the packaged Windows app by moving it out of the temporary extraction directory.
+- Made each photo’s completed index update atomic so interrupted scans can reuse completed work and retry unfinished photos.
+- Kept indexed results when a library folder is unavailable and distinguished scan failures from unchanged photos.
+
+## [1.0.0] - 2026-06-27
+
+### Added
+
+- Initial Windows release of LIMO, an offline photo organizer with recursive indexing, category and folder browsing, reference-photo face search, match feedback, and manual category overrides.
