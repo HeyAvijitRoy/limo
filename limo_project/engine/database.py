@@ -6,6 +6,8 @@ from collections import defaultdict, deque
 from contextlib import closing, contextmanager
 import numpy as np
 
+from limo_project.engine.photo_metadata import read_capture_month
+
 class DatabaseManager:
     def __init__(self, db_path="face_index.db"):
         self.db_path = db_path
@@ -71,6 +73,13 @@ class DatabaseManager:
                     name_key TEXT NOT NULL UNIQUE,
                     embedding BLOB NOT NULL,
                     thumbnail BLOB NOT NULL
+                )
+            """)
+            cursor.execute("CREATE TABLE IF NOT EXISTS favorites (absolute_path TEXT PRIMARY KEY)")
+            cursor.execute("CREATE TABLE IF NOT EXISTS saved_views (name TEXT PRIMARY KEY, options TEXT NOT NULL)")
+            cursor.execute("""
+                CREATE TABLE IF NOT EXISTS capture_months (
+                    absolute_path TEXT PRIMARY KEY, revision TEXT NOT NULL, month TEXT NOT NULL
                 )
             """)
             conn.commit()
@@ -395,6 +404,69 @@ class DatabaseManager:
                 SELECT parent_path, COUNT(*) FROM media_files WHERE {conditions} GROUP BY parent_path
             """, params))
 
+    def get_favorites(self):
+        with self._transaction() as conn:
+            return {row[0] for row in conn.execute("SELECT absolute_path FROM favorites")}
+
+    def set_favorite(self, path, enabled):
+        with self._transaction() as conn:
+            if enabled:
+                conn.execute("INSERT OR IGNORE INTO favorites VALUES (?)", (path,))
+            else:
+                conn.execute("DELETE FROM favorites WHERE absolute_path = ?", (path,))
+
+    def list_saved_views(self):
+        with self._transaction() as conn:
+            return {row["name"]: json.loads(row["options"])
+                    for row in conn.execute("SELECT name, options FROM saved_views ORDER BY casefold(name)")}
+
+    def save_view(self, name, options):
+        with self._transaction() as conn:
+            conn.execute("INSERT INTO saved_views VALUES (?, ?)", (name, json.dumps(options)))
+
+    def delete_view(self, name):
+        with self._transaction() as conn:
+            conn.execute("DELETE FROM saved_views WHERE name = ?", (name,))
+
+    def get_capture_months(self, paths, cancelled=lambda: False):
+        wanted = set(paths)
+        with self._transaction() as conn:
+            rows = conn.execute("""
+                SELECT media_files.absolute_path,
+                       printf('%s:%s:%s', mtime_ns, date_modified, size_bytes) AS current_revision,
+                       capture_months.revision, capture_months.month
+                FROM media_files LEFT JOIN capture_months USING (absolute_path)
+                WHERE available = 1
+            """).fetchall()
+        months = {}
+        pending = []
+        for path, revision, cached_revision, month in rows:
+            if cancelled():
+                break
+            if path not in wanted:
+                continue
+            if cached_revision != revision:
+                month = read_capture_month(path)
+                if month is None:
+                    months[path] = ""
+                    continue
+                pending.append((path, revision, month))
+                if len(pending) >= 128:
+                    self.cache_capture_months(pending)
+                    pending.clear()
+            months[path] = month
+        if pending:
+            self.cache_capture_months(pending)
+        return months
+
+    def cache_capture_months(self, rows):
+        with self._transaction() as conn:
+            conn.executemany("""
+                INSERT OR REPLACE INTO capture_months (absolute_path, revision, month)
+                SELECT absolute_path, :revision, :month FROM media_files
+                WHERE absolute_path = :path AND printf('%s:%s:%s', mtime_ns, date_modified, size_bytes) = :revision
+            """, ({"path": path, "revision": revision, "month": month} for path, revision, month in rows))
+
     @staticmethod
     def _gallery_conditions(category, parent, filename):
         conditions = ["available = 1"]
@@ -628,6 +700,9 @@ class DatabaseManager:
             cursor = conn.cursor()
             cursor.execute("DELETE FROM face_feedback;")
             cursor.execute("DELETE FROM named_faces;")
+            cursor.execute("DELETE FROM favorites;")
+            cursor.execute("DELETE FROM saved_views;")
+            cursor.execute("DELETE FROM capture_months;")
             cursor.execute("DELETE FROM face_embeddings;")
             cursor.execute("DELETE FROM media_files;")
             cursor.execute("DELETE FROM scan_issues;")

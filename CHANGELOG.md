@@ -9,6 +9,7 @@ Notable changes to LIMO are recorded here. Version dates follow the Git tags.
 - Save a reference face as a named person and reopen it from Face Search. Choose a specific face in group photos, and rename or remove saved people locally.
 - Inspect EXIF details alongside the gallery, resize thumbnails, and see how many photos are selected.
 - Compare two selected photos side by side with optional synchronized zoom and panning.
+- Group indexed photos by capture month, mark favorites, and reopen saved library filters.
 
 ## [1.4.1] - 2026-12-11
 

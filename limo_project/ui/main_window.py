@@ -3,6 +3,7 @@ import sys
 import logging
 import sqlite3
 from collections import OrderedDict
+from datetime import datetime
 from threading import Condition
 from pathlib import Path
 from PIL import Image
@@ -16,7 +17,7 @@ from PyQt6.QtCore import QByteArray, Qt, pyqtSignal, QThread, QSize, QTimer, QEv
 from PyQt6.QtGui import QPixmap, QIcon, QAction, QPainter, QColor, QBrush, QPen, QPolygon, QDesktopServices
 from limo_project import __version__
 from limo_project.engine.database import DatabaseManager
-from limo_project.engine.gallery import get_gallery_page, read_disk_thumbnail
+from limo_project.engine.gallery import LibraryFilters, get_gallery_page, read_disk_thumbnail
 from limo_project.engine.indexing import path_key, scan_library
 from limo_project.engine.windows_startup import WindowsStartup
 from limo_project.ui.library_dialogs import ScanReportDialog, SettingsDialog, report_summary
@@ -102,7 +103,7 @@ class GalleryThread(QThread):
 
     def run(self):
         try:
-            self.page = get_gallery_page(self.db, *self.request)
+            self.page = get_gallery_page(self.db, *self.request, cancelled=self.isInterruptionRequested)
         except Exception:
             logger.exception("Unable to query gallery results")
 
@@ -569,14 +570,16 @@ class ImageTile(QWidget):
     categoryChanged = pyqtSignal(str, str)      # file_path, new_category
     selectionChanged = pyqtSignal(str, bool)     # file_path, is_selected
     rightClicked = pyqtSignal(str)              # file_path
+    favoriteClicked = pyqtSignal(str, bool)
 
     def __init__(self, file_path, name, category, thumbnail_blob, distance=None, embedding_id=None,
-                 is_selected=False, parent=None, *, disk_only=False, width=160):
+                 is_selected=False, parent=None, *, disk_only=False, width=160, favorite=False):
         super().__init__(parent)
         self.file_path = file_path
         self.embedding_id = embedding_id
         self.is_selected = is_selected
         self.disk_only = disk_only
+        self.favorite = favorite
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
         
         self.has_feedback = (distance is not None and distance > 0.40 and embedding_id is not None)
@@ -603,7 +606,9 @@ class ImageTile(QWidget):
             self.img_label.setText("Preview unavailable")
             self.img_label.setStyleSheet("background-color: #0c0c0e; color: #a0a0b0; border-radius: 4px;")
 
+        name = f"★ {name}" if favorite else name
         self.name_label = QLabel(name, self)
+        self.name_label.setTextFormat(Qt.TextFormat.PlainText)
         self.name_label.setToolTip(file_path)
         self.name_label.setStyleSheet("font-weight: bold; color: #ffffff; font-size: 12px;")
         metrics = self.name_label.fontMetrics()
@@ -755,6 +760,8 @@ class ImageTile(QWidget):
         original_action = QAction("Open Original", menu)
         original_action.triggered.connect(lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(self.file_path)))
         menu.addAction(original_action)
+        menu.addAction("Remove from Favorites" if self.favorite else "Add to Favorites",
+                       lambda: self.favoriteClicked.emit(self.file_path, not self.favorite))
         if not self.disk_only:
             cat_menu = QMenu("Change Category", menu)
             cat_menu.setStyleSheet(menu.styleSheet())
@@ -796,6 +803,9 @@ class MainWindow(QMainWindow):
         self.gallery_rows = []
         self.gallery_disk_view = False
         self.gallery_folder_view = False
+        self.gallery_month_view = False
+        self.library_filters = LibraryFilters()
+        self.favorite_paths = self.db.get_favorites()
         self.gallery_row_height = 222
         self.gallery_tile_width = 160
         self.browse_folder = self.selected_directory
@@ -1198,6 +1208,18 @@ class MainWindow(QMainWindow):
 
         right_layout.addLayout(header_controls_layout)
         right_layout.addWidget(self.category_container)
+        views_row = QHBoxLayout()
+        self.views_button = QPushButton("Views")
+        self.views_button.setToolTip("Group by capture month, filter favorites, or open a saved library view")
+        self.view_menu = QMenu(self.views_button)
+        self.view_menu.aboutToShow.connect(self.build_view_menu)
+        self.views_button.setMenu(self.view_menu)
+        views_row.addWidget(self.views_button)
+        self.filter_summary = QLabel()
+        self.filter_summary.setTextFormat(Qt.TextFormat.PlainText)
+        self.filter_summary.setObjectName("Muted")
+        views_row.addWidget(self.filter_summary, 1)
+        right_layout.addLayout(views_row)
         disk_nav = QHBoxLayout()
         self.disk_up_button = QPushButton("Up")
         self.disk_up_button.clicked.connect(self.browse_up)
@@ -1392,6 +1414,94 @@ class MainWindow(QMainWindow):
         self.disk_path_label.setText(self.browse_folder if disk else "")
         self.disk_path_label.setToolTip(self.browse_folder if disk else "")
         self.disk_up_button.setEnabled(disk and path_key(self.browse_folder) != path_key(self.selected_directory))
+        filters = self.library_filters
+        labels = []
+        if not disk:
+            if filters.favorites:
+                labels.append("Favorites only")
+            if filters.by_month:
+                labels.append("Capture months" if filters.month is None else self.month_label(filters.month))
+        self.filter_summary.setText(" · ".join(labels))
+
+    @staticmethod
+    def month_label(month):
+        return datetime.strptime(month, "%Y-%m").strftime("%B %Y") if month else "Unknown capture date"
+
+    def build_view_menu(self):
+        menu = self.view_menu
+        menu.clear()
+        for label, field, checked in (
+            ("Group by Capture Month", "by_month", self.library_filters.by_month),
+            ("Favorites Only", "favorites", self.library_filters.favorites),
+        ):
+            action = menu.addAction(label)
+            action.setCheckable(True)
+            action.setChecked(checked)
+            action.toggled.connect(lambda value, key=field: self.change_library_filter(key, value))
+        menu.addSeparator()
+        menu.addAction("Save Current Library View…", self.save_library_view).setEnabled(self.view_mode != "browse")
+        saved = self.db.list_saved_views()
+        if saved:
+            opened = menu.addMenu("Open Saved View")
+            removal = menu.addMenu("Remove Saved View")
+            for name, options in saved.items():
+                opened.addAction(name, lambda checked=False, settings=options: self.open_library_view(settings))
+                removal.addAction(name, lambda checked=False, view_name=name: self.remove_library_view(view_name))
+
+    def change_library_filter(self, field, value):
+        filters = self.library_filters
+        if field == "favorites":
+            self.library_filters = LibraryFilters(value, filters.by_month, filters.month)
+        else:
+            self.library_filters = LibraryFilters(filters.favorites, value)
+        if self.view_mode == "browse":
+            self.btn_view_library.setChecked(True)
+            self.set_library_view_mode()
+        else:
+            self.update_view_controls()
+            self.trigger_search()
+
+    def open_capture_month(self, month):
+        filters = self.library_filters
+        self.library_filters = LibraryFilters(filters.favorites, filters.by_month, month)
+        self.update_view_controls()
+        self.trigger_search()
+
+    def save_library_view(self):
+        name, accepted = QInputDialog.getText(self, "Save Library View", "Name")
+        name = name.strip()
+        if not accepted or not name:
+            return
+        filters = self.library_filters
+        try:
+            self.db.save_view(name, {
+                "category": self.selected_category, "filename": self.filename_filter.text(),
+                "sort": self.combo_sort.currentIndex(), "folder_view": self.view_mode == "folder",
+                "folder": self.current_folder, "favorites": filters.favorites,
+                "by_month": filters.by_month, "month": filters.month,
+            })
+        except sqlite3.IntegrityError:
+            QMessageBox.warning(self, "Library Views", "A view with that name already exists.")
+        else:
+            self.status_label.setText(f"Saved library view {name}.")
+
+    def open_library_view(self, options):
+        self.library_filters = LibraryFilters(options["favorites"], options["by_month"], options["month"])
+        self.view_mode = "folder" if options["folder_view"] else "library"
+        self.current_folder = options["folder"]
+        (self.btn_view_folder if options["folder_view"] else self.btn_view_library).setChecked(True)
+        self.selected_category = options["category"]
+        self.setup_category_filters()
+        self.filename_timer.stop()
+        with QSignalBlocker(self.filename_filter), QSignalBlocker(self.combo_sort):
+            self.filename_filter.setText(options["filename"])
+            self.combo_sort.setCurrentIndex(options["sort"])
+        self.update_view_controls()
+        self.clear_reference_image()
+
+    def remove_library_view(self, name):
+        if QMessageBox.question(self, "Remove Saved View", "Remove this saved library view?") == QMessageBox.StandardButton.Yes:
+            self.db.delete_view(name)
 
     def enter_disk_folder(self, path):
         self.browse_folder = path
@@ -1462,6 +1572,8 @@ class MainWindow(QMainWindow):
                 self.tray_icon.showMessage("LIMO is still running", "Use the tray icon to reopen or quit LIMO.")
             return
         self.closing = True
+        if self.gallery_thread is not None:
+            self.gallery_thread.requestInterruption()
         self.auto_sync_timer.stop()
         self.live_refresh_timer.stop()
         if self.index_thread is not None:
@@ -1691,11 +1803,13 @@ class MainWindow(QMainWindow):
         reply = QMessageBox.question(
             self,
             "Clear Cache Data",
-            "Clear all indexed photos, category overrides, saved people, and face-match feedback?",
+            "Clear indexed photos, category overrides, saved people, face feedback, favorites, and saved views?",
             QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No
         )
         if reply == QMessageBox.StandardButton.Yes:
             self.db.clear_cache()
+            self.favorite_paths.clear()
+            self.library_filters = LibraryFilters()
             self.db.set_selected_directory("")
             self.selected_directory = ""
             self.browse_folder = ""
@@ -1881,10 +1995,13 @@ class MainWindow(QMainWindow):
             self.combo_sort.currentIndex(), None, self.ref_embedding,
             self.ref_file_path, self.slider_tolerance.value() / 100.0, self.filename_filter.text().strip(),
             self.browse_folder if self.view_mode == "browse" else None,
+            self.library_filters,
         )
         self.pending_gallery = (request, preserve_scroll, background)
         if self.gallery_thread is None:
             self.start_gallery_query()
+        elif self.gallery_thread.request[10].by_month and not background:
+            self.gallery_thread.requestInterruption()
 
     def start_gallery_query(self):
         request, self.gallery_query_preserve, self.gallery_query_background = self.pending_gallery
@@ -1914,7 +2031,7 @@ class MainWindow(QMainWindow):
             self.gallery_items = []
             self.gallery_count_label.clear()
             self.scroll_area.hide()
-            self.empty_label.setText("Could not open this folder." if worker.request[-1]
+            self.empty_label.setText("Could not open this folder." if worker.request[9]
                                      else "Could not load the library.")
             self.empty_label.show()
             return
@@ -1925,12 +2042,13 @@ class MainWindow(QMainWindow):
         self.gallery_items = page.items
         self.gallery_disk_view = page.disk_view
         self.gallery_folder_view = page.folder_view
+        self.gallery_month_view = page.month_view
         reference = worker.request[5] is not None and not page.disk_view
-        count_label = ("items" if page.disk_view else "folders" if page.folder_view else
+        count_label = ("items" if page.disk_view else "months" if page.month_view else "folders" if page.folder_view else
                        "matches" if reference else "photos")
         self.gallery_count_label.setText(f"{page.total:,} {count_label}")
 
-        show_up = worker.request[2] is not None
+        show_up = worker.request[2] is not None or (not page.disk_view and worker.request[10].month is not None)
         show_empty = not page.total and not show_up
         if show_empty:
             if page.disk_view:
@@ -1939,7 +2057,7 @@ class MainWindow(QMainWindow):
                 message = "Choose a folder to start your photo library."
             elif reference:
                 message = "No matches yet. Try another reference photo or adjust the filters."
-            elif worker.request[-2] or self.selected_category != "All":
+            elif worker.request[8] or self.selected_category != "All" or self.library_filters.favorites:
                 message = "No photos match these filters."
             elif self.index_thread is not None:
                 message = "Checking the folder. Previews will appear as photos are found."
@@ -2059,6 +2177,18 @@ class MainWindow(QMainWindow):
         if len(paths) == 2:
             PhotoCompare(self, paths).exec()
 
+    def change_favorite(self, path, enabled):
+        try:
+            self.db.set_favorite(path, enabled)
+        except sqlite3.Error:
+            QMessageBox.warning(self, "Favorites", "Could not update Favorites. Try again.")
+            return
+        if enabled:
+            self.favorite_paths.add(path)
+        else:
+            self.favorite_paths.discard(path)
+        self.request_gallery(preserve_scroll=True)
+
     def on_tile_right_clicked(self, file_path):
         if file_path not in self.selected_files:
             self.select_single_file_for_menu(file_path)
@@ -2150,7 +2280,15 @@ class MainWindow(QMainWindow):
         item = self.gallery_rows[index]
         if item is None:
             tile = UpFolderTile(self.grid_widget)
-            tile.doubleClicked.connect(self.exit_folder)
+            if self.library_filters.month is not None:
+                tile.doubleClicked.connect(lambda: self.open_capture_month(None))
+            else:
+                tile.doubleClicked.connect(self.exit_folder)
+            return tile
+        if self.gallery_month_view:
+            month, count = item
+            tile = FolderTile(month, self.month_label(month), count, parent=self.grid_widget)
+            tile.doubleClicked.connect(self.open_capture_month)
             return tile
         if self.gallery_folder_view:
             path, count = item
@@ -2168,13 +2306,14 @@ class MainWindow(QMainWindow):
             thumbnail_blob=self.thumbnail_cache.get(index),
             distance=item.get("distance"), embedding_id=item.get("embedding_id"),
             is_selected=path in self.selected_files, parent=self.grid_widget, disk_only=self.gallery_disk_view,
-            width=self.gallery_tile_width,
+            width=self.gallery_tile_width, favorite=path in self.favorite_paths,
         )
         if index not in self.thumbnail_cache:
             tile.img_label.setText("Loading preview...")
         tile.doubleClicked.connect(self.open_photo_viewer)
         tile.selectionChanged.connect(self.on_tile_selection_changed)
         tile.rightClicked.connect(self.on_tile_right_clicked)
+        tile.favoriteClicked.connect(self.change_favorite)
         if not self.gallery_disk_view:
             tile.feedbackClicked.connect(self.on_feedback_received)
             tile.categoryChanged.connect(self.on_category_changed_manually)
