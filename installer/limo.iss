@@ -1,7 +1,7 @@
 ; limo.iss
 ; Inno Setup Compiler Script for LIMO
 
-#define LimoVersion "1.3.1"
+#define LimoVersion "1.3.2"
 
 [Setup]
 AppId={{D1C083BE-2D12-4AB5-AA04-170BF1AE1CFD}
@@ -43,5 +43,41 @@ Name: "{autodesktop}\LIMO"; Filename: "{app}\LIMO.exe"; WorkingDir: "{app}"; Ico
 [Registry]
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: none; ValueName: "LIMO"; Flags: dontcreatekey uninsdeletevalue
 
-[Run]
-Filename: "{app}\LIMO.exe"; Description: "{cm:LaunchProgram,LIMO}"; Flags: nowait postinstall skipifsilent
+[Code]
+var
+  LaunchLimoButton: TNewButton;
+
+procedure LaunchLimo(Sender: TObject);
+var
+  ErrorCode: Integer;
+begin
+  if not ExecAsOriginalUser(ExpandConstant('{app}\LIMO.exe'), '',
+    ExpandConstant('{app}'), SW_SHOWNORMAL, ewNoWait, ErrorCode) then
+  begin
+    MsgBox('Could not launch LIMO.' + #13#10 + SysErrorMessage(ErrorCode), mbError, MB_OK);
+    Exit;
+  end;
+  WizardForm.NextButton.OnClick(WizardForm.NextButton);
+end;
+
+procedure InitializeWizard;
+begin
+  LaunchLimoButton := TNewButton.Create(WizardForm);
+  LaunchLimoButton.Parent := WizardForm;
+  LaunchLimoButton.Caption := '&Launch LIMO';
+  LaunchLimoButton.Left := ScaleX(12);
+  LaunchLimoButton.Top := WizardForm.NextButton.Top;
+  LaunchLimoButton.Width := ScaleX(112);
+  LaunchLimoButton.Height := WizardForm.NextButton.Height;
+  LaunchLimoButton.Anchors := [akLeft, akBottom];
+  LaunchLimoButton.TabOrder := WizardForm.NextButton.TabOrder;
+  LaunchLimoButton.Visible := False;
+  LaunchLimoButton.OnClick := @LaunchLimo;
+end;
+
+procedure CurPageChanged(CurPageID: Integer);
+begin
+  LaunchLimoButton.Visible := (CurPageID = wpFinished) and
+    not WizardSilent and not WizardForm.YesRadio.Visible and
+    FileExists(ExpandConstant('{app}\LIMO.exe'));
+end;

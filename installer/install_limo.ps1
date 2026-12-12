@@ -2,7 +2,7 @@
 # Native Windows Installer Script for LIMO
 
 $AppName = "LIMO"
-$AppVersion = "1.3.1"
+$AppVersion = "1.3.2"
 $AppDir = "$env:LOCALAPPDATA\LIMO"
 $ExeName = "LIMO.exe"
 $IconName = "logo.ico"
