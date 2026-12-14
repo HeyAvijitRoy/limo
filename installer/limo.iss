@@ -1,7 +1,7 @@
 ; limo.iss
 ; Inno Setup Compiler Script for LIMO
 
-#define LimoVersion "1.4.1"
+#define LimoVersion "1.5.0"
 
 [Setup]
 AppId={{D1C083BE-2D12-4AB5-AA04-170BF1AE1CFD}
@@ -43,11 +43,50 @@ Name: "{autodesktop}\LIMO"; Filename: "{app}\LIMO.exe"; WorkingDir: "{app}"; Ico
 [Registry]
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: none; ValueName: "LIMO"; Flags: dontcreatekey uninsdeletevalue
 
+[Run]
+Filename: "{app}\LIMO.exe"; WorkingDir: "{app}"; Flags: nowait runasoriginaluser skipifdoesntexist; Check: IsInAppUpdate
+
 [Code]
 var
   ShortcutPage: TWizardPage;
   DesktopShortcutCheckBox: TNewCheckBox;
   LaunchLimoCheckBox: TNewCheckBox;
+
+function OpenUpdateProcess(Access: LongWord; InheritHandle: Boolean; ProcessID: LongWord): THandle;
+  external 'OpenProcess@kernel32.dll stdcall';
+function WaitForUpdateProcess(Handle: THandle; Milliseconds: LongWord): LongWord;
+  external 'WaitForSingleObject@kernel32.dll stdcall';
+function CloseUpdateProcess(Handle: THandle): Boolean;
+  external 'CloseHandle@kernel32.dll stdcall';
+
+function UpdateProcessID: Integer;
+begin
+  Result := StrToIntDef(ExpandConstant('{param:LimoUpdatePid|0}'), 0);
+end;
+
+function IsInAppUpdate: Boolean;
+begin
+  Result := WizardSilent and (UpdateProcessID > 0);
+end;
+
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+var
+  Process: THandle;
+begin
+  Result := '';
+  if not IsInAppUpdate then
+    Exit;
+  { Wait for the PyInstaller parent to release the old executable. }
+  Process := OpenUpdateProcess($00100000, False, UpdateProcessID);
+  if Process = 0 then
+    Exit; { LIMO already exited. }
+  try
+    if WaitForUpdateProcess(Process, 30000) <> 0 then
+      Result := 'LIMO has not finished closing. Quit LIMO and run the installer again.';
+  finally
+    CloseUpdateProcess(Process);
+  end;
+end;
 
 procedure UpdateDesktopShortcut(Sender: TObject);
 begin
