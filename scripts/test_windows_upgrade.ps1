@@ -1,0 +1,70 @@
+param([string]$OutputDirectory = 'dist')
+
+$ErrorActionPreference = 'Stop'
+if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted') {
+    throw 'Run this machine-scope installation test on a disposable GitHub-hosted Windows runner.'
+}
+
+$registryName = '{D1C083BE-2D12-4AB5-AA04-170BF1AE1CFD}_is1'
+$records = @(
+    "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\$registryName",
+    "HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\$registryName"
+)
+
+function Get-Installation {
+    Get-ItemProperty -LiteralPath $records -ErrorAction SilentlyContinue
+}
+
+function Install-Version($installer, $version) {
+    $log = Join-Path $env:RUNNER_TEMP "limo-setup-$version.log"
+    $process = Start-Process -FilePath $installer -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/LOG=`"$log`"" -PassThru -WindowStyle Hidden
+    if (!$process.WaitForExit(120000) -or $process.ExitCode -ne 0) {
+        if (Test-Path -LiteralPath $log) { Get-Content -LiteralPath $log -Tail 35 | Write-Host }
+        throw "Setup for $version failed or timed out."
+    }
+    $found = @(Get-Installation)
+    if ($found.Count -ne 1 -or $found[0].DisplayVersion -ne $version) {
+        throw "Expected one registered installation of LIMO $version."
+    }
+    return $found[0]
+}
+
+$libraryDirectory = Join-Path $env:LOCALAPPDATA 'LIMO\Library'
+if ((Get-Installation) -or (Test-Path -LiteralPath $libraryDirectory)) { throw 'Expected a clean runner.' }
+$version = python -c 'from limo_project import __version__; print(__version__)'
+if ($LASTEXITCODE -ne 0 -or $version -notmatch '^\d+\.\d+\.\d+$') { throw 'Invalid LIMO version.' }
+
+$prior = Join-Path $env:RUNNER_TEMP 'LIMO_Setup-1.4.1.exe'
+Invoke-WebRequest -Uri 'https://github.com/HeyAvijitRoy/limo/releases/download/v1.4.1/LIMO_Setup-1.4.1.exe' -OutFile $prior
+if ((Get-FileHash -LiteralPath $prior -Algorithm SHA256).Hash -ne '66f14b3a95c61bd51c030edc2a56e0764a2a89812c7d04d3a78a5e856bde91ec') {
+    throw 'Published LIMO 1.4.1 installer hash mismatch.'
+}
+$old = Install-Version $prior '1.4.1'
+
+New-Item -ItemType Directory -Path $libraryDirectory -Force | Out-Null
+$env:LIMO_TEST_INDEX = Join-Path $libraryDirectory 'face_index.db'
+@'
+import os
+from limo_project.engine.database import DatabaseManager
+
+database = DatabaseManager(os.environ["LIMO_TEST_INDEX"])
+database.set_setting("release_upgrade_test", "keep this library")
+'@ | python -
+if ($LASTEXITCODE -ne 0) { throw 'Could not prepare the test library.' }
+$databaseHash = (Get-FileHash -LiteralPath $env:LIMO_TEST_INDEX -Algorithm SHA256).Hash
+
+$dist = (Resolve-Path -LiteralPath $OutputDirectory).Path
+$current = Install-Version (Join-Path $dist "LIMO_Setup-$version.exe") $version
+if ($current.InstallLocation -ne $old.InstallLocation) { throw 'Expected setup to upgrade in place.' }
+$installed = Join-Path $current.InstallLocation 'LIMO.exe'
+if ((Get-FileHash -LiteralPath $installed -Algorithm SHA256).Hash -ne
+    (Get-FileHash -LiteralPath (Join-Path $dist "LIMO-$version.exe") -Algorithm SHA256).Hash) {
+    throw 'The installed application differs from the packaged executable.'
+}
+if ((Get-FileHash -LiteralPath $env:LIMO_TEST_INDEX -Algorithm SHA256).Hash -ne $databaseHash) {
+    throw 'Setup modified the user library database.'
+}
+
+$process = Start-Process -FilePath $installed -ArgumentList '--help' -PassThru -WindowStyle Hidden
+if (!$process.WaitForExit(90000) -or $process.ExitCode -ne 0) { throw 'Installed LIMO did not pass the startup check.' }
+Write-Output "Verified the upgrade from 1.4.1 to $version, the installed executable, and the preserved library."

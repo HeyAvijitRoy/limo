@@ -30,9 +30,11 @@ def external_key_path(path):
     return path
 
 
-def generate_key(path):
+def generate_key(path, public_out=None):
     if path.exists():
         raise FileExistsError(f"A signing key already exists at {path}.")
+    if public_out is not None and (public_out.resolve() == path.resolve() or public_out.exists()):
+        raise FileExistsError(f"Choose a new, separate public output file. {public_out}")
     password = getpass("New signing-key passphrase: ")
     if not password or password != getpass("Confirm passphrase: "):
         raise ValueError("Enter matching, nonempty passphrases.")
@@ -41,8 +43,13 @@ def generate_key(path):
         output.write(key.private_bytes(Encoding.PEM, PrivateFormat.PKCS8,
                                        BestAvailableEncryption(password.encode("utf-8"))))
     public = key.public_key().public_bytes_raw()
+    fingerprint = hashlib.sha256(public).hexdigest()
+    if public_out is not None:
+        with public_out.open("x", encoding="ascii") as output:
+            json.dump({"public_key": public.hex(), "sha256": fingerprint}, output)
+            output.write("\n")
     print(f"Public key to pin: {public.hex()}")
-    print(f"Public-key SHA-256 fingerprint: {hashlib.sha256(public).hexdigest()}")
+    print(f"Public-key SHA-256 fingerprint: {fingerprint}")
 
 
 def sign_installer(path, installer, days):
@@ -76,21 +83,43 @@ def sign_installer(path, installer, days):
     print(f"Installer SHA-256: {digest}")
 
 
+def verify_installer(installer):
+    version = installer.stem.removeprefix("LIMO_Setup-")
+    version_key(version)
+    if installer.name != f"LIMO_Setup-{version}.exe":
+        raise ValueError("Use the versioned release installer.")
+    metadata = installer.with_name(f"LIMO-Update-{version}.json")
+    manifest = verify_manifest(metadata.read_bytes(), metadata.with_suffix(".json.sig").read_bytes(),
+                               version, TRUSTED_UPDATE_KEYS)
+    with installer.open("rb") as source:
+        if source.seek(0, 2) != manifest.size:
+            raise ValueError("The installer size differs from the signed release.")
+        source.seek(0)
+        if hashlib.file_digest(source, "sha256").hexdigest() != manifest.sha256:
+            raise ValueError("The installer SHA-256 differs from the signed release.")
+    print(f"Verified LIMO {version} against the pinned public key and signed SHA-256.")
+
+
 def main():
     parser = ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
     setup = commands.add_parser("keygen", help="Generate an encrypted offline Ed25519 key")
     setup.add_argument("key_file", type=external_key_path)
+    setup.add_argument("--public-out", type=Path, help="Write the public key and fingerprint as JSON")
     sign = commands.add_parser("sign", help="Sign the exact installer bytes for a release")
     sign.add_argument("key_file", type=external_key_path)
     sign.add_argument("installer", type=Path)
     sign.add_argument("--days", type=int, default=90)
+    verify = commands.add_parser("verify", help="Verify a signed installer without the private key")
+    verify.add_argument("installer", type=Path)
     args = parser.parse_args()
     try:
         if args.command == "keygen":
-            generate_key(args.key_file)
-        else:
+            generate_key(args.key_file, args.public_out)
+        elif args.command == "sign":
             sign_installer(args.key_file, args.installer, args.days)
+        else:
+            verify_installer(args.installer)
     except (OSError, ValueError, TypeError) as exc:
         parser.exit(1, f"{exc}\n")
 

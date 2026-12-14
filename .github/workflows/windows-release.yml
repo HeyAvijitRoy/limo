@@ -1,0 +1,61 @@
+name: Windows release candidate
+
+on:
+  push:
+    branches: ['release/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-release-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: windows-2025
+    timeout-minutes: 50
+    env:
+      QT_QPA_PLATFORM: offscreen
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+        with:
+          python-version: '3.12'
+          architecture: x64
+          cache: pip
+      - name: Install Python dependencies
+        run: python -m pip install -r requirements.txt pyinstaller==6.21.0
+      - name: Run tests
+        run: python -m pytest -q -p no:cacheprovider
+      - name: Install the pinned Inno Setup compiler
+        shell: pwsh
+        run: |
+          $setup = Join-Path $env:RUNNER_TEMP 'innosetup-6.7.4.exe'
+          $compiler = Join-Path $env:RUNNER_TEMP 'inno-6.7.4'
+          Invoke-WebRequest -Uri 'https://github.com/jrsoftware/issrc/releases/download/is-6_7_4/innosetup-6.7.4.exe' -OutFile $setup
+          if ((Get-FileHash -LiteralPath $setup -Algorithm SHA256).Hash -ne 'a549929319f9120716677c685535ca4671e4b937b5fdc87e2585f32d8eb30e8c') {
+            throw 'Inno Setup download hash mismatch.'
+          }
+          $process = Start-Process -FilePath $setup -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/DIR=`"$compiler`"" -PassThru -WindowStyle Hidden
+          if (!$process.WaitForExit(120000) -or $process.ExitCode -ne 0) { throw 'Could not install Inno Setup.' }
+          "LIMO_ISCC=$(Join-Path $compiler 'ISCC.exe')" >> $env:GITHUB_ENV
+      - name: Build Windows installer and standalone executable
+        shell: pwsh
+        run: ./scripts/build_windows.ps1 -OutputDirectory dist -Iscc $env:LIMO_ISCC
+      - name: Verify upgrade from the published LIMO 1.4.1
+        shell: pwsh
+        run: ./scripts/test_windows_upgrade.ps1 -OutputDirectory dist
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: windows-release-candidate-${{ github.sha }}
+          path: |
+            dist/LIMO-*.exe
+            dist/LIMO_Setup-*.exe
+            dist/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0
