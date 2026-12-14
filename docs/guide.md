@@ -1,10 +1,10 @@
 # LIMO User Guide
 
-LIMO is a free, open-source offline photo organizer and face-search app for 64-bit Windows. The current public version is 1.4.1.
+LIMO is a free, open-source offline photo organizer and face-search app for 64-bit Windows. The current public version is 1.5.0.
 
 ## Install or upgrade
 
-Download the [Windows installer](https://github.com/HeyAvijitRoy/limo/releases/download/v1.4.1/LIMO_Setup-1.4.1.exe) or [standalone executable](https://github.com/HeyAvijitRoy/limo/releases/download/v1.4.1/LIMO-1.4.1.exe). [SHA-256 checksums](https://github.com/HeyAvijitRoy/limo/releases/download/v1.4.1/SHA256SUMS.txt) are available for both files. Quit LIMO before upgrading a running copy.
+Download the [Windows installer](https://github.com/HeyAvijitRoy/limo/releases/download/v1.5.0/LIMO_Setup-1.5.0.exe) or [standalone executable](https://github.com/HeyAvijitRoy/limo/releases/download/v1.5.0/LIMO-1.5.0.exe). [SHA-256 checksums](https://github.com/HeyAvijitRoy/limo/releases/download/v1.5.0/SHA256SUMS.txt) are available for both files. Quit LIMO before upgrading a running copy.
 
 ## Browse and index a folder
 

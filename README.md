@@ -7,8 +7,8 @@
 <p align="center">Free, open-source photo organizer and offline face search for Windows.</p>
 
 <p align="center">
-  <a href="https://github.com/HeyAvijitRoy/limo/releases/download/v1.4.1/LIMO_Setup-1.4.1.exe"><img alt="Windows installer, version 1.4.1" src="https://img.shields.io/badge/Windows%20installer-1.4.1-15599B?style=for-the-badge"></a>
-  <a href="https://github.com/HeyAvijitRoy/limo/releases/download/v1.4.1/LIMO-1.4.1.exe"><img alt="Standalone EXE" src="https://img.shields.io/badge/Standalone%20EXE-15599B?style=for-the-badge"></a>
+  <a href="https://github.com/HeyAvijitRoy/limo/releases/download/v1.5.0/LIMO_Setup-1.5.0.exe"><img alt="Windows installer, version 1.5.0" src="https://img.shields.io/badge/Windows%20installer-1.5.0-15599B?style=for-the-badge"></a>
+  <a href="https://github.com/HeyAvijitRoy/limo/releases/download/v1.5.0/LIMO-1.5.0.exe"><img alt="Standalone EXE" src="https://img.shields.io/badge/Standalone%20EXE-15599B?style=for-the-badge"></a>
 </p>
 
 <p align="center">
@@ -38,19 +38,21 @@
 
 ## Getting started
 
-1. Run the Windows installer or open the standalone EXE on 64-bit Windows. [SHA-256 checksums](https://github.com/HeyAvijitRoy/limo/releases/download/v1.4.1/SHA256SUMS.txt)
+1. Run the Windows installer or open the standalone EXE on 64-bit Windows. [SHA-256 checksums](https://github.com/HeyAvijitRoy/limo/releases/download/v1.5.0/SHA256SUMS.txt)
 2. Select **Choose Folder**. LIMO opens **Browse Disk** and starts indexing JPEG, PNG, BMP, and WebP photos.
 3. Double-click a photo to open the viewer. Press **I** for Photo Info, or open **Face Search** and choose a reference photo to look for matches in the index.
 4. If you close the window with close-to-tray enabled, double-click the tray icon to return. Choose **Quit LIMO** from the tray or Library menu to exit.
 
 If LIMO 1.0.0 lost its index, quit the old app before upgrading and choose the folder again after installation. [Original restart issue](https://github.com/HeyAvijitRoy/limo/issues/1)
 
-## Unreleased photo workflows
+## Photo workflows
 
 - **Save people.** In Face Search, choose a face from a reference photo and select **Save as Person**. Pick a saved name to reopen its matches, or use the adjacent menu to rename or remove it.
 - **Inspect and compare.** Select a photo and use **Info** beside the gallery controls. Select two photos and choose **Compare** for side-by-side review with optional synchronized zoom and pan.
 - **Group and save views.** Use **Views** to group indexed photos by capture month, filter to favorites, or save the current category, folder, filename filter, and sort. Right-click a photo to mark it as a favorite.
 - **Review duplicates.** Choose **Library → Review Duplicates** for byte-identical copies or visually similar candidates in the current folder and its subfolders. Select two rows to compare them. The review leaves the photo files untouched.
+
+Installed copies can use **Help → Check for Updates**. LIMO verifies the release signature and installer hash before installing an approved update.
 
 ## Architecture and technical highlights
 

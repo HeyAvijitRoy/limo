@@ -2,13 +2,13 @@
 
 > LIMO (Local Intelligent Media Organizer) is a free, open-source offline photo organizer and face-search application for 64-bit Windows.
 
-LIMO opens photo folders while indexing runs. It provides reference-photo face search, automatic categories, continuous thumbnail scrolling, a photo viewer with EXIF, and a persistent local index. The current public version is 1.4.1, released December 11, 2026.
+LIMO opens photo folders while indexing runs. It provides reference-photo face search, automatic categories, continuous thumbnail scrolling, saved people, side-by-side comparison, EXIF, favorites, duplicate review, and a persistent local index. The current public version is 1.5.0, released December 14, 2026.
 
 ## Download
 
-- [Windows installer](https://github.com/HeyAvijitRoy/limo/releases/download/v1.4.1/LIMO_Setup-1.4.1.exe): Installer with optional desktop shortcut.
-- [Standalone executable](https://github.com/HeyAvijitRoy/limo/releases/download/v1.4.1/LIMO-1.4.1.exe): Run LIMO directly.
-- [SHA-256 checksums](https://github.com/HeyAvijitRoy/limo/releases/download/v1.4.1/SHA256SUMS.txt): Digests for both downloads.
+- [Windows installer](https://github.com/HeyAvijitRoy/limo/releases/download/v1.5.0/LIMO_Setup-1.5.0.exe): Installer with optional desktop shortcut.
+- [Standalone executable](https://github.com/HeyAvijitRoy/limo/releases/download/v1.5.0/LIMO-1.5.0.exe): Run LIMO directly.
+- [SHA-256 checksums](https://github.com/HeyAvijitRoy/limo/releases/download/v1.5.0/SHA256SUMS.txt): Digests for both downloads.
 - [Release notes](https://avijitroy.com/limo/release-notes/): Changes and upgrade guidance.
 
 ## Documentation
