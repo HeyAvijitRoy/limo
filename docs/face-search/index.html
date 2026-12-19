@@ -133,7 +133,7 @@
 
 <section id="matches">
   <h2>Review likely matches</h2>
-  <p>Results update when the reference loads. Double-click a result to see the full photo. In this six-photo sample library, LIMO returned four matches at the default tolerance of 0.55, including the reference photo because it was in the indexed folder.</p>
+  <p>Results update when the reference loads. Double-click a result to see the full photo. In this six-photo sample library, LIMO returned four matches at the default <strong>Balanced</strong> matching, including the reference photo because it was in the indexed folder.</p>
   <figure class="product-shot guide-shot">
     <a href="../assets/limo-face-matches.jpg" data-screenshot="Face-search results in LIMO" aria-label="Enlarge screenshot of the four face-search results"><img src="../assets/limo-face-matches.jpg" width="1200" height="620" loading="lazy" decoding="async" alt="LIMO shows the loaded reference photo on the left and four likely matches at 0.55 tolerance"></a>
     <figcaption>The default setting finds four photos in this sample. Select a screenshot to enlarge it.</figcaption>
@@ -142,11 +142,11 @@
 
 <section id="tolerance">
   <h2>Refine the results</h2>
-  <p>Move <strong>Match tolerance</strong> down to show closer matches or up to include more possibilities. In this example, lowering the value to 0.43 reduced the results from four to three. Adjust it based on what you see in your own library.</p>
+  <p>Move <strong>Matching</strong> to the left for fewer, closer matches, or to the right to include more possible matches. The setting is shown in words, from <strong>Very strict</strong> to <strong>Very relaxed</strong>. In this example, a very strict setting reduced the results from four to three. Adjust it based on what you see in your own library.</p>
   <p>When feedback buttons appear, use thumbs up to confirm a match or thumbs down to reject it. LIMO keeps your scroll position as results refresh.</p>
   <figure class="product-shot guide-shot">
     <a href="../assets/limo-face-refine.jpg" data-screenshot="Refined face-search results in LIMO" aria-label="Enlarge screenshot of the refined face-search results"><img src="../assets/limo-face-refine.jpg" width="1200" height="620" loading="lazy" decoding="async" alt="Three photos remain after lowering the match tolerance to 0.43"></a>
-    <figcaption>Lowering the tolerance removes the least similar result in this example.</figcaption>
+    <figcaption>A stricter setting removes the least similar result in this example.</figcaption>
   </figure>
 </section>
 
@@ -156,9 +156,9 @@
   <ul>
     <li><strong>Confirmed faces</strong> become extra examples of the person, so photos that look like them are found too.</li>
     <li><strong>A rejected face</strong> also hides other photos that look more like it than like the person. One answer about a lookalike usually clears most of their photos.</li>
-    <li><strong>After a few answers, yes and no,</strong> LIMO sets the match tolerance for that person itself. The note under the slider says when it has. If you move the slider, LIMO keeps your value.</li>
+    <li><strong>After a few answers, yes and no,</strong> LIMO tunes matching for that person itself. The note under the slider says when it has. If you move the slider, LIMO keeps your setting and offers <strong>Use it</strong> when your answers suggest another one.</li>
   </ul>
-  <p>Choose <strong>Review uncertain matches</strong> to answer questions about the faces LIMO is least sure of. It shows the person beside one face at a time: press <kbd>Y</kbd> for the same person, <kbd>N</kbd> for not them, <kbd>S</kbd> to skip, or <kbd>Ctrl</kbd>+<kbd>Z</kbd> to undo. These answers teach LIMO the most.</p>
+  <p>Choose <strong>Review matches</strong> to answer questions about the faces LIMO is least sure of. It shows the person beside one face at a time, with the whole photo and that face boxed, so you can see which face is meant: press <kbd>Y</kbd> for the same person, <kbd>N</kbd> for not them, <kbd>S</kbd> to skip, or <kbd>Ctrl</kbd>+<kbd>Z</kbd> to undo. These answers teach LIMO the most.</p>
   <p>Answers stay with a saved person. To start over, choose <strong>Forget match answers</strong> from the person menu.</p>
 </section>
 
@@ -167,7 +167,7 @@
   <ul>
     <li><strong>Check the scan.</strong> A photo can appear in Browse Disk before LIMO finishes analyzing its faces. Check the status bar and use <a href="../guide/#troubleshoot">Scan Report</a> if the file could not be read.</li>
     <li><strong>Clear filters.</strong> Switch to <strong>Library</strong>, choose <strong>All</strong>, and clear the filename filter to search the full indexed library.</li>
-    <li><strong>Try a different reference or raise the tolerance slightly.</strong> A sharper reference or a view of the face from a similar angle can help. Review the extra results after raising the tolerance.</li>
+    <li><strong>Try a different reference or relax matching slightly.</strong> A sharper reference or a view of the face from a similar angle can help. Review the extra results after moving <strong>Matching</strong> to the right.</li>
     <li><strong>Check your answers.</strong> A face rejected by mistake can hide similar photos. Choose <strong>Forget match answers</strong> from the person menu to start over.</li>
   </ul>
   <p class="meta">Screenshots were captured in LIMO with AI-generated sample photos.</p>

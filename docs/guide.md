@@ -16,9 +16,9 @@ Supported photo formats include JPEG, PNG, BMP, WebP, TIFF, HEIC and HEIF (inclu
 
 ## Search by face
 
-Open **Face Search** and choose a reference image. Adjust match tolerance and confirm or reject possible matches. LIMO learns from your answers: a rejected face also hides photos that look more like it than like the person, and after a few answers, yes and no, LIMO sets the tolerance for that person. **Review uncertain matches** asks about the faces LIMO is least sure of. Results depend on the reference and how clearly faces are visible. Face search uses the completed local index.
+Open **Face Search** and choose a reference image. Move **Matching** toward strict or relaxed, and confirm or reject possible matches. LIMO learns from your answers: a rejected face also hides photos that look more like it than like the person, and after a few answers, yes and no, LIMO tunes matching for that person. **Review matches** asks about the faces LIMO is least sure of. Results depend on the reference and how clearly faces are visible. Face search uses the completed local index.
 
-[Read the face-search guide](https://avijitroy.com/limo/face-search/) for screenshots, tolerance examples, and troubleshooting.
+[Read the face-search guide](https://avijitroy.com/limo/face-search/) for screenshots, matching examples, and troubleshooting.
 
 ## Stop or resume a scan
 

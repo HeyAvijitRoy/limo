@@ -25,7 +25,7 @@
 ## 🌟 Key Features
 
 - **Browse while indexing.** Open photos and subfolders immediately in **Browse Disk**. In the indexed views, use **Library** for a flat gallery or **Folders** for folder-by-folder navigation.
-- **Offline face search.** Drop in a reference photo and adjust **Match tolerance** to control which likely matches appear. [Read the face-search guide](https://avijitroy.com/limo/face-search/).
+- **Offline face search.** Drop in a reference photo and move **Matching** between strict and relaxed to control which likely matches appear. [Read the face-search guide](https://avijitroy.com/limo/face-search/).
 - **Refine matches with feedback.** Confirm a match to add another example for that reference, or reject it to remove it from those results. The gallery keeps your scroll position when feedback refreshes the results.
 - **Automatic categories.** LIMO suggests Portrait, Couple, Group, Landscape, and Documents categories. Select multiple photos to change their category together, and LIMO can apply saved corrections to similar photos. Selected tiles stay highlighted while you work.
 - **Persistent library and resumable scans.** The selected folder, index, and feedback survive restarts. Scans reuse completed work, skip unchanged files, and preserve saved results if a drive is unavailable.

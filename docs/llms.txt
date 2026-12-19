@@ -16,7 +16,7 @@ LIMO was inspired by Picasa's local photo browsing and face search, and is an in
 ## Documentation
 
 - [Project homepage](https://avijitroy.com/limo/): Features, screenshots, and frequently asked questions.
-- [Face Search Guide](https://avijitroy.com/limo/face-search/): Reference photos, match tolerance, learning from answers, and missing results.
+- [Face Search Guide](https://avijitroy.com/limo/face-search/): Reference photos, the Matching setting, learning from answers, and missing results.
 - [Face-search walkthrough](https://avijitroy.com/limo/#face-search)
 - [User guide](https://avijitroy.com/limo/guide.md): Installation, face search, EXIF, and scan troubleshooting in Markdown.
 - [Privacy and local storage](https://avijitroy.com/limo/privacy/): Local app data and project website analytics.

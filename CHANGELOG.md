@@ -13,12 +13,13 @@ There is no 1.6.0: its HEIC and TIFF work ships here together with RAW.
 - Index and view camera RAW files: DNG, CR2, CR3, NEF, NRW, ARW, RAF, ORF, RW2, PEF and SRW. LIMO reads the JPEG preview the camera embeds in each RAW file, so a RAW photo indexes as fast as a JPEG; RAW files whose preview is too small to find faces in are developed at half size instead. Photo Info shows the RAW format, its full dimensions and the camera details.
 - Index and view iPhone HEIC and HEIF photos, Canon HIF photos, and TIFF scans, including 16-bit grayscale scans, which no longer show as plain white.
 - HEIC, TIFF and RAW photos work everywhere JPEGs do: the viewer, Compare, Photo Info, Browse Disk, duplicate review, and as the reference photo in Face search.
-- Face search learns from your answers. A rejected face also hides other photos that look more like it than like the person. After a few answers, yes and no, LIMO sets the match tolerance for that person itself; a tolerance you choose is kept.
-- **Review uncertain matches** in Face search asks about the faces LIMO is least sure of, one at a time, with undo. **Forget match answers** in the person menu clears them.
+- Face search learns from your answers. A rejected face also hides other photos that look more like it than like the person. After a few answers, yes and no, LIMO tunes matching for that person itself; a setting you choose is kept, and **Use it** applies the suggested one.
+- **Review matches** in Face search asks about the faces LIMO is least sure of, one at a time, showing each face close up and boxed in its photo, with undo. **Forget match answers** in the person menu clears them.
 - **Help → About → Third-party licenses** lists the open-source components in LIMO, with their license texts.
 
 ### Changed
 
+- **Match tolerance** is now **Matching**, described in words from Very strict to Very relaxed, with the number in its tooltip.
 - About 77 MB less memory in the app and in each indexing process: LIMO now loads only the face models it uses. Face results are unchanged.
 - The Windows download is smaller: it no longer carries OpenCV's video library or unused face models.
 - Duplicate review uses less memory on large PNG, WebP, TIFF and HEIC photos: they are shrunk before they are compared, as JPEGs already were.
