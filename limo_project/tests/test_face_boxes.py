@@ -100,6 +100,10 @@ def test_a_result_tile_marks_its_face(app):
 def test_face_search_finds_missing_boxes_in_the_background(app, tmp_path, monkeypatch):
     from limo_project.ui import main_window
 
+    from concurrent.futures import ThreadPoolExecutor
+
+    # the real lookup runs in a helper process; a thread lets the test count the calls
+    monkeypatch.setattr(main_window, "ProcessPoolExecutor", lambda **options: ThreadPoolExecutor(1))
     looked_up = []
     monkeypatch.setattr(main_window, "find_face_box",
                         lambda path, vector: looked_up.append(path) or (BOX if path.endswith("0.jpg") else None))

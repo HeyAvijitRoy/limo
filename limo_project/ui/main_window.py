@@ -1,7 +1,9 @@
 import os
 import sys
 import logging
+import multiprocessing as mp
 import sqlite3
+from concurrent.futures import ProcessPoolExecutor, wait as wait_futures
 from collections import OrderedDict
 from datetime import datetime
 from threading import Condition
@@ -158,26 +160,33 @@ class ThumbnailThread(QThread):
 
 
 class FaceBoxThread(QThread):
-    """Finds where faces indexed before LIMO 1.7 are in their photos, and saves it."""
+    """Finds where faces indexed before LIMO 1.7 are in their photos, and saves it.
+
+    The search runs in a helper process: dlib holds Python's global lock while it finds faces,
+    so running it in this process would freeze the window for a fraction of a second per face.
+    """
     found = pyqtSignal(int, int, object)  # generation, embedding_id, box or None
 
-    def __init__(self, db, generation, requests, parent):
+    def __init__(self, db, generation, requests, helper, parent):
         super().__init__(parent)
         self.db = db
         self.generation = generation
         self.requests = requests  # [(embedding_id, path)]
+        self.helper = helper  # a one-worker ProcessPoolExecutor
 
     def run(self):
         try:
             vectors = self.db.get_face_vectors(embedding_id for embedding_id, _ in self.requests)
-            for embedding_id, path in self.requests:
-                if self.isInterruptionRequested():
-                    return
-                vector = vectors.get(embedding_id)
-                if vector is None:
-                    continue
+            jobs = [(embedding_id, self.helper.submit(find_face_box, path, vectors[embedding_id]))
+                    for embedding_id, path in self.requests if embedding_id in vectors]
+            for index, (embedding_id, job) in enumerate(jobs):
+                while not wait_futures([job], timeout=0.1).done:
+                    if self.isInterruptionRequested():
+                        for _, pending in jobs[index:]:
+                            pending.cancel()
+                        return
                 try:
-                    box = find_face_box(path, vector)
+                    box = job.result()
                 except OSError:  # unreadable for now, such as an unplugged drive: try again another time
                     self.found.emit(self.generation, embedding_id, None)
                     continue
@@ -894,6 +903,7 @@ class MainWindow(QMainWindow):
         self.thumbnail_thread = None
         self.thumbnail_generation = 0
         self.face_box_thread = None
+        self.face_box_helper = None  # a helper process, started the first time a face box has to be found
         self.thumbnail_cache = OrderedDict()
         self.gallery_tiles = {}
         self.gallery_rows = []
@@ -1723,6 +1733,9 @@ class MainWindow(QMainWindow):
                 or self.thumbnail_thread is not None or self.face_box_thread is not None or self.updates.busy):
             event.ignore()
             return
+        if self.face_box_helper is not None:
+            self.face_box_helper.shutdown(wait=False, cancel_futures=True)
+            self.face_box_helper = None
         if self.update_installer is not None:
             installer = self.update_installer
             self.update_installer = None
@@ -2569,7 +2582,10 @@ class MainWindow(QMainWindow):
             self.thumbnail_thread.finished.connect(self.on_thumbnails_finished)
             self.thumbnail_thread.start()
         if box_requests and self.face_box_thread is None and not self.closing:
-            self.face_box_thread = FaceBoxThread(self.db, self.thumbnail_generation, box_requests, self)
+            if self.face_box_helper is None:
+                self.face_box_helper = ProcessPoolExecutor(max_workers=1, mp_context=mp.get_context("spawn"))
+            self.face_box_thread = FaceBoxThread(
+                self.db, self.thumbnail_generation, box_requests, self.face_box_helper, self)
             self.face_box_thread.found.connect(self.on_face_box_found)
             self.face_box_thread.finished.connect(self.on_face_boxes_finished)
             self.face_box_thread.start()
