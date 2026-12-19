@@ -4,6 +4,25 @@ Notable changes to LIMO are recorded here. Version dates follow the Git tags.
 
 ## [Unreleased]
 
+## [1.7.0] - Unreleased
+
+There is no 1.6.0: its HEIC and TIFF work ships here together with RAW.
+
+### Added
+
+- Index and view camera RAW files: DNG, CR2, CR3, NEF, NRW, ARW, RAF, ORF, RW2, PEF and SRW. LIMO reads the JPEG preview the camera embeds in each RAW file, so a RAW photo indexes as fast as a JPEG; RAW files whose preview is too small to find faces in are developed at half size instead. Photo Info shows the RAW format, its full dimensions and the camera details.
+- Index and view iPhone HEIC and HEIF photos, Canon HIF photos, and TIFF scans, including 16-bit grayscale scans, which no longer show as plain white.
+- Face search learns from your answers. A rejected face also hides other photos that look more like it than like the person. After a few answers, yes and no, LIMO sets the match tolerance for that person itself; a tolerance you choose is kept.
+- **Review uncertain matches** in Face search asks about the faces LIMO is least sure of, one at a time, with undo. **Forget match answers** in the person menu clears them.
+- **Help → About → Third-party licenses** lists the open-source components in LIMO, with their license texts.
+
+### Changed
+
+- About 77 MB less memory in the app and in each indexing process: LIMO now loads only the face models it uses. Face results are unchanged.
+- The Windows download is smaller: it no longer carries OpenCV's video library or unused face models.
+- Browse Disk reuses thumbnails from the library index and keeps recent ones in memory, so returning to a folder is immediate.
+- Similar-photo review no longer reports a camera's RAW+JPEG pair as duplicates.
+
 ## [1.5.0] - 2026-12-14
 
 ### Added

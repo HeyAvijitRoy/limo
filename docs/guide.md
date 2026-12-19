@@ -12,7 +12,7 @@ Download the [Windows installer](https://github.com/HeyAvijitRoy/limo/releases/d
 2. Use **Library** or **Folders** for indexed photos. Filter by filename, sort, or select a category. Ctrl+F focuses the filename filter.
 3. Double-click a photo to open the viewer. Press **I** for Photo Info. When embedded coordinates are available, choose **Show location** to reveal them locally.
 
-Supported photo formats include JPEG, PNG, BMP, and WebP. Thumbnails load as you scroll.
+Supported photo formats include JPEG, PNG, BMP, WebP, TIFF, HEIC and HEIF (including Canon HIF), and camera RAW: DNG, CR2, CR3, NEF, NRW, ARW, RAF, ORF, RW2, PEF and SRW. For RAW files LIMO shows the preview the camera embeds; it does not develop RAW files. Thumbnails load as you scroll.
 
 ## Search by face
 
