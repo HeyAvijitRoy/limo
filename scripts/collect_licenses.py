@@ -29,7 +29,6 @@ PACKAGES = {
     "pillow": "Pillow",
     "pi-heif": "pi-heif",
     "dlib": "dlib",
-    "face-recognition": "face_recognition",
     "face_recognition_models": "face_recognition_models",
     "cryptography": "cryptography",
     "cffi": "cffi",

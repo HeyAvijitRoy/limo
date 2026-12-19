@@ -26,7 +26,6 @@ def notice_version(component):
     ("OpenCV (opencv-python-headless)", lambda: version("opencv-python-headless")),
     ("NumPy", lambda: version("numpy")),
     ("dlib", lambda: version("dlib")),
-    ("face_recognition", lambda: version("face-recognition")),
     ("face_recognition_models", lambda: version("face_recognition_models")),
     ("cryptography", lambda: version("cryptography")),
     ("cffi", lambda: version("cffi")),
@@ -55,7 +54,7 @@ def test_notices_state_how_the_windows_build_is_licensed():
 
 
 @pytest.mark.parametrize("folder", ["PyQt6", "Qt6", "PyQt6-sip", "numpy", "opencv", "Pillow", "pi-heif",
-                                    "dlib", "face_recognition", "face_recognition_models", "cryptography",
+                                    "dlib", "face_recognition_models", "cryptography",
                                     "cffi", "psutil", "PyInstaller", "Python", "libheif", "libde265"])
 def test_every_component_has_its_license_text(folder):
     files = [path for path in (ROOT / "licenses" / folder).rglob("*") if path.is_file()]

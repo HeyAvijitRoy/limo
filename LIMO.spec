@@ -2,13 +2,15 @@
 from pathlib import Path
 from runpy import run_path
 
-from PyInstaller.utils.hooks import collect_data_files
+import face_recognition_models
 
 version = run_path(str(Path(SPECPATH) / "limo_project" / "__init__.py"))["__version__"]
 
-datas = []
-datas += collect_data_files('face_recognition_models')
-datas += collect_data_files('face_recognition')
+datas = [
+    # only the face models LIMO loads (see limo_project/engine/faces.py), not the 100 MB 68-point model
+    (str(Path(face_recognition_models.__file__).parent / 'models' / name), 'models')
+    for name in ('shape_predictor_5_face_landmarks.dat', 'dlib_face_recognition_resnet_model_v1.dat')
+]
 datas += [
     ('installer\\logo.png', 'installer'),
     ('installer\\logo.ico', 'installer'),
@@ -28,7 +30,7 @@ a = Analysis(
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],
-    excludes=[],
+    excludes=["face_recognition"],  # LIMO calls dlib directly; see limo_project/engine/faces.py
     noarchive=False,
     optimize=0,
 )

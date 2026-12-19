@@ -27,7 +27,6 @@ release's tag together with the sources of the components below.
 | OpenCV (opencv-python-headless) | 4.13.0.92 | Apache-2.0, plus the bundled libraries in its third-party notice | https://github.com/opencv/opencv-python |
 | NumPy | 2.5.0 | BSD-3-Clause and others listed in its notices | https://github.com/numpy/numpy |
 | dlib | 20.0.1 | Boost Software License 1.0 | https://github.com/davisking/dlib |
-| face_recognition | 1.3.0 | MIT | https://github.com/ageitgey/face_recognition |
 | face_recognition_models | 0.3.0 | CC0-1.0 | https://github.com/ageitgey/face_recognition_models |
 | cryptography | 51.0.1 | Apache-2.0 or BSD-3-Clause | https://github.com/pyca/cryptography |
 | cffi | 2.0.0 | MIT | https://github.com/python-cffi/cffi |
@@ -53,6 +52,6 @@ video, so the Windows build leaves that library out.
 ## Face model data
 
 The face models come from face_recognition_models and are dedicated to the public domain (CC0).
-dlib documents that its 68-point landmark model was trained on the iBUG 300-W dataset, whose
-terms restrict commercial use. LIMO does not use that model; it uses the 5-point landmark model
-and the face recognition model.
+LIMO ships two of them: the 5-point landmark model and the face recognition model. It does not
+ship dlib's 68-point landmark model, which was trained on the iBUG 300-W dataset, whose terms
+restrict commercial use.

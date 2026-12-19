@@ -13,7 +13,7 @@ from pathlib import Path
 DEPENDENCY_DISTS = {
     "numpy": "numpy",
     "opencv-python-headless": "opencv-python-headless",
-    "face_recognition": "face-recognition",
+    "face_recognition_models": "face_recognition_models",
     "dlib": "dlib",
     "PyQt6": "PyQt6",
     "Pillow": "Pillow",
