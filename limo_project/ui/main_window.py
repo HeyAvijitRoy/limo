@@ -13,7 +13,7 @@ from PyQt6.QtWidgets import (
     QFrame, QSplitter, QMessageBox, QMenu, QSystemTrayIcon, QButtonGroup,
     QApplication, QDialog, QInputDialog, QSizePolicy, QStackedWidget
 )
-from PyQt6.QtCore import QByteArray, Qt, pyqtSignal, QThread, QSize, QTimer, QEvent, QPoint, QUrl, QSignalBlocker
+from PyQt6.QtCore import QByteArray, Qt, pyqtSignal, QThread, QSize, QTimer, QEvent, QPoint, QUrl, QSignalBlocker, QRectF
 from PyQt6.QtGui import QPixmap, QIcon, QAction, QPainter, QColor, QBrush, QPen, QPolygon, QDesktopServices, QGuiApplication
 from limo_project import __version__
 from limo_project.resources import get_resource_path
@@ -36,6 +36,7 @@ from limo_project.ui.updates import UpdateController
 from limo_project.engine.vision_core import (
     load_and_downscale_image,
     extract_faces_and_embeddings,
+    find_face_box,
     CategoryClassifier
 )
 
@@ -154,6 +155,38 @@ class ThumbnailThread(QThread):
             logger.exception("Unable to load gallery thumbnails")
             for index, _ in self.requests:
                 self.loaded.emit(self.generation, index, None)
+
+
+class FaceBoxThread(QThread):
+    """Finds where faces indexed before LIMO 1.7 are in their photos, and saves it."""
+    found = pyqtSignal(int, int, object)  # generation, embedding_id, box or None
+
+    def __init__(self, db, generation, requests, parent):
+        super().__init__(parent)
+        self.db = db
+        self.generation = generation
+        self.requests = requests  # [(embedding_id, path)]
+
+    def run(self):
+        try:
+            vectors = self.db.get_face_vectors(embedding_id for embedding_id, _ in self.requests)
+            for embedding_id, path in self.requests:
+                if self.isInterruptionRequested():
+                    return
+                vector = vectors.get(embedding_id)
+                if vector is None:
+                    continue
+                try:
+                    box = find_face_box(path, vector)
+                except OSError:  # unreadable for now, such as an unplugged drive: try again another time
+                    self.found.emit(self.generation, embedding_id, None)
+                    continue
+                except (ValueError, Image.DecompressionBombError):
+                    box = None
+                self.db.set_face_boxes({embedding_id: box})
+                self.found.emit(self.generation, embedding_id, box)
+        except Exception:
+            logger.exception("Unable to find face boxes")
 
 
 class ImageDropZone(QLabel):
@@ -607,10 +640,12 @@ class ImageTile(QWidget):
     favoriteClicked = pyqtSignal(str, bool)
 
     def __init__(self, file_path, name, category, thumbnail_blob, distance=None, embedding_id=None,
-                 is_selected=False, parent=None, *, disk_only=False, width=160, favorite=False):
+                 is_selected=False, parent=None, *, disk_only=False, width=160, favorite=False, face_box=None):
         super().__init__(parent)
         self.file_path = file_path
         self.embedding_id = embedding_id
+        self.face_box = face_box  # (top, right, bottom, left) fractions: marks which face a result is about
+        self.thumbnail_pixmap = None
         self.is_selected = is_selected
         self.disk_only = disk_only
         self.favorite = favorite
@@ -728,9 +763,29 @@ class ImageTile(QWidget):
     def set_thumbnail(self, thumbnail):
         pixmap = QPixmap()
         if pixmap.loadFromData(thumbnail):
-            self.img_label.setPixmap(pixmap.scaled(
+            self.thumbnail_pixmap = pixmap.scaled(
                 self.img_label.size(), Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation
-            ))
+            )
+            self.show_thumbnail()
+
+    def set_face_box(self, box):
+        self.face_box = box
+        if self.thumbnail_pixmap is not None:
+            self.show_thumbnail()
+
+    def show_thumbnail(self):
+        pixmap = self.thumbnail_pixmap
+        if self.face_box:
+            pixmap = QPixmap(pixmap)
+            top, right, bottom, left = self.face_box
+            width, height = pixmap.width(), pixmap.height()
+            painter = QPainter(pixmap)
+            painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+            painter.setPen(QPen(QColor("#a29bfe"), 2))
+            painter.drawRect(QRectF(left * width - 2, top * height - 2,
+                                    (right - left) * width + 4, (bottom - top) * height + 4))
+            painter.end()
+        self.img_label.setPixmap(pixmap)
 
     def update_style(self):
         if self.is_selected:
@@ -838,6 +893,7 @@ class MainWindow(QMainWindow):
         self.gallery_thread = None
         self.thumbnail_thread = None
         self.thumbnail_generation = 0
+        self.face_box_thread = None
         self.thumbnail_cache = OrderedDict()
         self.gallery_tiles = {}
         self.gallery_rows = []
@@ -1660,9 +1716,11 @@ class MainWindow(QMainWindow):
             self.sync_status_label.setText("Saving scan progress before quitting...")
         if self.thumbnail_thread is not None:
             self.thumbnail_thread.requestInterruption()
+        if self.face_box_thread is not None:
+            self.face_box_thread.requestInterruption()
         self.updates.cancel()
         if (self.index_thread is not None or self.gallery_thread is not None
-                or self.thumbnail_thread is not None or self.updates.busy):
+                or self.thumbnail_thread is not None or self.face_box_thread is not None or self.updates.busy):
             event.ignore()
             return
         if self.update_installer is not None:
@@ -2289,6 +2347,27 @@ class MainWindow(QMainWindow):
         self.thumbnail_cache.clear()
         if self.thumbnail_thread is not None:
             self.thumbnail_thread.requestInterruption()
+        if self.face_box_thread is not None:
+            self.face_box_thread.requestInterruption()
+
+    def on_face_box_found(self, generation, embedding_id, box):
+        if self.closing or generation != self.thumbnail_generation:
+            return
+        for index, item in enumerate(self.gallery_rows):
+            if isinstance(item, dict) and item.get("embedding_id") == embedding_id:
+                item["face_box"] = box or False  # False: looked up, nothing to mark
+                tile = self.gallery_tiles.get(index)
+                if isinstance(tile, ImageTile) and box:
+                    tile.set_face_box(box)
+
+    def on_face_boxes_finished(self):
+        worker = self.face_box_thread
+        self.face_box_thread = None
+        worker.deleteLater()
+        if self.closing:
+            self.close()
+        else:
+            self.schedule_viewport_update()
 
     def on_thumbnail_loaded(self, generation, index, thumbnail):
         if self.closing or generation != self.thumbnail_generation:
@@ -2463,10 +2542,15 @@ class MainWindow(QMainWindow):
             tile.deleteLater()
 
         requests = []
+        box_requests = []
         for index in indices:
             if index not in self.gallery_tiles:
                 self.gallery_tiles[index] = self.create_gallery_tile(index)
             tile = self.gallery_tiles[index]
+            item = self.gallery_rows[index]
+            if (isinstance(tile, ImageTile) and isinstance(item, dict) and "face_box" in item
+                    and item["face_box"] is None and item.get("embedding_id") is not None):
+                box_requests.append((item["embedding_id"], item["absolute_path"]))
             row, column = divmod(index, columns)
             tile.move(5 + column * (self.gallery_tile_width + 12), 5 + row * self.gallery_row_height)
             tile.show()
@@ -2484,6 +2568,11 @@ class MainWindow(QMainWindow):
             self.thumbnail_thread.loaded.connect(self.on_thumbnail_loaded)
             self.thumbnail_thread.finished.connect(self.on_thumbnails_finished)
             self.thumbnail_thread.start()
+        if box_requests and self.face_box_thread is None and not self.closing:
+            self.face_box_thread = FaceBoxThread(self.db, self.thumbnail_generation, box_requests, self)
+            self.face_box_thread.found.connect(self.on_face_box_found)
+            self.face_box_thread.finished.connect(self.on_face_boxes_finished)
+            self.face_box_thread.start()
 
     def create_gallery_tile(self, index):
         item = self.gallery_rows[index]
@@ -2516,6 +2605,7 @@ class MainWindow(QMainWindow):
             distance=item.get("distance"), embedding_id=item.get("embedding_id"),
             is_selected=path in self.selected_files, parent=self.grid_widget, disk_only=self.gallery_disk_view,
             width=self.gallery_tile_width, favorite=path in self.favorite_paths,
+            face_box=item.get("face_box") or None,
         )
         if index not in self.thumbnail_cache:
             tile.img_label.setText("Loading preview...")
