@@ -3,8 +3,8 @@ import cv2
 import numpy as np
 from PIL import Image
 import io
-import face_recognition
 
+from limo_project.engine import faces
 from limo_project.engine.image_io import IMAGE_EXTENSIONS, decode_bgr_downscaled, is_image_name  # noqa: F401
 
 
@@ -319,12 +319,10 @@ def extract_faces_and_embeddings(img_bgr, *, strict=False):
     Extracts face bounding boxes and 128-d encodings.
     """
     try:
-        # face_recognition library needs RGB format
+        # dlib needs RGB; HOG detection is the fast choice on a CPU
         img_rgb = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2RGB)
-        
-        # HOG model is faster for CPU
-        face_locations = face_recognition.face_locations(img_rgb, model="hog")
-        face_encodings = face_recognition.face_encodings(img_rgb, face_locations)
+        face_locations = faces.face_locations(img_rgb)
+        face_encodings = faces.face_encodings(img_rgb, face_locations)
         return face_locations, face_encodings
     except Exception:
         if strict:
