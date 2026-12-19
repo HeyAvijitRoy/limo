@@ -145,7 +145,7 @@ def test_viewer_falls_back_when_qt_cannot_read_heic(monkeypatch):
     from PyQt6.QtWidgets import QApplication
     from limo_project.ui.photo_viewer import read_photo_preview
 
-    QApplication.instance() or QApplication([])
+    app = QApplication.instance() or QApplication([])  # keep a reference or Qt tears it down
     assert QImageReader(fixture("rotated.heic")).read().isNull(), "Qt itself has no HEIC decoder"
 
     image, error = read_photo_preview(fixture("rotated.heic"))
@@ -163,7 +163,7 @@ def test_viewer_still_reports_unreadable_files(tmp_path, monkeypatch):
     from PyQt6.QtWidgets import QApplication
     from limo_project.ui.photo_viewer import read_photo_preview
 
-    QApplication.instance() or QApplication([])
+    app = QApplication.instance() or QApplication([])  # keep a reference or Qt tears it down
     broken = tmp_path / "broken.heic"
     broken.write_bytes(b"not a photo")
 
