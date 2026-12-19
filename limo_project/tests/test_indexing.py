@@ -76,7 +76,7 @@ def test_scan_resumes_committed_photos_and_reconciles_changes(tmp_path, monkeypa
 
     def fake_analysis(path, on_preview=None):
         analyzed.append(path)
-        return "Portrait", b"jpeg", [0.0] * 9, [np.zeros(128)]
+        return "Portrait", b"jpeg", [0.0] * 9, [np.zeros(128)], [(0.1, 0.6, 0.5, 0.2)]
 
     def run_scan(checkpoint=lambda: True):
         return indexing.scan_library(str(root), db, checkpoint, lambda *_: None, workers=1)
@@ -195,7 +195,7 @@ def test_preview_shows_before_face_results_and_does_not_publish_stale_faces(tmp_
     assert db.get_scan_entries()[indexing.path_key(path)]["analysis_version"] is None
 
     monkeypatch.setattr(indexing, "analyze_photo",
-                        lambda name, callback: ("Portrait", b"finished", [0] * 9, [vector]))
+                        lambda name, callback: ("Portrait", b"finished", [0] * 9, [vector], [(0.1, 0.6, 0.5, 0.2)]))
     resumed = indexing.scan_library(str(root), db, lambda: True, lambda *_: None, workers=1, retry_issues=True)
     assert resumed.updated == 1
     items, _, _ = db.get_gallery_page("All", None, 0, 0, 60)
