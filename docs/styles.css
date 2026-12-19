@@ -41,6 +41,8 @@ p, li { overflow-wrap: anywhere; }
 .hero a:focus-visible, .site-header a:focus-visible { outline-color: var(--gold); }
 .hero-grid { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); align-items: center; gap: clamp(1.5rem, 5vw, 4rem); padding-block: clamp(3rem, 7vw, 6.1rem); }
 .eyebrow { color: var(--gold); font-size: .94rem; font-weight: 650; margin-bottom: .8rem; }
+.hero h1 .h1-name { display: block; color: var(--gold); }
+.hero h1 .initial { color: var(--gold); }
 .lead { max-width: 57ch; margin-block: 1.05rem 1.45rem; font-size: clamp(1.08rem, 1.65vw, 1.24rem); color: var(--muted); }
 .hero .lead, .hero .meta, .hero figcaption { color: var(--night-text); }
 .actions { display: flex; align-items: center; flex-wrap: wrap; gap: .65rem; }
