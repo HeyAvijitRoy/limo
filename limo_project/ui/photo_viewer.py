@@ -3,19 +3,36 @@
 from pathlib import Path
 
 from PyQt6.QtCore import QEvent, QSize, Qt, QUrl
-from PyQt6.QtGui import QDesktopServices, QImageReader, QKeySequence, QPixmap, QShortcut
+from PyQt6.QtGui import QDesktopServices, QImage, QImageReader, QKeySequence, QPixmap, QShortcut
 from PyQt6.QtWidgets import QDialog, QHBoxLayout, QLabel, QPushButton, QSizePolicy, QVBoxLayout
 
+from PIL import Image
+
+from limo_project.engine.image_io import read_rgb_preview
 from limo_project.ui.photo_info_panel import PhotoInfoPanel
 
 
 def read_photo_preview(path, max_edge=2400):
+    """Read a photo for display: through Qt when it can, otherwise through image_io.
+
+    Qt has no decoder for formats such as HEIC, so those fall back to Pillow.
+    """
     reader = QImageReader(path)
     reader.setAutoTransform(True)
     size = reader.size()
     if size.isValid() and max(size.width(), size.height()) > max_edge:
         reader.setScaledSize(size.scaled(QSize(max_edge, max_edge), Qt.AspectRatioMode.KeepAspectRatio))
-    return reader.read(), reader.errorString()
+    image = reader.read()
+    if not image.isNull():
+        return image, reader.errorString()
+    error = reader.errorString()
+    try:
+        rgb = read_rgb_preview(path, max_edge)
+    except (OSError, ValueError, Image.DecompressionBombError):
+        return image, error
+    data = rgb.tobytes()
+    # copy() so the QImage owns its pixels after `data` goes away
+    return QImage(data, rgb.width, rgb.height, rgb.width * 3, QImage.Format.Format_RGB888).copy(), ""
 
 
 class PhotoViewer(QDialog):

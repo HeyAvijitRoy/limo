@@ -107,3 +107,37 @@ def test_non_ascii_heic_path(tmp_path):
     shutil.copy(fixture("two_tone.heic"), path)
 
     assert image_io.decode_bgr(str(path)).shape == (64, 128, 3)
+
+
+def test_viewer_falls_back_when_qt_cannot_read_heic(monkeypatch):
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PyQt6.QtGui import QImageReader
+    from PyQt6.QtWidgets import QApplication
+    from limo_project.ui.photo_viewer import read_photo_preview
+
+    QApplication.instance() or QApplication([])
+    assert QImageReader(fixture("rotated.heic")).read().isNull(), "Qt itself has no HEIC decoder"
+
+    image, error = read_photo_preview(fixture("rotated.heic"))
+
+    assert not image.isNull(), error
+    assert (image.width(), image.height()) == (64, 128)
+    assert close(image.pixelColor(32, 4).getRgb()[:3], BLUE)
+
+    small, _ = read_photo_preview(fixture("two_tone.heic"), max_edge=32)
+    assert max(small.width(), small.height()) <= 32
+
+
+def test_viewer_still_reports_unreadable_files(tmp_path, monkeypatch):
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PyQt6.QtWidgets import QApplication
+    from limo_project.ui.photo_viewer import read_photo_preview
+
+    QApplication.instance() or QApplication([])
+    broken = tmp_path / "broken.heic"
+    broken.write_bytes(b"not a photo")
+
+    image, error = read_photo_preview(str(broken))
+
+    assert image.isNull()
+    assert error
