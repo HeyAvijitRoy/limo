@@ -1,0 +1,109 @@
+"""HEIC photos, as iPhones save them, read through pi-heif.
+
+The fixtures in fixtures/heic are made by scripts/make_heic_fixtures.py: a 128 x 64 photo with
+a blue left half and a red right half, the same photo marked as rotated (EXIF orientation 6),
+and the same photo with camera EXIF data.
+"""
+
+import shutil
+from io import BytesIO
+from pathlib import Path
+
+import pytest
+from PIL import Image
+
+from limo_project.engine import image_io, photo_metadata
+from limo_project.engine.duplicates import visual_signature
+from limo_project.engine.gallery import read_disk_thumbnail
+from limo_project.engine.vision_core import load_and_downscale_image, scan_image_entries
+
+FIXTURES = Path(__file__).parent / "fixtures" / "heic"
+RED, BLUE = (200, 40, 40), (20, 60, 220)
+
+pytestmark = pytest.mark.skipif(not image_io.HEIF_AVAILABLE, reason="pi-heif is not installed")
+
+
+def fixture(name):
+    return str(FIXTURES / name)
+
+
+def close(actual, expected, tolerance=6):
+    return all(abs(int(a) - int(e)) <= tolerance for a, e in zip(actual, expected))
+
+
+def test_heic_decodes_for_indexing_with_correct_colors():
+    image = image_io.decode_bgr(fixture("two_tone.heic"))
+
+    assert image.shape == (64, 128, 3)
+    assert image.flags["C_CONTIGUOUS"]
+    assert close(image[32, 4][::-1], BLUE)
+    assert close(image[32, 124][::-1], RED)
+
+
+def test_a_rotated_iphone_photo_is_turned_upright_exactly_once():
+    # pi-heif applies the rotation itself and resets the EXIF orientation, so
+    # to_rgb's exif_transpose must not rotate it a second time.
+    image = image_io.decode_bgr(fixture("rotated.heic"))
+
+    assert image.shape[:2] == (128, 64), "portrait, rotated once"
+    assert close(image[4, 32][::-1], BLUE), "the left half becomes the top after a quarter turn"
+    assert close(image[124, 32][::-1], RED)
+
+
+def test_heic_goes_through_the_indexer_entry_point():
+    image, width, height = load_and_downscale_image(fixture("two_tone.heic"), strict=True)
+
+    assert (width, height) == (128, 64)
+    assert image.shape == (64, 128, 3)
+
+
+def test_heic_thumbnail_and_duplicate_signature():
+    thumbnail = Image.open(BytesIO(read_disk_thumbnail(fixture("rotated.heic"))))
+    assert thumbnail.format == "JPEG"
+    assert thumbnail.height > thumbnail.width
+
+    with open(fixture("two_tone.heic"), "rb") as source:
+        _, _, ratio = visual_signature(source)
+    assert ratio == 2.0
+
+
+def test_heic_camera_metadata_is_read():
+    info = dict(photo_metadata.read_photo_info(fixture("tagged.heic")).fields)
+
+    assert info["File type"] == "HEIF"
+    assert info["Dimensions"] == "128 x 64 px"
+    assert info["Date taken"] == "2025-08-14 18:42:07"
+    assert info["Camera"] == "Example Phone 15"
+    assert info["Aperture"] == "f/1.78"
+    assert photo_metadata.read_capture_month(fixture("tagged.heic")) == "2025-08"
+
+
+def test_scanner_and_dialog_include_heic(tmp_path):
+    for name in ["IMG_0001.HEIC", "photo.heif", "clip.mov"]:
+        (tmp_path / name).write_bytes(b"x")
+
+    assert sorted(e.name for e in scan_image_entries(str(tmp_path))) == ["IMG_0001.HEIC", "photo.heif"]
+    assert "*.heic" in image_io.file_dialog_filter()
+
+
+def test_damaged_or_empty_heic_reports_a_value_error(tmp_path):
+    empty = tmp_path / "empty.heic"
+    empty.write_bytes(b"")
+    damaged = tmp_path / "damaged.heic"
+    damaged.write_bytes(b"\x00\x00\x00\x18ftypheic not really")
+
+    with pytest.raises(ValueError, match="empty"):
+        image_io.decode_bgr(str(empty))
+    with pytest.raises(ValueError, match="damaged"):
+        image_io.decode_bgr(str(damaged))
+    assert load_and_downscale_image(str(damaged)) == (None, 0, 0)
+    assert read_disk_thumbnail(str(damaged)) is None
+
+
+def test_non_ascii_heic_path(tmp_path):
+    folder = tmp_path / "Zoë's фото"
+    folder.mkdir()
+    path = folder / "été.heic"
+    shutil.copy(fixture("two_tone.heic"), path)
+
+    assert image_io.decode_bgr(str(path)).shape == (64, 128, 3)

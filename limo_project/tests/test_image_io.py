@@ -21,7 +21,7 @@ def make_photo(path, size=(40, 20), orientation=None):
     return path
 
 
-@pytest.mark.parametrize("name", ["a.jpg", "b.JPEG", "c.Png", "d.bmp", "e.WEBP", "f.tif", "g.TIFF"])
+@pytest.mark.parametrize("name", ["a.jpg", "b.JPEG", "c.Png", "d.bmp", "e.WEBP", "f.tif", "g.TIFF", "h.heic", "i.HEIF"])
 def test_supported_extensions_in_any_case(name):
     assert image_io.is_image_name(name)
 
@@ -32,7 +32,7 @@ def test_other_files_are_not_images(name):
 
 
 def test_the_file_dialog_lists_every_supported_extension():
-    assert image_io.file_dialog_filter() == "Images (*.jpg *.jpeg *.png *.bmp *.webp *.tif *.tiff)"
+    assert image_io.file_dialog_filter() == "Images (*.jpg *.jpeg *.png *.bmp *.webp *.tif *.tiff *.heic *.heif)"
     listed = set(re.findall(r"\*(\.\w+)", image_io.file_dialog_filter()))
     assert listed == image_io.IMAGE_EXTENSIONS
 
