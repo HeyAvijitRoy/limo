@@ -164,7 +164,7 @@ def _open_raw(source, path, min_edge):
 
 # Pillow modes that hold more than 8 bits per pixel. A plain convert("RGB") clips them, which
 # turns a 16-bit grayscale scan into a white image, so they are scaled to 8 bits first.
-_WIDE_GRAYSCALE_MODES = {"I", "I;16", "I;16B", "I;16L", "I;16N"}
+WIDE_GRAYSCALE_MODES = {"I", "I;16", "I;16B", "I;16L", "I;16N"}
 
 
 def to_rgb(image):
@@ -174,7 +174,7 @@ def to_rgb(image):
     TIFFs) to 8 bits instead of clipping it.
     """
     image = ImageOps.exif_transpose(image)
-    if image.mode in _WIDE_GRAYSCALE_MODES:
+    if image.mode in WIDE_GRAYSCALE_MODES:
         values = np.asarray(image, dtype=np.float64)
         maximum = 65535.0 if image.mode.startswith("I;16") else max(float(values.max()), 1.0)
         scaled = np.clip(values * (255.0 / maximum), 0, 255).astype(np.uint8)

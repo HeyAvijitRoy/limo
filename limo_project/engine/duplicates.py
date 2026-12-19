@@ -9,7 +9,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-from limo_project.engine.image_io import is_raw_name, open_image, to_rgb
+from limo_project.engine.image_io import WIDE_GRAYSCALE_MODES, is_raw_name, open_image, to_rgb
 from limo_project.engine.vision_core import scan_image_entries
 
 
@@ -109,6 +109,8 @@ def visual_signature(source):
         # JPEG decodes at reduced size through draft(). Formats without it, such as HEIC and PNG,
         # are shrunk first, so a full-size copy is never made just for a 9 x 9 signature.
         if original.draft("RGB", (192, 192)) is None and max(original.size) > _SIGNATURE_SOURCE_EDGE:
+            if original.mode in WIDE_GRAYSCALE_MODES:
+                original = to_rgb(original)  # 16-bit scans: Pillow cannot BOX-shrink them, so scale to 8 bits first
             original.thumbnail((_SIGNATURE_SOURCE_EDGE, _SIGNATURE_SOURCE_EDGE), Image.Resampling.BOX)
         image = to_rgb(original)
     square = image.resize((9, 9), Image.Resampling.LANCZOS)
