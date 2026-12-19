@@ -150,7 +150,9 @@ def scan_library(directory, db, checkpoint, progress, *, workers=None, retry_iss
         nonlocal pool, previews
         if not batch:
             return True
-        if pool is None and workers > 1 and len(batch) >= workers * 2:
+        # Analyse in worker processes even for a few photos: dlib holds Python's global lock while it
+        # finds faces, so analysis in this process makes the window stutter. Workers start on demand.
+        if pool is None and workers > 1:
             context = mp.get_context("spawn")
             previews = context.Queue()
             pool = ProcessPoolExecutor(max_workers=workers, mp_context=context,
