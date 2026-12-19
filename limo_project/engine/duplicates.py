@@ -9,7 +9,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-from limo_project.engine.image_io import open_image, to_rgb
+from limo_project.engine.image_io import is_raw_name, open_image, to_rgb
 from limo_project.engine.vision_core import scan_image_entries
 
 
@@ -147,7 +147,13 @@ def similar_groups(photos, report, cancelled, progress):
         report.checked = index
         if index % 25 == 0 or index == len(photos):
             progress(index, len(photos))
-    return [group for group in groups if len(group) > 1]
+    return [group for group in groups if len(group) > 1 and not is_raw_pair(group)]
+
+
+def is_raw_pair(group):
+    """A camera's RAW+JPEG of one shot: same folder and name, one of them RAW. Not a duplicate."""
+    shots = {os.path.splitext(os.path.normcase(photo.path))[0] for photo in group}
+    return len(shots) == 1 and any(is_raw_name(photo.path) for photo in group)
 
 
 def matches_signature(bits, color, ratio, reference):

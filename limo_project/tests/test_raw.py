@@ -1,4 +1,5 @@
 import io
+import shutil
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -7,6 +8,7 @@ import pytest
 from PIL import Image
 
 from limo_project.engine import image_io
+from limo_project.engine.duplicates import PhotoFile, find_duplicates, is_raw_pair
 from limo_project.engine.image_io import (
     IMAGE_EXTENSIONS,
     decode_bgr_downscaled,
@@ -76,6 +78,38 @@ def test_damaged_and_missing_raw_files_fail_cleanly(tmp_path):
     with pytest.raises(OSError):
         open_image(str(tmp_path / "missing.cr3"))
     assert read_capture_month(str(broken)) == ""
+
+
+def test_a_raw_and_its_jpeg_are_not_duplicates_but_a_copy_is(tmp_path, monkeypatch):
+    from limo_project.engine import duplicates
+
+    # every file looks the same, so only the pairing rule decides; reading the DNG must still work
+    read = []
+    monkeypatch.setattr(duplicates, "visual_signature",
+                        lambda source: read.append(open_image(source).size) or (0, np.zeros((4, 4, 3)), 1.0))
+    shoot = tmp_path / "shoot"
+    shoot.mkdir()
+    shutil.copy(FIXTURE, shoot / "IMG_0001.DNG")
+    bgr, _, _ = decode_bgr_downscaled(str(FIXTURE), 1024)
+    Image.fromarray(bgr[:, :, ::-1]).save(shoot / "IMG_0001.JPG", quality=95)
+
+    report = find_duplicates(str(shoot), True, lambda: False, lambda *_: None)
+    assert report.groups == [] and report.skipped == 0
+    assert (48, 64) in read
+
+    (tmp_path / "shoot" / "export").mkdir()
+    shutil.copy(shoot / "IMG_0001.JPG", shoot / "export" / "IMG_0001 copy.jpg")
+    report = find_duplicates(str(shoot), True, lambda: False, lambda *_: None)
+    assert len(report.groups) == 1 and len(report.groups[0]) == 3
+
+
+def test_is_raw_pair_needs_one_shot_and_a_raw():
+    def photos(*paths):
+        return [PhotoFile(path, 1, 1) for path in paths]
+
+    assert is_raw_pair(photos("C:/a/IMG_1.CR3", "C:/a/img_1.jpg"))
+    assert not is_raw_pair(photos("C:/a/IMG_1.jpg", "C:/a/IMG_1.png"))
+    assert not is_raw_pair(photos("C:/a/IMG_1.CR3", "C:/b/IMG_1.jpg"))
 
 
 # The camera preview path, with LibRaw replaced: real RAW files are too large to keep in the repo.
