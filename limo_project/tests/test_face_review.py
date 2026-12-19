@@ -8,7 +8,7 @@ from PyQt6.QtWidgets import QApplication
 from limo_project.engine.database import DatabaseManager
 from limo_project.engine.face_learning import DEFAULT_TOLERANCE
 from limo_project.ui import face_review
-from limo_project.ui.face_review import FaceReviewDialog, locate_face_preview
+from limo_project.ui.face_review import FaceReviewDialog, MatchPreview, locate_face_preview
 
 
 @pytest.fixture
@@ -63,7 +63,7 @@ def test_the_review_records_answers_skips_and_undo(app):
     answers, undone, located = [], [], []
     dialog = FaceReviewDialog(None, [candidate(1), candidate(2), candidate(3)],
                               lambda embedding_id, is_match: answers.append((embedding_id, is_match)),
-                              undone.append, locate=lambda path, embedding: located.append(path))
+                              undone.append, locate=lambda path, embedding: located.append(path) or MatchPreview(None, None))
     assert located == ["C:/p/1.jpg"]
     assert "1 of 3" in dialog.details.text()
 
@@ -87,8 +87,9 @@ def test_a_photo_without_faces_gives_no_preview(tmp_path):
     from PIL import Image
     path = tmp_path / "blank.png"
     Image.new("RGB", (120, 80), "gray").save(path)
-    assert locate_face_preview(str(path), np.zeros(128)) is None
-    assert locate_face_preview(str(tmp_path / "missing.jpg"), np.zeros(128)) is None
+    blank = locate_face_preview(str(path), np.zeros(128))
+    assert blank.face is None and blank.photo  # the photo is still shown, so the user sees why
+    assert locate_face_preview(str(tmp_path / "missing.jpg"), np.zeros(128)) == MatchPreview(None, None)
 
 
 def test_the_preview_is_the_face_nearest_the_stored_encoding(monkeypatch):
@@ -98,8 +99,16 @@ def test_the_preview_is_the_face_nearest_the_stored_encoding(monkeypatch):
                         lambda img: ([(0, 10, 10, 0), (50, 90, 90, 50)], [unit(1, 0.9), unit(2, 0.1)]))
     chosen = []
     monkeypatch.setattr(face_review, "face_previews", lambda img, boxes: chosen.extend(boxes) or [b"jpeg"])
-    assert locate_face_preview("x.jpg", unit(2, 0.12)) == b"jpeg"
+    preview = locate_face_preview("x.jpg", unit(2, 0.12))
+    assert preview.face == b"jpeg"
     assert chosen == [(50, 90, 90, 50)]
+    from PIL import Image
+    from io import BytesIO
+    with Image.open(BytesIO(preview.photo)) as photo:  # the whole photo, with a box drawn round that face
+        assert photo.size == (100, 100)
+        red, green, blue = photo.getpixel((70, 43))[:3]
+        assert blue > 200 and red > 120 and green > 120  # the accent box above the face
+        assert photo.getpixel((20, 20))[2] < 40  # untouched elsewhere
 
 
 def test_the_window_tunes_tolerance_from_answers_and_keeps_a_manual_choice(app, tmp_path):

@@ -1,6 +1,10 @@
 """Ask the user about the face matches LIMO is least sure of, one at a time."""
 
+from dataclasses import dataclass
+from io import BytesIO
+
 import numpy as np
+from PIL import Image, ImageDraw
 from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QGuiApplication, QKeySequence, QPixmap
 from PyQt6.QtWidgets import QDialog, QHBoxLayout, QLabel, QPushButton, QVBoxLayout
@@ -9,41 +13,63 @@ from limo_project.engine.vision_core import extract_faces_and_embeddings, load_a
 from limo_project.ui.people import face_previews
 
 FACE_SIZE = 200
+PHOTO_SIZE = (320, FACE_SIZE)
+BOX_COLOR = (162, 155, 254)  # LIMO's accent, visible on light and dark photos
+
+
+@dataclass
+class MatchPreview:
+    face: bytes | None  # a close crop of the face
+    photo: bytes | None  # the whole photo with the face boxed, so a false detection is easy to spot
 
 
 def locate_face_preview(path, embedding):
-    """A close crop of the face in the photo whose encoding is nearest the stored one.
+    """Previews of the face in the photo whose encoding is nearest the stored one.
 
     Indexing analyses the same downscaled image, so the nearest face is the one that was stored.
-    Returns JPEG bytes, or None if the photo can't be read or has no faces now.
+    Returns a MatchPreview; its fields are None if the photo can't be read or has no faces now.
     """
     image, _, _ = load_and_downscale_image(path, max_edge=1024)
     if image is None:
-        return None
+        return MatchPreview(None, None)
     locations, encodings = extract_faces_and_embeddings(image)
     if not encodings:
-        return None
+        return MatchPreview(None, photo_with_box(image, None))
     nearest = int(np.argmin([np.linalg.norm(np.asarray(found) - embedding) for found in encodings]))
-    return face_previews(image, [locations[nearest]])[0]
+    return MatchPreview(face_previews(image, [locations[nearest]])[0], photo_with_box(image, locations[nearest]))
 
 
-def face_label(preview):
+def photo_with_box(image_bgr, location):
+    photo = Image.fromarray(image_bgr[:, :, ::-1])
+    if location is not None:
+        top, right, bottom, left = location
+        width = max(4, max(photo.size) // 130)
+        pad = width * 2
+        ImageDraw.Draw(photo).rectangle((left - pad, top - pad, right + pad, bottom + pad),
+                                        outline=BOX_COLOR, width=width)
+    photo.thumbnail((PHOTO_SIZE[0] * 2, PHOTO_SIZE[1] * 2))
+    with BytesIO() as buffer:
+        photo.save(buffer, "JPEG", quality=88)
+        return buffer.getvalue()
+
+
+def face_label(preview, size=(FACE_SIZE, FACE_SIZE)):
     label = QLabel()
-    label.setFixedSize(FACE_SIZE, FACE_SIZE)
+    label.setFixedSize(*size)
     label.setAlignment(Qt.AlignmentFlag.AlignCenter)
     label.setStyleSheet("background: #1e1e1e; border-radius: 6px; color: #aaa;")
     show_face(label, preview)
     return label
 
 
-def show_face(label, preview):
+def show_face(label, preview, missing="Face not found\nin this photo"):
     pixmap = QPixmap()
     if preview and pixmap.loadFromData(preview):
-        label.setPixmap(pixmap.scaled(FACE_SIZE, FACE_SIZE, Qt.AspectRatioMode.KeepAspectRatio,
+        label.setPixmap(pixmap.scaled(label.width(), label.height(), Qt.AspectRatioMode.KeepAspectRatio,
                                       Qt.TransformationMode.SmoothTransformation))
     else:
         label.setPixmap(QPixmap())
-        label.setText("Face not found\nin this photo")
+        label.setText(missing)
 
 
 class FaceReviewDialog(QDialog):
@@ -65,11 +91,12 @@ class FaceReviewDialog(QDialog):
         self.question.setStyleSheet("font-weight: bold; font-size: 14px;")
         layout.addWidget(self.question)
         faces = QHBoxLayout()
-        for caption, widget in (("Person", face_label(reference_preview)), ("Possible match", None)):
+        self.candidate = face_label(None)
+        self.photo = face_label(None, PHOTO_SIZE)
+        for caption, widget in (("Person", face_label(reference_preview)), ("Possible match", self.candidate),
+                                ("In the photo", self.photo)):
             column = QVBoxLayout()
             column.addWidget(QLabel(caption))
-            if widget is None:
-                widget = self.candidate = face_label(None)
             column.addWidget(widget)
             faces.addLayout(column)
         layout.addLayout(faces)
@@ -110,13 +137,16 @@ class FaceReviewDialog(QDialog):
             self.question.setText("That's all for now.")
             show_face(self.candidate, None)
             self.candidate.setText("No more\nuncertain matches")
+            show_face(self.photo, None, "")
             self.details.setText(f"You answered {self.answered}. LIMO has updated this search with your answers.")
             return
         item = self.candidates[self.index]
         self.question.setText("Is this the same person?")
         QGuiApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
         try:
-            show_face(self.candidate, self.locate(item["absolute_path"], item["embedding"]))
+            preview = self.locate(item["absolute_path"], item["embedding"])
+            show_face(self.candidate, preview.face)
+            show_face(self.photo, preview.photo, "This photo could not be read")
         finally:
             QGuiApplication.restoreOverrideCursor()
         self.details.setText(f"{self.index + 1} of {len(self.candidates)} · {item['file_name']}")
