@@ -4,7 +4,7 @@ Notable changes to LIMO are recorded here. Version dates follow the Git tags.
 
 ## [Unreleased]
 
-## [1.7.0] - Unreleased
+## [1.7.0] - 2026-12-19
 
 There is no 1.6.0: its HEIC and TIFF work ships here together with RAW.
 
