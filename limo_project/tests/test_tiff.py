@@ -142,11 +142,13 @@ def test_viewer_opens_tiff_through_qt(tmp_path, monkeypatch):
 
 
 def test_a_large_16_bit_scan_gets_a_duplicate_signature(tmp_path):
-    # large enough to take the shrink-first path, which Pillow cannot run on 16-bit images directly
-    ramp = np.tile(np.linspace(0, 65535, 1200, dtype=np.uint16), (900, 1))
+    # over twice 1536 px, so Pillow shrinks in two steps, and its first step rejects 16-bit images
+    ramp = np.tile(np.linspace(0, 65535, 3200).astype(np.uint16), (2400, 1))
     path = tmp_path / "scan.tif"
-    Image.fromarray(ramp, "I;16").save(path)
+    Image.fromarray(ramp).save(path)
+    with Image.open(path) as saved:
+        assert saved.mode == "I;16"
     with path.open("rb") as source:
         bits, color, ratio = visual_signature(source)
-    assert ratio == pytest.approx(1200 / 900)
+    assert ratio == pytest.approx(3200 / 2400)
     assert color.mean() > 60  # a visible ramp, not a white or black image
