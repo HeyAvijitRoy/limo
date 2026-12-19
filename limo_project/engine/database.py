@@ -569,6 +569,26 @@ class DatabaseManager:
             """, (reference_path, target_embedding_id, int(is_match)))
             conn.commit()
 
+    def remove_face_feedback(self, reference_path, target_embedding_id):
+        with self._transaction() as conn:
+            conn.execute("DELETE FROM face_feedback WHERE reference_path = ? AND target_embedding_id = ?",
+                         (reference_path, target_embedding_id))
+
+    def clear_face_feedback(self, reference_path):
+        with self._transaction() as conn:
+            return conn.execute("DELETE FROM face_feedback WHERE reference_path = ?", (reference_path,)).rowcount
+
+    def get_answered_faces(self, reference_path):
+        """The faces the user answered about for this reference, with their encodings."""
+        with self._transaction() as conn:
+            rows = conn.execute("""
+                SELECT fe.embedding_id, fe.embedding_vector
+                FROM face_feedback ff JOIN face_embeddings fe ON fe.embedding_id = ff.target_embedding_id
+                WHERE ff.reference_path = ?
+            """, (reference_path,)).fetchall()
+        return [{"embedding_id": row["embedding_id"],
+                 "embedding": np.frombuffer(row["embedding_vector"], dtype=np.float64)} for row in rows]
+
     @staticmethod
     def person_reference(person_id):
         return f"person:{person_id}"
