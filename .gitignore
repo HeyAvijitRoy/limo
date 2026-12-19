@@ -27,6 +27,8 @@ __pycache__/
 *.swo
 *.sublime-project
 *.sublime-workspace
+.codex/
+.agents/
 
 # OS-specific files
 Thumbs.db
