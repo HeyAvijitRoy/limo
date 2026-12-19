@@ -16,6 +16,8 @@ from PyQt6.QtWidgets import (
 from PyQt6.QtCore import QByteArray, Qt, pyqtSignal, QThread, QSize, QTimer, QEvent, QPoint, QUrl, QSignalBlocker
 from PyQt6.QtGui import QPixmap, QIcon, QAction, QPainter, QColor, QBrush, QPen, QPolygon, QDesktopServices
 from limo_project import __version__
+from limo_project.resources import get_resource_path
+from limo_project.ui.licenses import LicensesDialog
 from limo_project.engine.database import DatabaseManager
 from limo_project.engine.gallery import LibraryFilters, disk_thumbnail, get_gallery_page
 from limo_project.engine.image_io import file_dialog_filter
@@ -47,9 +49,6 @@ def get_icon_path():
     return get_logo_path()
 
 
-def get_resource_path(*parts):
-    base_dir = getattr(sys, "_MEIPASS", os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
-    return os.path.join(base_dir, *parts)
 
 
 logger = logging.getLogger(__name__)
@@ -569,10 +568,17 @@ class AboutDialog(QDialog):
         
         layout.addStretch()
         
-        # Button
+        # Buttons
+        buttons = QHBoxLayout()
+        self.btn_licenses = QPushButton("Third-party licenses", self)
+        self.btn_licenses.clicked.connect(lambda: LicensesDialog(self).exec())
         self.btn_close = QPushButton("Close", self)
         self.btn_close.clicked.connect(self.accept)
-        layout.addWidget(self.btn_close, alignment=Qt.AlignmentFlag.AlignCenter)
+        buttons.addStretch()
+        buttons.addWidget(self.btn_licenses)
+        buttons.addWidget(self.btn_close)
+        buttons.addStretch()
+        layout.addLayout(buttons)
 
 
 class ImageTile(QWidget):
