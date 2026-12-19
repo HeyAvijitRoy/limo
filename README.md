@@ -137,5 +137,5 @@ For a bug report, include the LIMO version, Windows version, and steps to reprod
 </p>
 
 <p align="center">
-  Built by <a href="https://avijitroy.com/">Avijit Roy</a> · <a href="LICENSE">MIT License</a> · <a href="https://avijitroy.com/limo/guide/#screenshot-credits">Screenshot credits</a>
+  Built by <a href="https://avijitroy.com/">Avijit Roy</a> · <a href="LICENSE">MIT License</a> · <a href="THIRD-PARTY-NOTICES.md">Third-party notices</a> · <a href="https://avijitroy.com/limo/guide/#screenshot-credits">Screenshot credits</a>
 </p>
