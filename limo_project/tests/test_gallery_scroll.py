@@ -31,9 +31,13 @@ def test_scrolling_virtualizes_tiles_and_face_feedback_keeps_scroll(tmp_path, mo
                 INSERT INTO media_files (absolute_path, file_name, date_modified, category_label)
                 VALUES (?, ?, ?, 'Portrait')
             """, [(str(tmp_path / f"{n}.jpg"), f"{n:04d}.jpg", n) for n in range(count)])
-            face = np.full(128, 0.04, dtype=np.float64).tobytes()
-            conn.execute("INSERT INTO face_embeddings (file_id, embedding_vector) "
-                         "SELECT file_id, ? FROM media_files", (face,))
+            # Distinct faces, each 0.3 from the reference and about 0.42 from one another, so
+            # rejecting one face hides only that face (identical faces would all be hidden).
+            faces = np.random.default_rng(7).normal(size=(count, 128))
+            faces *= 0.3 / np.linalg.norm(faces, axis=1, keepdims=True)
+            file_ids = [row[0] for row in conn.execute("SELECT file_id FROM media_files ORDER BY file_id")]
+            conn.executemany("INSERT INTO face_embeddings (file_id, embedding_vector) VALUES (?, ?)",
+                             [(file_id, face.tobytes()) for file_id, face in zip(file_ids, faces)])
 
         window.ref_file_path = str(tmp_path / "reference.jpg")
         window.ref_embedding = np.zeros(128)

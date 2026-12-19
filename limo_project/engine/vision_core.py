@@ -5,6 +5,7 @@ from PIL import Image
 import io
 
 from limo_project.engine import faces
+from limo_project.engine.face_learning import score_faces
 from limo_project.engine.image_io import IMAGE_EXTENSIONS, decode_bgr_downscaled, is_image_name  # noqa: F401
 
 
@@ -331,62 +332,34 @@ def extract_faces_and_embeddings(img_bgr, *, strict=False):
 
 def search_similar_faces(ref_embedding, db_embeddings, feedbacks=None, tolerance=0.55):
     """
-    Performs vectorized similarity search using Euclidean Distance with online feedback learning.
+    Finds the faces that match the reference, learning from the user's answers.
     ref_embedding: numpy array of shape (128,)
     db_embeddings: list of dicts with keys: 'embedding_id', 'file_id', 'embedding', 'absolute_path', 'file_name', 'category_label', 'thumbnail_blob'
     feedbacks: dict mapping target_embedding_id (int) -> is_match (1 for 👍, 0 for 👎)
     tolerance: maximum distance threshold
-    
+
+    Confirmed faces join the reference as examples of the person. Rejected faces are
+    never shown, and neither is any face closer to a rejected face than to the person
+    (see engine/face_learning.py).
+
     Returns: list of matched dict records sorted by confidence (closest distance first).
     """
     if not db_embeddings or ref_embedding is None:
         return []
-        
-    if feedbacks is None:
-        feedbacks = {}
-
-    # Multi-Reference Template Expansion:
-    # Include the original reference + any verified positive face embeddings
-    templates = [ref_embedding]
-    for item in db_embeddings:
-        emb_id = item.get("embedding_id")
-        if emb_id in feedbacks and feedbacks[emb_id] == 1:
-            templates.append(item["embedding"])
-
-    # Stack templates into (M, 128)
-    templates_matrix = np.vstack(templates)
-    
-    # Stack stored embeddings into (N, 128)
-    embeddings_matrix = np.vstack([item["embedding"] for item in db_embeddings])
-    
-    # Keep working memory bounded even with many saved positive templates.
-    min_distances = np.full(len(embeddings_matrix), np.inf)
-    for start in range(0, len(embeddings_matrix), 512):
-        stop = start + 512
-        batch = embeddings_matrix[start:stop]
-        nearest = min_distances[start:stop]
-        for offset in range(0, len(templates_matrix), 32):
-            templates_batch = templates_matrix[offset:offset + 32]
-            diff = batch[:, np.newaxis, :] - templates_batch[np.newaxis, :, :]
-            distances = np.linalg.norm(diff, axis=2)
-            np.minimum(nearest, np.min(distances, axis=1), out=nearest)
+    feedbacks = feedbacks or {}
+    distances, hidden = score_faces(ref_embedding, db_embeddings, feedbacks)
 
     matches = []
-    for i, distance in enumerate(min_distances):
-        item = db_embeddings[i].copy()
-        emb_id = item.get("embedding_id")
-        
-        # Blacklist exclusion: If user marked as not-a-match (👎), omit entirely
-        if emb_id in feedbacks and feedbacks[emb_id] == 0:
+    for i, distance in enumerate(distances):
+        answer = feedbacks.get(db_embeddings[i].get("embedding_id"))
+        if answer == 0 or (hidden[i] and answer != 1):
             continue
-            
-        is_explicit_positive = (emb_id in feedbacks and feedbacks[emb_id] == 1)
-        
-        if distance <= tolerance or is_explicit_positive:
+        if distance <= tolerance or answer == 1:
+            item = db_embeddings[i].copy()
             item["distance"] = float(distance)
             item["confidence"] = float(max(0.0, 1.0 - distance))
             item.pop("embedding", None)
             matches.append(item)
-            
+
     matches.sort(key=lambda x: x["distance"])
     return matches
