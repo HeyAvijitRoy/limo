@@ -101,9 +101,15 @@ def exact_groups(photos, report, cancelled, progress):
     return sorted((group for group in groups.values() if len(group) > 1), key=lambda group: group[0].path.casefold())
 
 
+_SIGNATURE_SOURCE_EDGE = 768
+
+
 def visual_signature(source):
     with open_image(source) as original:
-        original.draft("RGB", (192, 192))
+        # JPEG decodes at reduced size through draft(). Formats without it, such as HEIC and PNG,
+        # are shrunk first, so a full-size copy is never made just for a 9 x 9 signature.
+        if original.draft("RGB", (192, 192)) is None and max(original.size) > _SIGNATURE_SOURCE_EDGE:
+            original.thumbnail((_SIGNATURE_SOURCE_EDGE, _SIGNATURE_SOURCE_EDGE), Image.Resampling.BOX)
         image = to_rgb(original)
     square = image.resize((9, 9), Image.Resampling.LANCZOS)
     gray = np.asarray(square.convert("L"), dtype=np.int16)
