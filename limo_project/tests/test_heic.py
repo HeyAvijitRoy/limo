@@ -50,6 +50,23 @@ def test_a_rotated_iphone_photo_is_turned_upright_exactly_once():
     assert close(image[124, 32][::-1], RED)
 
 
+def test_heic_is_shrunk_before_it_becomes_an_array():
+    # Downscaling inside Pillow keeps the full-size picture out of NumPy; the result must still
+    # match a full decode shrunk the OpenCV way closely, and report the original size.
+    import cv2
+    import numpy as np
+
+    small, width, height = image_io.decode_bgr_downscaled(fixture("rotated.heic"), 32)
+
+    assert (width, height) == (64, 128), "original size, after rotation"
+    assert small.shape == (32, 16, 3)
+    assert small.flags["C_CONTIGUOUS"]
+    reference = cv2.resize(image_io.decode_bgr(fixture("rotated.heic")), (16, 32), interpolation=cv2.INTER_AREA)
+    assert np.abs(small.astype(int) - reference.astype(int)).mean() < 2
+    assert close(small[1, 8][::-1], BLUE)
+    assert close(small[30, 8][::-1], RED)
+
+
 def test_heic_goes_through_the_indexer_entry_point():
     image, width, height = load_and_downscale_image(fixture("two_tone.heic"), strict=True)
 

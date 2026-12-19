@@ -116,3 +116,45 @@ def read_rgb_preview(file_path, max_edge):
         rgb = to_rgb(image)
     rgb.thumbnail((max_edge, max_edge))
     return rgb
+
+
+def _scaled_size(width, height, max_edge):
+    if max(width, height) <= max_edge:
+        return width, height
+    scale = max_edge / max(width, height)
+    return max(1, int(width * scale)), max(1, int(height * scale))
+
+
+def decode_bgr_downscaled(file_path, max_edge):
+    """Decode a photo for analysis: ``(bgr, original_width, original_height)``.
+
+    The array is upright and its longer edge is at most ``max_edge``. OpenCV formats are
+    decoded at full size and shrunk with ``INTER_AREA``. HEIC is shrunk while it is still a
+    Pillow image, so the full-size picture is never copied into NumPy: on a 12 MP iPhone
+    photo that keeps about 100 MB out of each indexing process. Raises like ``decode_bgr``.
+    """
+    if os.path.splitext(str(file_path))[1].lower() not in PILLOW_ONLY_EXTENSIONS:
+        image = decode_bgr(file_path)
+        height, width = image.shape[:2]
+        target = _scaled_size(width, height, max_edge)
+        if target != (width, height):
+            image = cv2.resize(image, target, interpolation=cv2.INTER_AREA)
+        return image, width, height
+
+    with open(file_path, "rb") as source:
+        if not source.read(1):
+            raise ValueError("The image file is empty.")
+        source.seek(0)
+        try:
+            with open_image(source) as image:
+                image.load()
+                ImageOps.exif_transpose(image, in_place=True)
+                width, height = image.size
+                target = _scaled_size(width, height, max_edge)
+                # BOX averages the covered pixels, the same idea as OpenCV's INTER_AREA
+                small = image.resize(target, Image.Resampling.BOX) if target != (width, height) else image.copy()
+        except (Image.UnidentifiedImageError, SyntaxError, EOFError) as exc:
+            raise ValueError("The file is damaged or uses an unsupported image encoding.") from exc
+    if small.mode != "RGB":
+        small = to_rgb(small)
+    return np.ascontiguousarray(np.asarray(small)[:, :, ::-1]), width, height

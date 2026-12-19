@@ -86,6 +86,25 @@ def test_load_and_downscale_keeps_its_strict_and_lenient_behavior(tmp_path):
     assert image.shape[:2] == (512, 1024)
 
 
+def test_downscaled_decode_matches_the_original_algorithm_for_opencv_formats(tmp_path):
+    path = make_photo(tmp_path / "large.jpg", size=(3000, 1500))
+
+    image, width, height = image_io.decode_bgr_downscaled(str(path), 1024)
+
+    expected = cv2.resize(image_io.decode_bgr(str(path)), (1024, 512), interpolation=cv2.INTER_AREA)
+    assert (width, height) == (3000, 1500)
+    assert np.array_equal(image, expected)
+
+
+def test_downscaled_decode_leaves_small_photos_alone(tmp_path):
+    path = make_photo(tmp_path / "small.png", size=(40, 20))
+
+    image, width, height = image_io.decode_bgr_downscaled(str(path), 1024)
+
+    assert (width, height) == (40, 20)
+    assert np.array_equal(image, image_io.decode_bgr(str(path)))
+
+
 def test_open_image_works_from_a_path_or_an_open_file_and_stays_lazy(tmp_path):
     path = make_photo(tmp_path / "photo.jpg", size=(800, 600))
 

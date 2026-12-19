@@ -5,7 +5,7 @@ from PIL import Image
 import io
 import face_recognition
 
-from limo_project.engine.image_io import IMAGE_EXTENSIONS, decode_bgr, is_image_name  # noqa: F401
+from limo_project.engine.image_io import IMAGE_EXTENSIONS, decode_bgr_downscaled, is_image_name  # noqa: F401
 
 
 def scan_directory_generator(directory):
@@ -37,16 +37,7 @@ def load_and_downscale_image(file_path, max_edge=1024, *, strict=False):
     Returns (img_bgr, original_w, original_h) or (None, 0, 0) on failure.
     """
     try:
-        img_bgr = decode_bgr(file_path)
-        h, w = img_bgr.shape[:2]
-        if max(h, w) <= max_edge:
-            return img_bgr, w, h
-        
-        scale = max_edge / max(h, w)
-        new_w = max(1, int(w * scale))
-        new_h = max(1, int(h * scale))
-        resized = cv2.resize(img_bgr, (new_w, new_h), interpolation=cv2.INTER_AREA)
-        return resized, w, h
+        return decode_bgr_downscaled(file_path, max_edge)
     except Exception:
         if strict:
             raise
