@@ -14,7 +14,7 @@ from PyQt6.QtWidgets import (
     QApplication, QDialog, QInputDialog, QSizePolicy, QStackedWidget
 )
 from PyQt6.QtCore import QByteArray, Qt, pyqtSignal, QThread, QSize, QTimer, QEvent, QPoint, QUrl, QSignalBlocker
-from PyQt6.QtGui import QPixmap, QIcon, QAction, QPainter, QColor, QBrush, QPen, QPolygon, QDesktopServices
+from PyQt6.QtGui import QPixmap, QIcon, QAction, QPainter, QColor, QBrush, QPen, QPolygon, QDesktopServices, QGuiApplication
 from limo_project import __version__
 from limo_project.resources import get_resource_path
 from limo_project.ui.licenses import LicensesDialog
@@ -28,6 +28,8 @@ from limo_project.ui.library_dialogs import ScanReportDialog, SettingsDialog, re
 from limo_project.ui.duplicate_review import DuplicateReview
 from limo_project.ui.photo_viewer import PhotoViewer
 from limo_project.ui.people import choose_face, face_previews
+from limo_project.ui.face_review import FaceReviewDialog
+from limo_project.engine.face_learning import DEFAULT_TOLERANCE, learned_tolerance, review_candidates
 from limo_project.ui.photo_compare import PhotoCompare
 from limo_project.ui.photo_info_panel import PhotoInfoPanel
 from limo_project.ui.updates import UpdateController
@@ -52,6 +54,10 @@ def get_icon_path():
 
 
 logger = logging.getLogger(__name__)
+
+
+def plural(count, word):
+    return f"{count} {word}{'' if count == 1 else 's'}"
 
 
 class IndexThread(QThread):
@@ -468,7 +474,10 @@ Use the filename filter and sort control to narrow the view. Scroll to load more
 and Stop keeps completed work. Open <b>Scan Report</b> to review paths and reasons or retry failed items.</p>
 <h3>Search faces and organize photos</h3>
 <p>Drop a reference photo into <b>Face search</b> or click the drop zone to choose it. Higher match tolerance
-includes more possible matches. Use the feedback controls on lower-confidence results to confirm or reject a match.</p>
+includes more possible matches. Use the feedback controls on lower-confidence results to confirm or reject a match.
+A rejected face also hides other photos that look more like it than like the person, and after a few answers, yes and
+no, LIMO sets the match tolerance for that person itself. <b>Review uncertain matches</b> asks about the faces LIMO
+is least sure of, which teaches it the most per answer.</p>
 <p>Click indexed photos to select them. Right-click a selected photo to change the category for the selection.
 Manual categories also help LIMO classify similar photos.</p>
 <h3>Keep LIMO in the tray</h3>
@@ -547,9 +556,9 @@ class AboutDialog(QDialog):
         
         # Description
         self.desc_label = QLabel(
-            "LIMO is a premium local photo organization utility. It features "
-            "completely offline face recognition, dynamic categorization indexing, "
-            "and on-the-fly reinforcement model refinement via feedback loops.",
+            "LIMO is a local photo organizer. It finds faces, sorts photos into "
+            "categories and finds duplicates entirely on your computer, and it learns "
+            "from your answers about face matches.",
             self
         )
         self.desc_label.setWordWrap(True)
@@ -807,6 +816,8 @@ class MainWindow(QMainWindow):
         self.ref_file_path = None
         self.ref_preview = None
         self.active_person_id = None
+        self.tolerance_is_learned = False  # the slider holds a value learned from answers
+        self.tolerance_is_manual = False  # the user moved the slider for the current person
         self.selected_directory = self.db.get_selected_directory()
         self.pending_folder_scan = False
         self.closing = False
@@ -1115,6 +1126,7 @@ class MainWindow(QMainWindow):
         self.manage_person.setFixedWidth(36)
         person_menu = QMenu(self.manage_person)
         person_menu.addAction("Rename person…", self.rename_person)
+        person_menu.addAction("Forget match answers…", self.forget_match_answers)
         person_menu.addAction("Remove person…", self.remove_person)
         self.manage_person.setMenu(person_menu)
         self.manage_person.setEnabled(False)
@@ -1150,6 +1162,17 @@ class MainWindow(QMainWindow):
         self.slider_tolerance.setValue(55)
         self.slider_tolerance.valueChanged.connect(self.on_tolerance_changed)
         left_layout.addWidget(self.slider_tolerance)
+
+        self.lbl_tolerance_hint = QLabel("", self)
+        self.lbl_tolerance_hint.setWordWrap(True)
+        self.lbl_tolerance_hint.setStyleSheet("color: #888; font-size: 11px;")
+        left_layout.addWidget(self.lbl_tolerance_hint)
+
+        self.btn_review_faces = QPushButton("Review uncertain matches…", self)
+        self.btn_review_faces.setToolTip("Answer a few questions about the matches LIMO is least sure of")
+        self.btn_review_faces.setEnabled(False)
+        self.btn_review_faces.clicked.connect(self.review_uncertain_matches)
+        left_layout.addWidget(self.btn_review_faces)
 
         left_layout.addStretch()
         
@@ -1927,6 +1950,8 @@ class MainWindow(QMainWindow):
         self.save_person_button.setEnabled(person_id is None)
         self.face_panel_button.setChecked(True)
         self.btn_clear_face.setEnabled(True)
+        self.btn_review_faces.setEnabled(True)
+        self.apply_learned_tolerance(new_reference=True)
         pixmap = QPixmap()
         pixmap.loadFromData(preview)
         scaled = pixmap.scaled(
@@ -2030,6 +2055,8 @@ class MainWindow(QMainWindow):
         self.manage_person.setEnabled(False)
         self.save_person_button.setEnabled(False)
         self.btn_clear_face.setEnabled(False)
+        self.btn_review_faces.setEnabled(False)
+        self.apply_learned_tolerance(new_reference=True)
         self.drop_zone.setPixmap(QPixmap())
         self.drop_zone.setText("Drag & Drop Reference Face Image Here\nor Click to Browse")
         self.status_label.setText("Face search cleared.")
@@ -2038,8 +2065,81 @@ class MainWindow(QMainWindow):
     def on_tolerance_changed(self, value):
         tolerance = value / 100.0
         self.lbl_tolerance.setText(f"Match tolerance ({tolerance:.2f})")
+        self.tolerance_is_learned = False
+        self.tolerance_is_manual = True  # keep the user's value until the person changes
         if self.ref_embedding is not None:
             self.trigger_search()
+
+    def set_tolerance_quietly(self, tolerance):
+        with QSignalBlocker(self.slider_tolerance):
+            self.slider_tolerance.setValue(round(tolerance * 100))
+        self.lbl_tolerance.setText(f"Match tolerance ({tolerance:.2f})")
+
+    def apply_learned_tolerance(self, *, new_reference=False):
+        """Use the tolerance learned from this person's answers, unless the user has set one for them."""
+        if new_reference:
+            self.tolerance_is_manual = False
+        if self.ref_embedding is None:
+            if self.tolerance_is_learned:
+                self.set_tolerance_quietly(DEFAULT_TOLERANCE)
+            self.tolerance_is_learned = False
+            self.lbl_tolerance_hint.setText("")
+            return
+        feedback = self.db.get_feedback_for_reference(self.ref_file_path)
+        learned = learned_tolerance(self.ref_embedding, self.db.get_answered_faces(self.ref_file_path), feedback)
+        if learned is None:
+            if self.tolerance_is_learned:
+                self.set_tolerance_quietly(DEFAULT_TOLERANCE)
+                self.tolerance_is_learned = False
+            self.lbl_tolerance_hint.setText(
+                "Answer a few matches, both yes and no, and LIMO will tune the tolerance for this person.")
+            return
+        answers = plural(len(feedback), 'answer')
+        if self.tolerance_is_manual:
+            self.lbl_tolerance_hint.setText(f"Your answers suggest {learned:.2f}. Your setting is kept.")
+            return
+        self.set_tolerance_quietly(learned)
+        self.tolerance_is_learned = True
+        self.lbl_tolerance_hint.setText(f"Tuned for this person from {answers}.")
+
+    def record_face_answer(self, embedding_id, is_match):
+        self.db.add_face_feedback(self.ref_file_path, embedding_id, is_match)
+
+    def review_uncertain_matches(self):
+        if self.ref_embedding is None:
+            return
+        QGuiApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
+        try:
+            candidates = review_candidates(
+                self.ref_embedding, self.db.get_all_embeddings(include_thumbnails=False),
+                self.db.get_feedback_for_reference(self.ref_file_path), self.slider_tolerance.value() / 100.0)
+        finally:
+            QGuiApplication.restoreOverrideCursor()
+        if not candidates:
+            QMessageBox.information(self, "Review uncertain matches",
+                                    "LIMO is fairly sure about every match at this tolerance. Nothing to ask right now.")
+            return
+        reference = self.ref_file_path
+        dialog = FaceReviewDialog(
+            self.ref_preview, candidates, self.record_face_answer,
+            lambda embedding_id: self.db.remove_face_feedback(reference, embedding_id), self)
+        dialog.exec()
+        if dialog.history:
+            self.apply_learned_tolerance()
+            self.status_label.setText(f"Saved {plural(dialog.answered, 'answer')}. The search now uses them.")
+            self.request_gallery(preserve_scroll=True)
+
+    def forget_match_answers(self):
+        if self.ref_file_path is None:
+            return
+        reply = QMessageBox.question(self, "Forget match answers",
+                                     "Forget every yes and no you gave about this person's matches?")
+        if reply != QMessageBox.StandardButton.Yes:
+            return
+        removed = self.db.clear_face_feedback(self.ref_file_path)
+        self.apply_learned_tolerance()
+        self.status_label.setText(f"Forgot {plural(removed, 'answer')}.")
+        self.request_gallery(preserve_scroll=True)
 
     def trigger_search(self):
         self.selected_files.clear()
@@ -2195,9 +2295,10 @@ class MainWindow(QMainWindow):
         if not self.ref_file_path:
             return
             
-        self.db.add_face_feedback(self.ref_file_path, embedding_id, is_match)
-        action = "confirmed as match 👍" if is_match == 1 else "rejected as match 👎"
-        self.status_label.setText(f"Feedback recorded: Face {action}. Reinforcing search model...")
+        self.record_face_answer(embedding_id, is_match)
+        self.apply_learned_tolerance()
+        action = "confirmed as a match 👍" if is_match == 1 else "rejected as a match 👎"
+        self.status_label.setText(f"Face {action}. The search now uses your answer.")
         self.selected_files.clear()
         self.update_gallery_selection()
         self.request_gallery(preserve_scroll=True)

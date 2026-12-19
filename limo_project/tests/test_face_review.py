@@ -1,0 +1,169 @@
+import sqlite3
+from contextlib import closing
+
+import numpy as np
+import pytest
+from PyQt6.QtWidgets import QApplication
+
+from limo_project.engine.database import DatabaseManager
+from limo_project.engine.face_learning import DEFAULT_TOLERANCE
+from limo_project.ui import face_review
+from limo_project.ui.face_review import FaceReviewDialog, locate_face_preview
+
+
+@pytest.fixture
+def app(monkeypatch):
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    app = QApplication.instance() or QApplication([])  # keep a reference or Qt tears it down
+    return app
+
+
+def unit(index, length):
+    vector = np.zeros(128)
+    vector[index] = length
+    return vector
+
+
+def add_faces(db_path, tmp_path, vectors):
+    with closing(sqlite3.connect(db_path)) as conn, conn:
+        ids = []
+        for n, vector in enumerate(vectors):
+            file_id = conn.execute(
+                "INSERT INTO media_files (absolute_path, file_name, date_modified, category_label) "
+                "VALUES (?, ?, ?, 'Portrait')", (str(tmp_path / f"{n}.jpg"), f"{n}.jpg", n)).lastrowid
+            ids.append(conn.execute("INSERT INTO face_embeddings (file_id, embedding_vector) VALUES (?, ?)",
+                                    (file_id, np.asarray(vector, np.float64).tobytes())).lastrowid)
+        return ids
+
+
+def test_answers_can_be_listed_taken_back_and_forgotten(tmp_path):
+    db = DatabaseManager(tmp_path / "library.db")
+    first, second = add_faces(db.db_path, tmp_path, [unit(1, 0.3), unit(2, 0.7)])
+    db.add_face_feedback("ref", first, 1)
+    db.add_face_feedback("ref", second, 0)
+    db.add_face_feedback("other", second, 1)
+
+    answered = {item["embedding_id"]: item["embedding"] for item in db.get_answered_faces("ref")}
+    assert set(answered) == {first, second}
+    assert np.allclose(answered[second], unit(2, 0.7))
+
+    db.remove_face_feedback("ref", first)
+    assert db.get_feedback_for_reference("ref") == {second: 0}
+    assert db.clear_face_feedback("ref") == 1
+    assert db.get_feedback_for_reference("ref") == {}
+    assert db.get_feedback_for_reference("other") == {second: 1}
+
+
+def candidate(embedding_id):
+    return {"embedding_id": embedding_id, "embedding": np.zeros(128), "absolute_path": f"C:/p/{embedding_id}.jpg",
+            "file_name": f"{embedding_id}.jpg", "distance": 0.5}
+
+
+def test_the_review_records_answers_skips_and_undo(app):
+    answers, undone, located = [], [], []
+    dialog = FaceReviewDialog(None, [candidate(1), candidate(2), candidate(3)],
+                              lambda embedding_id, is_match: answers.append((embedding_id, is_match)),
+                              undone.append, locate=lambda path, embedding: located.append(path))
+    assert located == ["C:/p/1.jpg"]
+    assert "1 of 3" in dialog.details.text()
+
+    dialog.yes.click()
+    dialog.skip.click()
+    dialog.no.click()
+    assert answers == [(1, 1), (3, 0)]
+    assert dialog.answered == 2
+    assert not dialog.yes.isEnabled()
+    assert "answered 2" in dialog.details.text()
+
+    dialog.undo.click()
+    assert undone == [3]
+    assert "3 of 3" in dialog.details.text()
+    dialog.undo.click()  # the skip: nothing to take back in the library
+    assert undone == [3]
+    assert "2 of 3" in dialog.details.text()
+
+
+def test_a_photo_without_faces_gives_no_preview(tmp_path):
+    from PIL import Image
+    path = tmp_path / "blank.png"
+    Image.new("RGB", (120, 80), "gray").save(path)
+    assert locate_face_preview(str(path), np.zeros(128)) is None
+    assert locate_face_preview(str(tmp_path / "missing.jpg"), np.zeros(128)) is None
+
+
+def test_the_preview_is_the_face_nearest_the_stored_encoding(monkeypatch):
+    image = np.zeros((100, 100, 3), np.uint8)
+    monkeypatch.setattr(face_review, "load_and_downscale_image", lambda path, max_edge: (image, 100, 100))
+    monkeypatch.setattr(face_review, "extract_faces_and_embeddings",
+                        lambda img: ([(0, 10, 10, 0), (50, 90, 90, 50)], [unit(1, 0.9), unit(2, 0.1)]))
+    chosen = []
+    monkeypatch.setattr(face_review, "face_previews", lambda img, boxes: chosen.extend(boxes) or [b"jpeg"])
+    assert locate_face_preview("x.jpg", unit(2, 0.12)) == b"jpeg"
+    assert chosen == [(50, 90, 90, 50)]
+
+
+def test_the_window_tunes_tolerance_from_answers_and_keeps_a_manual_choice(app, tmp_path):
+    from limo_project.ui.main_window import MainWindow
+
+    window = MainWindow(tmp_path / "library.db")
+    try:
+        # this person's photos vary more than usual; a sibling sits further out
+        ids = add_faces(window.db.db_path, tmp_path,
+                        [unit(1, 0.60), unit(2, 0.62), unit(3, 0.75), unit(4, 0.78)])
+        window.set_face_reference("reference.jpg", np.zeros(128), b"")
+        assert window.slider_tolerance.value() == round(DEFAULT_TOLERANCE * 100)
+        assert "Answer a few" in window.lbl_tolerance_hint.text()
+        assert window.btn_review_faces.isEnabled()
+
+        for embedding_id, is_match in zip(ids, (1, 1, 0, 0)):
+            window.on_feedback_received("", embedding_id, is_match)
+        assert window.tolerance_is_learned
+        assert 62 < window.slider_tolerance.value() < 70
+        assert "4 answers" in window.lbl_tolerance_hint.text()
+
+        window.slider_tolerance.setValue(50)  # the user overrides it
+        window.on_feedback_received("", ids[0], 1)
+        assert window.slider_tolerance.value() == 50
+        assert "setting is kept" in window.lbl_tolerance_hint.text()
+
+        window.set_face_reference("reference.jpg", np.zeros(128), b"")  # choosing the person again re-tunes
+        assert window.tolerance_is_learned
+
+        window.clear_reference_image()
+        assert window.slider_tolerance.value() == round(DEFAULT_TOLERANCE * 100)
+        assert not window.btn_review_faces.isEnabled()
+        assert window.lbl_tolerance_hint.text() == ""
+    finally:
+        window.close()
+
+
+def test_review_asks_about_borderline_faces_and_saves_the_answers(app, tmp_path, monkeypatch):
+    from limo_project.ui import main_window
+
+    shown = {}
+
+    class Review:
+        def __init__(self, preview, candidates, on_answer, on_undo, parent):
+            shown["ids"] = [item["embedding_id"] for item in candidates]
+            on_answer(candidates[0]["embedding_id"], 0)
+            self.history, self.answered = [(0, candidates[0]["embedding_id"])], 1
+
+        def exec(self):
+            return 1
+
+    monkeypatch.setattr(main_window, "FaceReviewDialog", Review)
+    messages = []
+    monkeypatch.setattr(main_window.QMessageBox, "information", lambda *args: messages.append(args[2]))
+    window = main_window.MainWindow(tmp_path / "library.db")
+    try:
+        sure, borderline, far = add_faces(window.db.db_path, tmp_path, [unit(1, 0.2), unit(2, 0.57), unit(3, 0.95)])
+        window.set_face_reference("reference.jpg", np.zeros(128), b"")
+        window.review_uncertain_matches()
+        assert shown["ids"] == [borderline]
+        assert window.db.get_feedback_for_reference("reference.jpg") == {borderline: 0}
+        assert "Saved 1 answer." in window.status_label.text()
+
+        window.review_uncertain_matches()  # nothing left near the cut-off
+        assert messages and "Nothing to ask" in messages[0]
+    finally:
+        window.close()
