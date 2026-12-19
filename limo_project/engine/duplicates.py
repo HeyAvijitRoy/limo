@@ -7,9 +7,9 @@ import os
 from pathlib import Path
 
 import numpy as np
-from PIL import Image, ImageOps
+from PIL import Image
 
-from limo_project.engine.image_io import open_image
+from limo_project.engine.image_io import open_image, to_rgb
 from limo_project.engine.vision_core import scan_image_entries
 
 
@@ -104,7 +104,7 @@ def exact_groups(photos, report, cancelled, progress):
 def visual_signature(source):
     with open_image(source) as original:
         original.draft("RGB", (192, 192))
-        image = ImageOps.exif_transpose(original).convert("RGB")
+        image = to_rgb(original)
     square = image.resize((9, 9), Image.Resampling.LANCZOS)
     gray = np.asarray(square.convert("L"), dtype=np.int16)
     gradients = np.concatenate(((gray[:8, 1:] - gray[:8, :-1]).ravel(),

@@ -13,10 +13,10 @@ import os
 
 import cv2
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageOps
 
 # The order is the order shown in the file dialog; lookups use the set.
-_EXTENSIONS_IN_ORDER = (".jpg", ".jpeg", ".png", ".bmp", ".webp")
+_EXTENSIONS_IN_ORDER = (".jpg", ".jpeg", ".png", ".bmp", ".webp", ".tif", ".tiff")
 IMAGE_EXTENSIONS = set(_EXTENSIONS_IN_ORDER)
 
 
@@ -54,3 +54,23 @@ def open_image(source):
     opened lazily, so callers can still use ``draft()`` before the pixels are decoded.
     """
     return Image.open(source)
+
+
+# Pillow modes that hold more than 8 bits per pixel. A plain convert("RGB") clips them, which
+# turns a 16-bit grayscale scan into a white image, so they are scaled to 8 bits first.
+_WIDE_GRAYSCALE_MODES = {"I", "I;16", "I;16B", "I;16L", "I;16N"}
+
+
+def to_rgb(image):
+    """Return an upright 8-bit RGB copy of a Pillow image, for thumbnails and comparisons.
+
+    Applies the EXIF orientation, and scales 16-bit and 32-bit grayscale (common in scanned
+    TIFFs) to 8 bits instead of clipping it.
+    """
+    image = ImageOps.exif_transpose(image)
+    if image.mode in _WIDE_GRAYSCALE_MODES:
+        values = np.asarray(image, dtype=np.float64)
+        maximum = 65535.0 if image.mode.startswith("I;16") else max(float(values.max()), 1.0)
+        scaled = np.clip(values * (255.0 / maximum), 0, 255).astype(np.uint8)
+        return Image.fromarray(scaled, "L").convert("RGB")
+    return image.convert("RGB")
