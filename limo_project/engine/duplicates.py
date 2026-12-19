@@ -9,6 +9,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageOps
 
+from limo_project.engine.image_io import open_image
 from limo_project.engine.vision_core import scan_image_entries
 
 
@@ -101,7 +102,7 @@ def exact_groups(photos, report, cancelled, progress):
 
 
 def visual_signature(source):
-    with Image.open(source) as original:
+    with open_image(source) as original:
         original.draft("RGB", (192, 192))
         image = ImageOps.exif_transpose(original).convert("RGB")
     square = image.resize((9, 9), Image.Resampling.LANCZOS)

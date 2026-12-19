@@ -5,7 +5,7 @@ from PIL import Image
 import io
 import face_recognition
 
-IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".bmp", ".webp"}
+from limo_project.engine.image_io import IMAGE_EXTENSIONS, decode_bgr, is_image_name  # noqa: F401
 
 
 def scan_directory_generator(directory):
@@ -24,7 +24,7 @@ def scan_image_entries(directory, on_error=None, on_directory=None):
                 for entry in entries:
                     if entry.is_dir(follow_symlinks=False) and not os.path.isjunction(entry.path):
                         stack.append(entry.path)
-                    elif entry.is_file() and os.path.splitext(entry.name)[1].lower() in IMAGE_EXTENSIONS:
+                    elif entry.is_file() and is_image_name(entry.name):
                         yield entry
         except OSError as exc:
             if on_error is not None:
@@ -37,15 +37,7 @@ def load_and_downscale_image(file_path, max_edge=1024, *, strict=False):
     Returns (img_bgr, original_w, original_h) or (None, 0, 0) on failure.
     """
     try:
-        # Read image bytes using Python's open() to support Windows Unicode/non-ASCII paths
-        with open(file_path, "rb") as f:
-            file_bytes = np.frombuffer(f.read(), dtype=np.uint8)
-        if not file_bytes.size:
-            raise ValueError("The image file is empty.")
-        img_bgr = cv2.imdecode(file_bytes, cv2.IMREAD_COLOR)
-        if img_bgr is None:
-            raise ValueError("The file is damaged or uses an unsupported image encoding.")
-        
+        img_bgr = decode_bgr(file_path)
         h, w = img_bgr.shape[:2]
         if max(h, w) <= max_edge:
             return img_bgr, w, h

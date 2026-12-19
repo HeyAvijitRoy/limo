@@ -8,6 +8,8 @@ from struct import error as StructError
 from PIL import Image
 from PIL.ExifTags import Base, GPS, IFD
 
+from limo_project.engine.image_io import open_image
+
 METADATA_ERRORS = (OSError, ValueError, TypeError, SyntaxError, EOFError, StructError, Image.DecompressionBombError)
 
 
@@ -64,7 +66,7 @@ def _capture_time(value, offset):
 
 def read_capture_month(path):
     try:
-        with Image.open(path) as image:
+        with open_image(path) as image:
             exif = image.getexif()
             value = exif.get_ifd(IFD.Exif).get(Base.DateTimeOriginal) or exif.get(Base.DateTimeOriginal)
     except OSError:
@@ -80,7 +82,7 @@ def read_capture_month(path):
 
 def read_photo_info(path):
     try:
-        with Image.open(path) as image:
+        with open_image(path) as image:
             fields = (
                 ("File type", image.format or ""),
                 ("Dimensions", f"{image.width:,} x {image.height:,} px"),
@@ -134,7 +136,7 @@ def _coordinate(values, reference, positive, negative, limit):
 def read_photo_location(path):
     """Read the GPS directory only when the location is explicitly requested."""
     try:
-        with Image.open(path) as image:
+        with open_image(path) as image:
             gps = image.getexif().get_ifd(IFD.GPSInfo)
     except METADATA_ERRORS:
         return None

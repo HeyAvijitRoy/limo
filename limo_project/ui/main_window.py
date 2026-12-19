@@ -18,6 +18,7 @@ from PyQt6.QtGui import QPixmap, QIcon, QAction, QPainter, QColor, QBrush, QPen,
 from limo_project import __version__
 from limo_project.engine.database import DatabaseManager
 from limo_project.engine.gallery import LibraryFilters, get_gallery_page, read_disk_thumbnail
+from limo_project.engine.image_io import file_dialog_filter
 from limo_project.engine.indexing import path_key, scan_library
 from limo_project.engine.updates import launch_installer
 from limo_project.engine.windows_startup import WindowsStartup
@@ -1874,7 +1875,7 @@ class MainWindow(QMainWindow):
 
     def select_reference_image(self):
         file_path, _ = QFileDialog.getOpenFileName(
-            self, "Select Reference Face Photo", "", "Images (*.jpg *.jpeg *.png *.bmp *.webp)"
+            self, "Select Reference Face Photo", "", file_dialog_filter()
         )
         if file_path:
             self.load_reference_image(file_path)

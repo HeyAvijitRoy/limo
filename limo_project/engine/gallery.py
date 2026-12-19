@@ -7,7 +7,8 @@ from PIL import Image, ImageOps
 from io import BytesIO
 from collections import Counter
 
-from limo_project.engine.vision_core import IMAGE_EXTENSIONS, search_similar_faces
+from limo_project.engine.image_io import is_image_name, open_image
+from limo_project.engine.vision_core import search_similar_faces
 
 PAGE_SIZE = 60
 
@@ -105,8 +106,7 @@ def get_disk_page(directory, filename, order, page):
         for entry in listing:
             try:
                 folder = entry.is_dir(follow_symlinks=False) and not os.path.isjunction(entry.path)
-                image = (os.path.splitext(entry.name)[1].lower() in IMAGE_EXTENSIONS
-                         and entry.is_file())
+                image = is_image_name(entry.name) and entry.is_file()
                 if folder or (image and needle in entry.name.casefold()):
                     entries.append({
                         "absolute_path": entry.path, "file_name": entry.name, "is_folder": folder,
@@ -126,7 +126,7 @@ def get_disk_page(directory, filename, order, page):
 
 def read_disk_thumbnail(path):
     try:
-        with Image.open(path) as image, BytesIO() as buffer:
+        with open_image(path) as image, BytesIO() as buffer:
             image.draft("RGB", (256, 256))
             image.thumbnail((200, 200))
             ImageOps.exif_transpose(image).convert("RGB").save(buffer, "JPEG", quality=80)

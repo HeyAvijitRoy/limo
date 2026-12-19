@@ -8,7 +8,7 @@ from PIL import Image
 from PIL.ExifTags import Base
 
 from limo_project.engine import image_io
-from limo_project.engine.vision_core import load_and_downscale_image
+from limo_project.engine.vision_core import IMAGE_EXTENSIONS, load_and_downscale_image
 
 
 def make_photo(path, size=(40, 20), orientation=None):
@@ -35,6 +35,10 @@ def test_the_file_dialog_lists_every_supported_extension():
     assert image_io.file_dialog_filter() == "Images (*.jpg *.jpeg *.png *.bmp *.webp)"
     listed = set(re.findall(r"\*(\.\w+)", image_io.file_dialog_filter()))
     assert listed == image_io.IMAGE_EXTENSIONS
+
+
+def test_vision_core_still_exposes_the_same_extension_set():
+    assert IMAGE_EXTENSIONS is image_io.IMAGE_EXTENSIONS
 
 
 def test_decode_reads_paths_with_non_ascii_characters(tmp_path):
@@ -91,3 +95,17 @@ def test_open_image_works_from_a_path_or_an_open_file_and_stays_lazy(tmp_path):
         assert image.size[0] <= 400
     with path.open("rb") as source, image_io.open_image(source) as image:
         assert image.format == "JPEG"
+
+
+def test_photo_files_are_only_decoded_in_image_io():
+    """Keep one place to add formats: no other module may open photo files itself."""
+    package = Path(image_io.__file__).resolve().parents[1]
+    pattern = re.compile(r"\bImage\.open\(|\bcv2\.(imread|imdecode)\(")
+    offenders = [
+        f"{path.relative_to(package)}:{number}"
+        for path in package.rglob("*.py")
+        if "tests" not in path.parts and path.name != "image_io.py"
+        for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1)
+        if pattern.search(line)
+    ]
+    assert not offenders, "Read photos through engine/image_io.py instead: " + ", ".join(offenders)
