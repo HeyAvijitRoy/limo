@@ -49,6 +49,9 @@
       "dateModified": "2026-12-19",
       "mainEntity": {
         "@id": "https://avijitroy.com/limo/#software"
+      },
+      "breadcrumb": {
+        "@id": "https://avijitroy.com/limo/#breadcrumb"
       }
     },
     {
@@ -109,7 +112,116 @@
       "name": "Avijit Roy",
       "url": "https://avijitroy.com/",
       "sameAs": [
-        "https://github.com/HeyAvijitRoy"
+        "https://www.linkedin.com/in/HeyAvijitRoy/",
+        "https://github.com/HeyAvijitRoy",
+        "https://orcid.org/0009-0007-8036-0952",
+        "https://heyavijitroy.medium.com/",
+        "https://www.instagram.com/pirsquarek/",
+        "https://www.flickr.com/photos/kabyo/",
+        "https://www.researchgate.net/profile/Avijit-Roy-12",
+        "https://scholar.google.com/citations?user=mCpLl1EAAAAJ",
+        "https://www.semanticscholar.org/author/Avijit-Roy/2154709503",
+        "https://www.scopus.com/authid/detail.uri?authorId=60652887600",
+        "https://www.webofscience.com/wos/author/record/PYV-9049-2026",
+        "https://papers.ssrn.com/sol3/cf_dev/AbsByAuth.cfm?per_id=10952068",
+        "https://www.amazon.com/author/heyavijitroy",
+        "https://link.springer.com/researchers/92208661SN",
+        "https://arxiv.org/a/roy_a_14.html",
+        "https://ieeexplore.ieee.org/author/37087465956"
+      ]
+    },
+    {
+      "@type": "FAQPage",
+      "@id": "https://avijitroy.com/limo/#faq",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "Is LIMO free to use?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Yes. LIMO is free and open source under the MIT license, with no subscriptions, ads, or paid tiers."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Does LIMO need an internet connection?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Download the installer once. After that, indexing, auto-categorization, face search, and photo metadata viewing work offline."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Can LIMO find photos of a specific person by their face?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Yes. Choose a reference photo of the person, pick their face if the photo shows several people, and LIMO searches your indexed folders on your PC for matching faces. Adjust match tolerance, and confirm or reject results to refine them."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Which photos can LIMO open?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Browse and index JPEG, PNG, BMP, and WebP photos on Windows. The viewer shows camera metadata when the file contains supported EXIF fields. RAW camera files and HEIC photos aren’t supported yet; support for both is planned."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Will LIMO remember my library after I quit?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Yes. Current releases save the folder and completed index in your Windows profile. If LIMO 1.0.0 already lost its temporary index, select the folder again once after upgrading."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Is LIMO a replacement for Google Picasa?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "For local photo browsing and face search, yes. Picasa inspired LIMO, and it offers those workflows on Windows along with resumable scans and an EXIF viewer. It doesn’t edit photos, build albums, or sync to the web. LIMO is not affiliated with Google."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Can a photo studio use LIMO to find a customer’s past photos?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Yes, in a JPEG archive. Snap a new photo of the customer or scan an old print, and LIMO’s face search finds their past shoots in your order archive, even without the receipt or token number. RAW files aren’t supported yet; RAW support is planned."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Can I run LIMO without an installer?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Yes. Download the standalone executable from the same release. The installer is the option that adds a Start menu shortcut."
+          }
+        }
+      ]
+    },
+    {
+      "@type": "BreadcrumbList",
+      "@id": "https://avijitroy.com/limo/#breadcrumb",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "Home",
+          "item": "https://avijitroy.com/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "Projects",
+          "item": "https://avijitroy.com/projects/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 3,
+          "name": "LIMO",
+          "item": "https://avijitroy.com/limo/"
+        }
       ]
     }
   ]
@@ -273,10 +385,13 @@
 <section class="wrap section" id="faq">
   <h2>Frequently asked questions</h2>
   <div class="faq">
-    <details><summary>Which photos can LIMO open?</summary><p>Browse and index JPEG, PNG, BMP, and WebP photos on Windows. The viewer shows camera metadata when the file contains supported EXIF fields. RAW camera files and HEIC photos aren’t supported yet; support for both is planned.</p></details>
+    <details><summary>Is LIMO free to use?</summary><p>Yes. LIMO is free and open source under the MIT license, with no subscriptions, ads, or paid tiers.</p></details>
     <details><summary>Does LIMO need an internet connection?</summary><p>Download the installer once. After that, indexing, auto-categorization, face search, and photo metadata viewing work offline.</p></details>
+    <details><summary>Can LIMO find photos of a specific person by their face?</summary><p>Yes. Choose a reference photo of the person, pick their face if the photo shows several people, and LIMO searches your indexed folders on your PC for matching faces. Adjust match tolerance, and confirm or reject results to refine them.</p></details>
+    <details><summary>Which photos can LIMO open?</summary><p>Browse and index JPEG, PNG, BMP, and WebP photos on Windows. The viewer shows camera metadata when the file contains supported EXIF fields. RAW camera files and HEIC photos aren’t supported yet; support for both is planned.</p></details>
     <details><summary>Will LIMO remember my library after I quit?</summary><p>Yes. Current releases save the folder and completed index in your Windows profile. If LIMO 1.0.0 already lost its temporary index, select the folder again once after upgrading.</p></details>
-    <details><summary>Is LIMO a Picasa alternative?</summary><p>For local photo browsing and face search, yes: Picasa inspired LIMO, and it offers those workflows on Windows along with resumable scans and an EXIF viewer. It doesn’t edit photos, build albums, or sync to the web. <a href="#why">Why I built LIMO</a>. LIMO is not affiliated with Google.</p></details>
+    <details><summary>Is LIMO a replacement for Google Picasa?</summary><p>For local photo browsing and face search, yes. Picasa inspired LIMO, and it offers those workflows on Windows along with resumable scans and an EXIF viewer. It doesn’t edit photos, build albums, or sync to the web. LIMO is not affiliated with Google.</p></details>
+    <details><summary>Can a photo studio use LIMO to find a customer’s past photos?</summary><p>Yes, in a JPEG archive. Snap a new photo of the customer or scan an old print, and LIMO’s face search finds their past shoots in your order archive, even without the receipt or token number. RAW files aren’t supported yet; RAW support is planned.</p></details>
     <details><summary>Can I run LIMO without an installer?</summary><p>Yes. Download the standalone executable from the same release. The installer is the option that adds a Start menu shortcut.</p></details>
   </div>
 </section>
