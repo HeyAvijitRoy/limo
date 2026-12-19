@@ -36,6 +36,10 @@ try {
         Copy-Item -LiteralPath "installer/$asset" -Destination $stage.FullName -Force
     }
     Copy-Item -LiteralPath (Join-Path $dist $exeName) -Destination $stage.FullName -Force
+    Copy-Item -LiteralPath 'THIRD-PARTY-NOTICES.md' -Destination $stage.FullName -Force
+    $stagedLicenses = Join-Path $stage.FullName 'licenses'
+    if (Test-Path -LiteralPath $stagedLicenses) { Remove-Item -LiteralPath $stagedLicenses -Recurse -Force }
+    Copy-Item -LiteralPath 'licenses' -Destination $stagedLicenses -Recurse
     & $Iscc /Qp "/O$dist" (Join-Path $stage.FullName 'limo.iss')
     if ($LASTEXITCODE -ne 0) { throw 'Inno Setup failed.' }
 

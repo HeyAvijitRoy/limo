@@ -85,9 +85,13 @@ def test_the_build_bundles_the_notices_and_leaves_out_ffmpeg():
 
 
 def test_the_installer_installs_the_notices():
-    assert r'Source: "..\THIRD-PARTY-NOTICES.md"; DestDir: "{app}"' in INSTALLER
-    assert r'Source: "..\licenses\*"; DestDir: "{app}\licenses"' in INSTALLER
+    assert r'Source: "THIRD-PARTY-NOTICES.md"; DestDir: "{app}"' in INSTALLER
+    assert r'Source: "licenses\*"; DestDir: "{app}\licenses"' in INSTALLER
     assert "recursesubdirs" in INSTALLER
+    # Inno Setup compiles a staged copy of limo.iss, so the build script must stage these beside it
+    build = (ROOT / "scripts" / "build_windows.ps1").read_text(encoding="utf-8")
+    assert "Copy-Item -LiteralPath 'THIRD-PARTY-NOTICES.md' -Destination $stage.FullName" in build
+    assert "Copy-Item -LiteralPath 'licenses' -Destination $stagedLicenses -Recurse" in build
 
 
 def test_licenses_dialog_shows_the_notices_and_opens_bundled_files(monkeypatch):
