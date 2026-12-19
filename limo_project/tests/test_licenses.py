@@ -22,6 +22,7 @@ def notice_version(component):
     ("Qt (via PyQt6-Qt6)", lambda: version("PyQt6-Qt6")),
     ("PyQt6-sip", lambda: version("PyQt6-sip")),
     ("pi-heif", lambda: version("pi-heif")),
+    ("rawpy", lambda: version("rawpy")),
     ("Pillow", lambda: version("pillow")),
     ("OpenCV (opencv-python-headless)", lambda: version("opencv-python-headless")),
     ("NumPy", lambda: version("numpy")),
@@ -48,12 +49,21 @@ def test_notices_name_the_heic_libraries_actually_bundled():
     assert f"libde265/tree/v{libde265}" in NOTICES
 
 
+def test_notices_name_the_libraw_actually_bundled():
+    rawpy = pytest.importorskip("rawpy")
+
+    libraw = ".".join(map(str, rawpy.libraw_version))
+    assert notice_version("LibRaw (via rawpy)") == libraw
+    assert f"LibRaw/tree/{libraw}" in NOTICES
+    assert not rawpy.flags["DEMOSAIC_PACK_GPL2"] and not rawpy.flags["DEMOSAIC_PACK_GPL3"]
+
+
 def test_notices_state_how_the_windows_build_is_licensed():
     assert "GPLv3" in NOTICES and "PyQt6" in NOTICES
     assert "MIT" in NOTICES
 
 
-@pytest.mark.parametrize("folder", ["PyQt6", "Qt6", "PyQt6-sip", "numpy", "opencv", "Pillow", "pi-heif",
+@pytest.mark.parametrize("folder", ["PyQt6", "Qt6", "PyQt6-sip", "numpy", "opencv", "Pillow", "pi-heif", "rawpy",
                                     "dlib", "face_recognition_models", "cryptography",
                                     "cffi", "psutil", "PyInstaller", "Python", "libheif", "libde265"])
 def test_every_component_has_its_license_text(folder):
@@ -61,7 +71,7 @@ def test_every_component_has_its_license_text(folder):
     assert files, f"licenses/{folder} is empty; run scripts/collect_licenses.py"
 
 
-@pytest.mark.parametrize("folder", ["libheif", "libde265", "Qt6"])
+@pytest.mark.parametrize("folder", ["libheif", "libde265", "Qt6", "rawpy"])
 def test_lgpl_libraries_include_the_lgpl_text(folder):
     text = "\n".join(path.read_text(encoding="utf-8", errors="replace")
                      for path in (ROOT / "licenses" / folder).rglob("*") if path.is_file())

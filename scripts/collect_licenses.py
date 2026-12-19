@@ -28,6 +28,7 @@ PACKAGES = {
     "opencv-python-headless": "opencv",
     "pillow": "Pillow",
     "pi-heif": "pi-heif",
+    "rawpy": "rawpy",
     "dlib": "dlib",
     "face_recognition_models": "face_recognition_models",
     "cryptography": "cryptography",

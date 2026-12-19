@@ -23,6 +23,8 @@ release's tag together with the sources of the components below.
 | libheif (via pi-heif) | 1.23.0 | LGPL-3.0 | https://github.com/strukturag/libheif/tree/v1.23.0 |
 | libde265 (via pi-heif) | 1.1.1 | LGPL-3.0 | https://github.com/strukturag/libde265/tree/v1.1.1 |
 | pi-heif | 1.4.0 | BSD-3-Clause (Python code) | https://github.com/bigcat88/pillow_heif |
+| LibRaw (via rawpy) | 0.22.2 | LGPL-2.1 (or CDDL-1.0, at the user's choice) | https://github.com/LibRaw/LibRaw/tree/0.22.2 |
+| rawpy | 0.28.0 | MIT | https://github.com/letmaik/rawpy/tree/v0.28.0 |
 | Pillow | 12.2.0 | MIT-CMU | https://github.com/python-pillow/Pillow |
 | OpenCV (opencv-python-headless) | 4.13.0.92 | Apache-2.0, plus the bundled libraries in its third-party notice | https://github.com/opencv/opencv-python |
 | NumPy | 2.5.0 | BSD-3-Clause and others listed in its notices | https://github.com/numpy/numpy |
@@ -35,11 +37,14 @@ release's tag together with the sources of the components below.
 | PyInstaller bootloader | 6.21.0 | GPL-2.0-or-later with the bootloader exception | https://github.com/pyinstaller/pyinstaller |
 
 The GCC runtime libraries bundled with pi-heif (`libgcc_s_seh`, `libstdc++`, `libwinpthread`)
-are covered by the GCC Runtime Library Exception.
+are covered by the GCC Runtime Library Exception. rawpy bundles Microsoft's OpenMP runtime
+(`vcomp140.dll`), which Microsoft permits to be redistributed with applications.
+
+rawpy's LibRaw is built without LibRaw's optional GPL demosaic packs.
 
 ## LGPL libraries
 
-Qt, libheif and libde265 are used as separate dynamic libraries (DLLs). You may replace them
+Qt, libheif, libde265 and LibRaw are used as separate dynamic libraries (DLLs). You may replace them
 with modified versions by building LIMO from source with your own builds of these libraries; the
 standalone executable unpacks them to a temporary folder when it starts. Their source code is
 available at the links above, and on request from the LIMO project.
