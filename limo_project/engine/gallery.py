@@ -1,13 +1,16 @@
 """Query gallery results and read thumbnails on demand."""
 
 import os
+from collections import OrderedDict
 from dataclasses import dataclass
+from threading import Lock
 
 from PIL import Image
 from io import BytesIO
 from collections import Counter
 
 from limo_project.engine.image_io import is_image_name, open_image, to_rgb
+from limo_project.engine.indexing import path_key
 from limo_project.engine.vision_core import search_similar_faces
 
 PAGE_SIZE = 60
@@ -122,6 +125,70 @@ def get_disk_page(directory, filename, order, page):
     entries.sort(key=lambda item: not item["is_folder"])
     items, total, page = slice_page(entries, page)
     return GalleryPage(items, total, page, disk_view=True)
+
+
+class ThumbnailCache:
+    """Browse Disk thumbnails made this session, kept in memory up to a byte budget.
+
+    Entries are keyed by path, size and modification time, so an edited photo is decoded
+    again. The least recently used thumbnails are dropped first.
+    """
+
+    def __init__(self, budget_bytes):
+        self.budget = budget_bytes
+        self.used = 0
+        self._items = OrderedDict()
+        self._lock = Lock()
+
+    def get(self, key):
+        with self._lock:
+            data = self._items.get(key)
+            if data is not None:
+                self._items.move_to_end(key)
+            return data
+
+    def put(self, key, data):
+        if len(data) > self.budget:
+            return
+        with self._lock:
+            old = self._items.pop(key, None)
+            self.used -= len(old) if old else 0
+            self._items[key] = data
+            self.used += len(data)
+            while self.used > self.budget:
+                _, dropped = self._items.popitem(last=False)
+                self.used -= len(dropped)
+
+
+# about 2,000 thumbnails; each is a small JPEG of roughly 10-20 KB
+session_thumbnails = ThumbnailCache(32 * 1024 * 1024)
+
+
+def disk_thumbnail(path, indexed=None, cache=session_thumbnails):
+    """A Browse Disk thumbnail, made as cheaply as possible.
+
+    1. The thumbnail stored by indexing, when the photo has not changed since (no decoding).
+    2. A thumbnail made earlier this session.
+    3. Otherwise the photo is decoded, and the result is kept for this session.
+
+    ``indexed`` is ``DatabaseManager.get_indexed_thumbnails`` for the requested paths.
+    """
+    try:
+        stat = os.stat(path)
+    except OSError:
+        return None
+    key = path_key(path)
+    stored = (indexed or {}).get(key)
+    if stored and stored[0] == stat.st_size and stored[1] == stat.st_mtime_ns and stored[2]:
+        return stored[2]
+    revision = (key, stat.st_size, stat.st_mtime_ns)
+    cached = cache.get(revision)
+    if cached is not None:
+        return cached
+    thumbnail = read_disk_thumbnail(path)
+    if thumbnail:
+        cache.put(revision, thumbnail)
+    return thumbnail
 
 
 def read_disk_thumbnail(path):

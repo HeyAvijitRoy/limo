@@ -491,6 +491,34 @@ class DatabaseManager:
             params.append(filename.casefold())
         return " AND ".join(conditions), params
 
+    def get_indexed_thumbnails(self, paths):
+        """Stored thumbnails for these photo paths, if they were indexed.
+
+        Returns ``{path_key: (size_bytes, mtime_ns, thumbnail)}`` so the caller can check the
+        file is unchanged before using one. Paths match case-insensitively and with either
+        slash, the way Windows treats them.
+        """
+        wanted = {os.path.normcase(os.path.abspath(path)) for path in paths}
+        if not wanted:
+            return {}
+        folders = {os.path.dirname(path) for path in paths} | {os.path.normpath(os.path.dirname(path)) for path in paths}
+        names = {os.path.basename(path) for path in paths}
+        folder_marks = ",".join("?" for _ in folders)
+        name_marks = ",".join("?" for _ in names)
+        with self._transaction() as conn:
+            rows = conn.execute(f"""
+                SELECT absolute_path, size_bytes, mtime_ns, thumbnail_blob FROM media_files
+                WHERE parent_path COLLATE NOCASE IN ({folder_marks})
+                  AND file_name COLLATE NOCASE IN ({name_marks})
+                  AND thumbnail_blob IS NOT NULL
+            """, (*folders, *names)).fetchall()
+        found = {}
+        for path, size, mtime_ns, thumbnail in rows:
+            key = os.path.normcase(os.path.abspath(path))
+            if key in wanted:
+                found[key] = (size, mtime_ns, thumbnail)
+        return found
+
     def get_thumbnails(self, file_ids):
         ids = tuple(dict.fromkeys(file_ids))
         if not ids:

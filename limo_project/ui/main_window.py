@@ -17,7 +17,7 @@ from PyQt6.QtCore import QByteArray, Qt, pyqtSignal, QThread, QSize, QTimer, QEv
 from PyQt6.QtGui import QPixmap, QIcon, QAction, QPainter, QColor, QBrush, QPen, QPolygon, QDesktopServices
 from limo_project import __version__
 from limo_project.engine.database import DatabaseManager
-from limo_project.engine.gallery import LibraryFilters, get_gallery_page, read_disk_thumbnail
+from limo_project.engine.gallery import LibraryFilters, disk_thumbnail, get_gallery_page
 from limo_project.engine.image_io import file_dialog_filter
 from limo_project.engine.indexing import path_key, scan_library
 from limo_project.engine.updates import launch_installer
@@ -127,11 +127,15 @@ class ThumbnailThread(QThread):
 
     def run(self):
         try:
-            blobs = {} if self.disk_view else self.db.get_thumbnails(key for _, key in self.requests)
+            keys = [key for _, key in self.requests]
+            if self.disk_view:
+                indexed = self.db.get_indexed_thumbnails(keys)
+            else:
+                blobs = self.db.get_thumbnails(keys)
             for index, key in self.requests:
                 if self.isInterruptionRequested():
                     return
-                thumbnail = read_disk_thumbnail(key) if self.disk_view else blobs.get(key)
+                thumbnail = disk_thumbnail(key, indexed) if self.disk_view else blobs.get(key)
                 self.loaded.emit(self.generation, index, thumbnail)
         except Exception:
             logger.exception("Unable to load gallery thumbnails")
