@@ -32,7 +32,8 @@ def test_other_files_are_not_images(name):
 
 
 def test_the_file_dialog_lists_every_supported_extension():
-    assert image_io.file_dialog_filter() == "Images (*.jpg *.jpeg *.png *.bmp *.webp *.tif *.tiff *.heic *.heif *.hif)"
+    assert image_io.file_dialog_filter() == ("Images (*.jpg *.jpeg *.png *.bmp *.webp *.tif *.tiff *.heic *.heif *.hif "
+                                             "*.dng *.cr2 *.cr3 *.nef *.nrw *.arw *.raf *.orf *.rw2 *.pef *.srw)")
     listed = set(re.findall(r"\*(\.\w+)", image_io.file_dialog_filter()))
     assert listed == image_io.IMAGE_EXTENSIONS
 
@@ -119,7 +120,7 @@ def test_open_image_works_from_a_path_or_an_open_file_and_stays_lazy(tmp_path):
 def test_photo_files_are_only_decoded_in_image_io():
     """Keep one place to add formats: no other module may open photo files itself."""
     package = Path(image_io.__file__).resolve().parents[1]
-    pattern = re.compile(r"\bImage\.open\(|\bcv2\.(imread|imdecode)\(")
+    pattern = re.compile(r"\bImage\.open\(|\bcv2\.(imread|imdecode)\(|\brawpy\.imread\(")
     offenders = [
         f"{path.relative_to(package)}:{number}"
         for path in package.rglob("*.py")

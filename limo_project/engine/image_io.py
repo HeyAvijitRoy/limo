@@ -8,9 +8,16 @@ HEIC and HEIF photos are decoded by pi-heif (libheif and libde265, LGPL), which 
 itself with Pillow. OpenCV cannot decode them, so ``decode_bgr`` falls back to Pillow for them.
 The photo viewer reads through Qt first and falls back to ``read_rgb_preview`` for formats Qt
 cannot decode. If pi-heif is not installed, HEIC files are simply not listed.
+
+Camera RAW files are read by rawpy (LibRaw, LGPL). LIMO is not a RAW developer: it reads the
+JPEG preview the camera embeds in every RAW file, which takes a few milliseconds instead of the
+hundreds a develop takes, and is what the camera showed on its screen. Only when the preview is
+too small to find faces in (some phones embed a 672 px one) is the RAW developed at half size.
 """
 
+import io
 import os
+from dataclasses import dataclass
 
 import cv2
 import numpy as np
@@ -24,13 +31,44 @@ else:
     register_heif_opener()
     HEIF_AVAILABLE = True
 
+try:
+    import rawpy
+except ImportError:  # running from source without the optional RAW reader
+    RAW_AVAILABLE = False
+else:
+    RAW_AVAILABLE = True
+
+# Canon, Nikon, Sony, Fujifilm, Olympus/OM, Panasonic, Pentax, Samsung, and Adobe DNG (also phones)
+RAW_EXTENSIONS = (".dng", ".cr2", ".cr3", ".nef", ".nrw", ".arw", ".raf", ".orf", ".rw2", ".pef",
+                  ".srw") if RAW_AVAILABLE else ()
+
 # Read through Pillow only: OpenCV has no decoder for these.
-PILLOW_ONLY_EXTENSIONS = {".heic", ".heif", ".hif"} if HEIF_AVAILABLE else set()
+PILLOW_ONLY_EXTENSIONS = ({".heic", ".heif", ".hif"} if HEIF_AVAILABLE else set()) | set(RAW_EXTENSIONS)
 
 # The order is the order shown in the file dialog; lookups use the set.
 _EXTENSIONS_IN_ORDER = (".jpg", ".jpeg", ".png", ".bmp", ".webp", ".tif", ".tiff") + (
-    (".heic", ".heif", ".hif") if HEIF_AVAILABLE else ())
+    (".heic", ".heif", ".hif") if HEIF_AVAILABLE else ()) + RAW_EXTENSIONS
 IMAGE_EXTENSIONS = set(_EXTENSIONS_IN_ORDER)
+
+# Previews smaller than this are too small to find faces in; the indexer analyses at 1024 px.
+RAW_PREVIEW_MIN_EDGE = 1024
+
+# LibRaw's flip value as an EXIF orientation
+_LIBRAW_FLIP_TO_ORIENTATION = {3: 3, 5: 8, 6: 6}
+_ORIENTATION = 0x0112
+
+
+@dataclass(frozen=True)
+class RawDetails:
+    """Kept in ``image.info["raw"]`` for images that came from a RAW file."""
+    format: str  # such as "CR3"
+    width: int  # the RAW image, upright
+    height: int
+    developed: bool  # False: the camera's preview; True: developed at half size
+
+
+def is_raw_name(name):
+    return os.path.splitext(str(name))[1].lower() in RAW_EXTENSIONS
 
 
 def is_image_name(name):
@@ -63,13 +101,65 @@ def decode_bgr(file_path):
     return image
 
 
-def open_image(source):
+def open_image(source, *, raw_min_edge=0):
     """Open a photo with Pillow, from a path or an open binary file.
 
     Use it as a context manager: ``with open_image(path) as image: ...``. The image is
     opened lazily, so callers can still use ``draft()`` before the pixels are decoded.
+    A RAW path opens as its embedded preview, or as a half-size develop when the preview's
+    longer edge is under ``raw_min_edge``; ``image.info["raw"]`` then holds ``RawDetails``.
     """
+    path = source if isinstance(source, (str, os.PathLike)) else getattr(source, "name", "")
+    if is_raw_name(path):
+        return _open_raw(source, path, raw_min_edge)
     return Image.open(source)
+
+
+def _read_raw(source):
+    try:
+        return rawpy.imread(source)
+    except rawpy.LibRawError as exc:
+        raise ValueError("The RAW file is damaged or from a camera LibRaw does not support.") from exc
+
+
+def _open_raw(source, path, min_edge):
+    if source is path:
+        with open(path, "rb") as opened:  # Python's open() handles any Windows path; missing files raise OSError
+            raw = _read_raw(opened)
+    else:
+        raw = _read_raw(source)
+    with raw:
+        flip = raw.sizes.flip
+        width, height = raw.sizes.width, raw.sizes.height
+        if flip in (5, 6):
+            width, height = height, width
+        try:
+            thumb = raw.extract_thumb()
+        except (rawpy.LibRawNoThumbnailError, rawpy.LibRawUnsupportedThumbnailError, rawpy.LibRawDataError):
+            thumb = None
+        preview = None
+        if thumb is not None and thumb.format == rawpy.ThumbFormat.JPEG:
+            preview = Image.open(io.BytesIO(thumb.data))
+        elif thumb is not None and thumb.format == rawpy.ThumbFormat.BITMAP:
+            preview = Image.fromarray(thumb.data)
+
+        developed = preview is None or max(preview.size) < min_edge
+        if developed:
+            try:
+                # postprocess turns the picture upright itself
+                image = Image.fromarray(raw.postprocess(half_size=True, use_camera_wb=True, output_bps=8))
+            except rawpy.LibRawError as exc:
+                raise ValueError("The RAW file could not be developed.") from exc
+            if preview is not None and preview.info.get("exif"):
+                image.info["exif"] = preview.info["exif"]  # keep the camera details
+                image.getexif()[_ORIENTATION] = 1  # already upright
+        else:
+            image = preview
+            exif = image.getexif()
+            if exif.get(_ORIENTATION, 1) == 1 and flip in _LIBRAW_FLIP_TO_ORIENTATION:
+                exif[_ORIENTATION] = _LIBRAW_FLIP_TO_ORIENTATION[flip]
+    image.info["raw"] = RawDetails(os.path.splitext(str(path))[1][1:].upper(), width, height, developed)
+    return image
 
 
 # Pillow modes that hold more than 8 bits per pixel. A plain convert("RGB") clips them, which
@@ -93,6 +183,9 @@ def to_rgb(image):
 
 
 def _decode_bgr_with_pillow(file_path):
+    if is_raw_name(file_path):
+        with open_image(file_path, raw_min_edge=RAW_PREVIEW_MIN_EDGE) as image:
+            return np.ascontiguousarray(np.asarray(to_rgb(image))[:, :, ::-1])
     with open(file_path, "rb") as source:
         if not source.read(1):
             raise ValueError("The image file is empty.")
@@ -111,7 +204,7 @@ def read_rgb_preview(file_path, max_edge):
     Used when a viewer cannot decode the format itself. Raises ``OSError`` or ``ValueError``
     when the photo cannot be read.
     """
-    with open_image(file_path) as image:
+    with open_image(file_path, raw_min_edge=min(max_edge, RAW_PREVIEW_MIN_EDGE)) as image:
         image.draft("RGB", (max_edge, max_edge))
         rgb = to_rgb(image)
     rgb.thumbnail((max_edge, max_edge))
@@ -141,12 +234,16 @@ def decode_bgr_downscaled(file_path, max_edge):
             image = cv2.resize(image, target, interpolation=cv2.INTER_AREA)
         return image, width, height
 
-    with open(file_path, "rb") as source:
-        if not source.read(1):
-            raise ValueError("The image file is empty.")
-        source.seek(0)
+    source = open(file_path, "rb")
+    if not source.read(1):
+        source.close()
+        raise ValueError("The image file is empty.")
+    source.seek(0)
+    try:
         try:
-            with open_image(source) as image:
+            with open_image(source, raw_min_edge=RAW_PREVIEW_MIN_EDGE) as image:
+                # a large JPEG (such as a RAW's preview) decodes straight at a reduced scale
+                image.draft("RGB", (max_edge, max_edge))
                 image.load()
                 ImageOps.exif_transpose(image, in_place=True)
                 width, height = image.size
@@ -155,6 +252,8 @@ def decode_bgr_downscaled(file_path, max_edge):
                 small = image.resize(target, Image.Resampling.BOX) if target != (width, height) else image.copy()
         except (Image.UnidentifiedImageError, SyntaxError, EOFError) as exc:
             raise ValueError("The file is damaged or uses an unsupported image encoding.") from exc
+    finally:
+        source.close()
     if small.mode != "RGB":
         small = to_rgb(small)
     return np.ascontiguousarray(np.asarray(small)[:, :, ::-1]), width, height
