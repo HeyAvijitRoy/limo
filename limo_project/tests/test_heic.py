@@ -103,6 +103,19 @@ def test_scanner_and_dialog_include_heic(tmp_path):
     assert "*.heic" in image_io.file_dialog_filter()
 
 
+def test_canon_10_bit_hif_reads_as_8_bit_with_correct_colors():
+    image = image_io.decode_bgr(fixture("canon_10bit.hif"))
+    assert image.shape == (64, 128, 3)
+    assert image.dtype.name == "uint8"
+    assert close(image[32, 4][::-1], BLUE)
+    assert close(image[32, 124][::-1], RED)
+
+    small, width, height = image_io.decode_bgr_downscaled(fixture("canon_10bit.hif"), 32)
+    assert (width, height) == (128, 64) and small.shape == (16, 32, 3)
+    thumbnail = Image.open(BytesIO(read_disk_thumbnail(fixture("canon_10bit.hif"))))
+    assert close(thumbnail.convert("RGB").getpixel((thumbnail.width - 3, thumbnail.height // 2)), RED, 20)
+
+
 def test_damaged_or_empty_heic_reports_a_value_error(tmp_path):
     empty = tmp_path / "empty.heic"
     empty.write_bytes(b"")

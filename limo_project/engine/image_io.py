@@ -25,11 +25,11 @@ else:
     HEIF_AVAILABLE = True
 
 # Read through Pillow only: OpenCV has no decoder for these.
-PILLOW_ONLY_EXTENSIONS = {".heic", ".heif"} if HEIF_AVAILABLE else set()
+PILLOW_ONLY_EXTENSIONS = {".heic", ".heif", ".hif"} if HEIF_AVAILABLE else set()
 
 # The order is the order shown in the file dialog; lookups use the set.
 _EXTENSIONS_IN_ORDER = (".jpg", ".jpeg", ".png", ".bmp", ".webp", ".tif", ".tiff") + (
-    (".heic", ".heif") if HEIF_AVAILABLE else ())
+    (".heic", ".heif", ".hif") if HEIF_AVAILABLE else ())
 IMAGE_EXTENSIONS = set(_EXTENSIONS_IN_ORDER)
 
 
