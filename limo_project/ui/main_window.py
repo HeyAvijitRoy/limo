@@ -60,6 +60,14 @@ def plural(count, word):
     return f"{count} {word}{'' if count == 1 else 's'}"
 
 
+# The face-match cut-off in words, for people who don't think in distances
+MATCHING_WORDS = ((0.45, "Very strict"), (0.51, "Strict"), (0.60, "Balanced"), (0.68, "Relaxed"))
+
+
+def matching_word(tolerance):
+    return next((word for limit, word in MATCHING_WORDS if tolerance < limit), "Very relaxed")
+
+
 class IndexThread(QThread):
     progress = pyqtSignal(int, int, int, int, int, int, int, int)
 
@@ -473,10 +481,10 @@ Use the filename filter and sort control to narrow the view. Scroll to load more
 <p>The bottom status bar shows how many photos have been checked after discovery. Pause holds the bar in place,
 and Stop keeps completed work. Open <b>Scan Report</b> to review paths and reasons or retry failed items.</p>
 <h3>Search faces and organize photos</h3>
-<p>Drop a reference photo into <b>Face search</b> or click the drop zone to choose it. Higher match tolerance
-includes more possible matches. Use the feedback controls on lower-confidence results to confirm or reject a match.
+<p>Drop a reference photo into <b>Face search</b> or click the drop zone to choose it. Move <b>Matching</b>
+to the right to include more possible matches, or to the left for fewer, closer ones. Use the feedback controls on lower-confidence results to confirm or reject a match.
 A rejected face also hides other photos that look more like it than like the person, and after a few answers, yes and
-no, LIMO sets the match tolerance for that person itself. <b>Review uncertain matches</b> asks about the faces LIMO
+no, LIMO tunes matching for that person itself. <b>Review matches</b> asks about the faces LIMO
 is least sure of, which teaches it the most per answer.</p>
 <p>Click indexed photos to select them. Right-click a selected photo to change the category for the selection.
 Manual categories also help LIMO classify similar photos.</p>
@@ -1152,24 +1160,37 @@ class MainWindow(QMainWindow):
         self.btn_clear_face.clicked.connect(self.clear_reference_image)
         left_layout.addWidget(self.btn_clear_face)
 
-        self.lbl_tolerance = QLabel("Match tolerance (0.55)", self)
+        self.lbl_tolerance = QLabel(self)
         left_layout.addWidget(self.lbl_tolerance)
-        
+
         self.slider_tolerance = QSlider(Qt.Orientation.Horizontal, self)
-        self.slider_tolerance.setAccessibleName("Face match tolerance")
-        self.slider_tolerance.setToolTip("Higher tolerance includes more possible matches.")
+        self.slider_tolerance.setAccessibleName("Face matching, from strict to relaxed")
         self.slider_tolerance.setRange(5, 100)
         self.slider_tolerance.setValue(55)
         self.slider_tolerance.valueChanged.connect(self.on_tolerance_changed)
         left_layout.addWidget(self.slider_tolerance)
+        slider_ends = QHBoxLayout()
+        for text, alignment in (("Fewer, closer", Qt.AlignmentFlag.AlignLeft), ("More, looser", Qt.AlignmentFlag.AlignRight)):
+            end = QLabel(text, self)
+            end.setStyleSheet("color: #888; font-size: 10px;")
+            slider_ends.addWidget(end, 1, alignment)
+        left_layout.addLayout(slider_ends)
+        self.show_tolerance(DEFAULT_TOLERANCE)
 
         self.lbl_tolerance_hint = QLabel("", self)
         self.lbl_tolerance_hint.setWordWrap(True)
         self.lbl_tolerance_hint.setStyleSheet("color: #888; font-size: 11px;")
         left_layout.addWidget(self.lbl_tolerance_hint)
+        self.btn_use_suggested = QPushButton("Use it", self)
+        self.btn_use_suggested.setToolTip("Use the matching your answers suggest for this person")
+        self.btn_use_suggested.clicked.connect(self.use_suggested_tolerance)
+        self.btn_use_suggested.hide()
+        left_layout.addWidget(self.btn_use_suggested)
+        self.suggested_tolerance = None
 
-        self.btn_review_faces = QPushButton("Review uncertain matches…", self)
-        self.btn_review_faces.setToolTip("Answer a few questions about the matches LIMO is least sure of")
+        self.btn_review_faces = QPushButton("Review matches…", self)
+        self.btn_review_faces.setToolTip("LIMO asks about the matches it is least sure of, one at a time. "
+                                         "Your answers teach it who this person is.")
         self.btn_review_faces.setEnabled(False)
         self.btn_review_faces.clicked.connect(self.review_uncertain_matches)
         left_layout.addWidget(self.btn_review_faces)
@@ -2062,9 +2083,16 @@ class MainWindow(QMainWindow):
         self.status_label.setText("Face search cleared.")
         self.trigger_search()
 
+    def show_tolerance(self, tolerance):
+        self.lbl_tolerance.setText(f"Matching: {matching_word(tolerance)}")
+        tip = (f"How alike a face must be to count as a match (setting {tolerance:.2f}). Move left for fewer, "
+               "closer matches, or right to include more possible matches.")
+        self.lbl_tolerance.setToolTip(tip)
+        self.slider_tolerance.setToolTip(tip)
+
     def on_tolerance_changed(self, value):
         tolerance = value / 100.0
-        self.lbl_tolerance.setText(f"Match tolerance ({tolerance:.2f})")
+        self.show_tolerance(tolerance)
         self.tolerance_is_learned = False
         self.tolerance_is_manual = True  # keep the user's value until the person changes
         if self.ref_embedding is not None:
@@ -2073,12 +2101,21 @@ class MainWindow(QMainWindow):
     def set_tolerance_quietly(self, tolerance):
         with QSignalBlocker(self.slider_tolerance):
             self.slider_tolerance.setValue(round(tolerance * 100))
-        self.lbl_tolerance.setText(f"Match tolerance ({tolerance:.2f})")
+        self.show_tolerance(tolerance)
+
+    def use_suggested_tolerance(self):
+        if self.suggested_tolerance is None:
+            return
+        self.tolerance_is_manual = False
+        self.apply_learned_tolerance()
+        self.trigger_search()
 
     def apply_learned_tolerance(self, *, new_reference=False):
         """Use the tolerance learned from this person's answers, unless the user has set one for them."""
         if new_reference:
             self.tolerance_is_manual = False
+        self.suggested_tolerance = None
+        self.btn_use_suggested.hide()
         if self.ref_embedding is None:
             if self.tolerance_is_learned:
                 self.set_tolerance_quietly(DEFAULT_TOLERANCE)
@@ -2092,15 +2129,21 @@ class MainWindow(QMainWindow):
                 self.set_tolerance_quietly(DEFAULT_TOLERANCE)
                 self.tolerance_is_learned = False
             self.lbl_tolerance_hint.setText(
-                "Answer a few matches, both yes and no, and LIMO will tune the tolerance for this person.")
+                "Answer a few matches, both yes and no, and LIMO will tune matching for this person.")
             return
         answers = plural(len(feedback), 'answer')
         if self.tolerance_is_manual:
-            self.lbl_tolerance_hint.setText(f"Your answers suggest {learned:.2f}. Your setting is kept.")
+            if round(learned * 100) == self.slider_tolerance.value():
+                self.lbl_tolerance_hint.setText(f"Your setting matches your {answers}.")
+            else:
+                self.suggested_tolerance = learned
+                self.lbl_tolerance_hint.setText(
+                    f"Your {answers} suggest {matching_word(learned).lower()} matching for this person.")
+                self.btn_use_suggested.show()
             return
         self.set_tolerance_quietly(learned)
         self.tolerance_is_learned = True
-        self.lbl_tolerance_hint.setText(f"Tuned for this person from {answers}.")
+        self.lbl_tolerance_hint.setText(f"Tuned for this person from your {answers}.")
 
     def record_face_answer(self, embedding_id, is_match):
         self.db.add_face_feedback(self.ref_file_path, embedding_id, is_match)
@@ -2116,8 +2159,8 @@ class MainWindow(QMainWindow):
         finally:
             QGuiApplication.restoreOverrideCursor()
         if not candidates:
-            QMessageBox.information(self, "Review uncertain matches",
-                                    "LIMO is fairly sure about every match at this tolerance. Nothing to ask right now.")
+            QMessageBox.information(self, "Review matches",
+                                    "LIMO is fairly sure about every match at this setting. Nothing to ask right now.")
             return
         reference = self.ref_file_path
         dialog = FaceReviewDialog(

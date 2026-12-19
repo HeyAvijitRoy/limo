@@ -130,10 +130,19 @@ def test_the_window_tunes_tolerance_from_answers_and_keeps_a_manual_choice(app, 
         assert 62 < window.slider_tolerance.value() < 70
         assert "4 answers" in window.lbl_tolerance_hint.text()
 
+        assert "relaxed" in window.lbl_tolerance.text().lower()
+        assert "0.6" in window.slider_tolerance.toolTip()
+
         window.slider_tolerance.setValue(50)  # the user overrides it
+        assert window.lbl_tolerance.text() == "Matching: Strict"
         window.on_feedback_received("", ids[0], 1)
         assert window.slider_tolerance.value() == 50
-        assert "setting is kept" in window.lbl_tolerance_hint.text()
+        assert "relaxed matching" in window.lbl_tolerance_hint.text()
+        assert not window.btn_use_suggested.isHidden()
+
+        window.btn_use_suggested.click()  # one click takes the suggestion
+        assert 62 < window.slider_tolerance.value() < 70
+        assert window.tolerance_is_learned and window.btn_use_suggested.isHidden()
 
         window.set_face_reference("reference.jpg", np.zeros(128), b"")  # choosing the person again re-tunes
         assert window.tolerance_is_learned
@@ -176,3 +185,10 @@ def test_review_asks_about_borderline_faces_and_saves_the_answers(app, tmp_path,
         assert messages and "Nothing to ask" in messages[0]
     finally:
         window.close()
+
+
+def test_matching_is_described_in_words():
+    from limo_project.ui.main_window import matching_word
+
+    assert [matching_word(value) for value in (0.35, 0.48, 0.55, 0.64, 0.70)] == [
+        "Very strict", "Strict", "Balanced", "Relaxed", "Very relaxed"]
