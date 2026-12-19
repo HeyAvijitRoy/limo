@@ -74,8 +74,8 @@
       },
       "applicationCategory": "MultimediaApplication",
       "operatingSystem": "Windows (64-bit)",
-      "softwareVersion": "1.5.0",
-      "downloadUrl": "https://github.com/HeyAvijitRoy/limo/releases/download/v1.5.0/LIMO_Setup-1.5.0.exe",
+      "softwareVersion": "1.7.0",
+      "downloadUrl": "https://github.com/HeyAvijitRoy/limo/releases/download/v1.7.0/LIMO_Setup-1.7.0.exe",
       "releaseNotes": "https://avijitroy.com/limo/release-notes/",
       "softwareHelp": "https://avijitroy.com/limo/guide/",
       "image": "https://avijitroy.com/limo/assets/limo-library.jpg",
@@ -90,10 +90,12 @@
         "@type": "Offer",
         "price": 0,
         "priceCurrency": "USD",
-        "url": "https://github.com/HeyAvijitRoy/limo/releases/tag/v1.5.0"
+        "url": "https://github.com/HeyAvijitRoy/limo/releases/tag/v1.7.0"
       },
       "featureList": [
         "Offline face search",
+        "Face search that learns from your answers",
+        "Camera RAW, HEIC and TIFF support",
         "Automatic photo categories",
         "Resumable indexing",
         "Photo viewer with EXIF",
@@ -129,7 +131,7 @@
     <div class="wrap header-inner">
       <a class="brand" href="./" aria-label="LIMO, Local Intelligent Media Organizer, home"><img src="./assets/limo-mark.webp" alt="LIMO logo" width="35" height="35">LIMO</a>
       <nav aria-label="Main navigation"><a href="#face-search">Face search</a><a href="#features">Features</a><a href="./guide/">Guide</a><a href="./privacy/">Privacy</a><a href="./release-notes/">Release notes</a></nav>
-      <a class="button header-download" href="https://github.com/HeyAvijitRoy/limo/releases/download/v1.5.0/LIMO_Setup-1.5.0.exe">Download for Windows</a>
+      <a class="button header-download" href="https://github.com/HeyAvijitRoy/limo/releases/download/v1.7.0/LIMO_Setup-1.7.0.exe">Download for Windows</a>
     </div>
   </header>
   <main id="content" class="">
@@ -142,10 +144,10 @@
       <h1><span class="h1-name">LIMO</span> <span class="initial">L</span>ocal <span class="initial">I</span>ntelligent <span class="initial">M</span>edia <span class="initial">O</span>rganizer</h1>
       <p class="lead">Your offline photo organizer for Windows. Browse folders, find photos by face, and check camera details. Your library stays on your device.</p>
       <div class="actions">
-        <a class="button primary" href="https://github.com/HeyAvijitRoy/limo/releases/download/v1.5.0/LIMO_Setup-1.5.0.exe">Download LIMO 1.5.0</a>
+        <a class="button primary" href="https://github.com/HeyAvijitRoy/limo/releases/download/v1.7.0/LIMO_Setup-1.7.0.exe">Download LIMO 1.7.0</a>
         <a class="button secondary" href="#face-search">See face search in action</a>
       </div>
-      <p class="meta">64-bit Windows · MIT-licensed source · <a href="https://github.com/HeyAvijitRoy/limo/releases/download/v1.5.0/LIMO-1.5.0.exe">Standalone executable</a></p>
+      <p class="meta">64-bit Windows · MIT-licensed source · <a href="https://github.com/HeyAvijitRoy/limo/releases/download/v1.7.0/LIMO-1.7.0.exe">Standalone executable</a></p>
     </div>
     <figure class="product-shot">
       <a href="assets/limo-library.jpg" data-screenshot="LIMO photo library" aria-label="Enlarge screenshot: LIMO photo library"><img src="assets/limo-library.jpg" width="1200" height="630" fetchpriority="high" alt="LIMO photo library with a sample collection of Denali photographs, filename filter, face-search panel, and bottom status bar"></a>
@@ -213,7 +215,7 @@
       <article class="tour-panel" id="tour-refine" aria-labelledby="step-refine">
         <div class="tour-copy">
           <h3 id="step-refine">Refine results</h3>
-          <p>Lower <strong>Match tolerance</strong> to show closer matches. Here it reduces the results to three. You can also confirm or reject individual matches.</p>
+          <p>Lower <strong>Match tolerance</strong> to show closer matches. Here it reduces the results to three. Confirm or reject individual matches too: after a few answers, LIMO tunes the tolerance for that person itself.</p>
         </div>
         <figure class="product-shot"><a href="assets/limo-face-refine.jpg" data-screenshot="Refine results" aria-label="Enlarge screenshot: Refine results"><img src="assets/limo-face-refine.jpg" width="1200" height="620" loading="lazy" decoding="async" alt="Three photos remain after lowering the match tolerance from 0.55 to 0.43"></a></figure>
       </article>
@@ -225,7 +227,7 @@
 <section class="wrap section" id="features" aria-labelledby="features-title">
   <h2 id="features-title">Find the photo you’re looking for</h2>
   <div class="card-grid">
-    <article><h3>Search by face</h3><p>Choose a reference photo to find likely matches in your indexed folders. Adjust match tolerance and confirm or reject results to refine the current search.</p><a href="./face-search/">How to search photos by face</a></article>
+    <article><h3>Search by face</h3><p>Choose a reference photo to find likely matches in your indexed folders. LIMO learns from your answers: reject a lookalike and their other photos go too, and <strong>Review uncertain matches</strong> asks only about the faces it’s unsure of.</p><a href="./face-search/">How to search photos by face</a></article>
     <article><h3>Browse and organize</h3><p>Start browsing directly from disk while LIMO analyzes photos. Filter by filename or category and scroll through thumbnails as they load.</p></article>
     <article><h3>Keep your scan progress</h3><p>LIMO saves your selected folder and index in your Windows profile. Reopen the app, check for changes, and pick up where you left off.</p></article>
     <article><h3>Open photos and read EXIF</h3><p>Use the built-in viewer to step through photos and see camera, lens, capture date, and exposure details. Reveal GPS coordinates only when you choose.</p></article>
@@ -265,15 +267,15 @@
   <div class="card-grid">
     <article><h3>Photo folders on your own drives</h3><p>Years of family photos spread across folders and external drives. Find everyone in them without uploading a single photo. If a drive is unplugged, its saved results stay in your library.</p></article>
     <article><h3>People who miss Picasa</h3><p>Local browsing and face search across the folders you choose, the way Picasa did it, with resumable scans and the index kept on your PC.</p></article>
-    <article><h3>Photographers’ JPEG exports</h3><p>Find every photo of one person across exported shoots, review duplicates, and check camera settings. Client photos stay on your computer.</p></article>
+    <article><h3>Photographers’ RAW and JPEG shoots</h3><p>Find every photo of one person across RAW and JPEG shoots, review duplicates without RAW+JPEG pairs getting in the way, and check camera settings. Client photos stay on your computer.</p></article>
   </div>
-  <p class="measure" style="margin-top: 1.2rem;">LIMO reads JPEG, PNG, BMP, and WebP. RAW and HEIC support is planned.</p>
+  <p class="measure" style="margin-top: 1.2rem;">LIMO reads JPEG, PNG, BMP, WebP, TIFF, iPhone HEIC, and camera RAW files: DNG, CR2, CR3, NEF, ARW, RAF, ORF, RW2 and more.</p>
 </section>
 
 <section class="wrap section" id="faq">
   <h2>Frequently asked questions</h2>
   <div class="faq">
-    <details><summary>Which photos can LIMO open?</summary><p>Browse and index JPEG, PNG, BMP, and WebP photos on Windows. The viewer shows camera metadata when the file contains supported EXIF fields. RAW camera files and HEIC photos aren’t supported yet; support for both is planned.</p></details>
+    <details><summary>Which photos can LIMO open?</summary><p>Browse and index JPEG, PNG, BMP, WebP, TIFF, and HEIC or HEIF photos on Windows, and camera RAW files: DNG, CR2, CR3, NEF, NRW, ARW, RAF, ORF, RW2, PEF, and SRW. For RAW files, LIMO uses the preview your camera embeds; it doesn’t develop RAW files. The viewer shows camera metadata when the file contains supported EXIF fields.</p></details>
     <details><summary>Does LIMO need an internet connection?</summary><p>Download the installer once. After that, indexing, auto-categorization, face search, and photo metadata viewing work offline.</p></details>
     <details><summary>Will LIMO remember my library after I quit?</summary><p>Yes. Current releases save the folder and completed index in your Windows profile. If LIMO 1.0.0 already lost its temporary index, select the folder again once after upgrading.</p></details>
     <details><summary>Is LIMO a Picasa alternative?</summary><p>For local photo browsing and face search, yes: Picasa inspired LIMO, and it offers those workflows on Windows along with resumable scans and an EXIF viewer. It doesn’t edit photos, build albums, or sync to the web. <a href="#why">Why I built LIMO</a>. LIMO is not affiliated with Google.</p></details>
@@ -283,9 +285,9 @@
 
 <section class="wrap section" id="download">
   <div class="download-box">
-    <div><h2>Download LIMO for Windows</h2><p>Version 1.5.0 · <time datetime="2026-12-14">December 14, 2026</time></p></div>
-    <div class="actions"><a class="button primary" href="https://github.com/HeyAvijitRoy/limo/releases/download/v1.5.0/LIMO_Setup-1.5.0.exe">Download installer</a><a class="button secondary" href="https://github.com/HeyAvijitRoy/limo/releases/download/v1.5.0/LIMO-1.5.0.exe">Standalone EXE</a></div>
-    <p class="meta"><a href="https://github.com/HeyAvijitRoy/limo/releases/download/v1.5.0/SHA256SUMS.txt">SHA-256 checksums</a> · <a href="release-notes/">Release notes</a> · <a href="https://github.com/HeyAvijitRoy/limo/releases/tag/v1.5.0">GitHub release</a></p>
+    <div><h2>Download LIMO for Windows</h2><p>Version 1.7.0 · <time datetime="2026-12-19">December 19, 2026</time></p></div>
+    <div class="actions"><a class="button primary" href="https://github.com/HeyAvijitRoy/limo/releases/download/v1.7.0/LIMO_Setup-1.7.0.exe">Download installer</a><a class="button secondary" href="https://github.com/HeyAvijitRoy/limo/releases/download/v1.7.0/LIMO-1.7.0.exe">Standalone EXE</a></div>
+    <p class="meta"><a href="https://github.com/HeyAvijitRoy/limo/releases/download/v1.7.0/SHA256SUMS.txt">SHA-256 checksums</a> · <a href="release-notes/">Release notes</a> · <a href="https://github.com/HeyAvijitRoy/limo/releases/tag/v1.7.0">GitHub release</a></p>
   </div>
 </section>
 <section class="wrap section support-section" id="support" aria-labelledby="support-title">

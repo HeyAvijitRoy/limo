@@ -1,10 +1,10 @@
 # LIMO User Guide
 
-LIMO is a free, open-source offline photo organizer and face-search app for 64-bit Windows. The current public version is 1.5.0.
+LIMO is a free, open-source offline photo organizer and face-search app for 64-bit Windows. The current public version is 1.7.0.
 
 ## Install or upgrade
 
-Download the [Windows installer](https://github.com/HeyAvijitRoy/limo/releases/download/v1.5.0/LIMO_Setup-1.5.0.exe) or [standalone executable](https://github.com/HeyAvijitRoy/limo/releases/download/v1.5.0/LIMO-1.5.0.exe). [SHA-256 checksums](https://github.com/HeyAvijitRoy/limo/releases/download/v1.5.0/SHA256SUMS.txt) are available for both files. Quit LIMO before upgrading a running copy.
+Download the [Windows installer](https://github.com/HeyAvijitRoy/limo/releases/download/v1.7.0/LIMO_Setup-1.7.0.exe) or [standalone executable](https://github.com/HeyAvijitRoy/limo/releases/download/v1.7.0/LIMO-1.7.0.exe). [SHA-256 checksums](https://github.com/HeyAvijitRoy/limo/releases/download/v1.7.0/SHA256SUMS.txt) are available for both files. Quit LIMO before upgrading a running copy.
 
 ## Browse and index a folder
 
@@ -16,7 +16,7 @@ Supported photo formats include JPEG, PNG, BMP, WebP, TIFF, HEIC and HEIF (inclu
 
 ## Search by face
 
-Open **Face Search** and choose a reference image. Adjust match tolerance and confirm or reject possible matches. Results depend on the reference and how clearly faces are visible. Face search uses the completed local index.
+Open **Face Search** and choose a reference image. Adjust match tolerance and confirm or reject possible matches. LIMO learns from your answers: a rejected face also hides photos that look more like it than like the person, and after a few answers, yes and no, LIMO sets the tolerance for that person. **Review uncertain matches** asks about the faces LIMO is least sure of. Results depend on the reference and how clearly faces are visible. Face search uses the completed local index.
 
 [Read the face-search guide](https://avijitroy.com/limo/face-search/) for screenshots, tolerance examples, and troubleshooting.
 

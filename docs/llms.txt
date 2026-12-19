@@ -2,21 +2,21 @@
 
 > LIMO (Local Intelligent Media Organizer) is a free, open-source offline photo organizer and face-search application for 64-bit Windows.
 
-LIMO opens photo folders while indexing runs. It provides reference-photo face search, automatic categories, continuous thumbnail scrolling, saved people, side-by-side comparison, EXIF, favorites, duplicate review, and a persistent local index. The current public version is 1.5.0, released December 14, 2026.
+LIMO opens photo folders while indexing runs. It provides reference-photo face search that learns from the user's answers, automatic categories, continuous thumbnail scrolling, saved people, side-by-side comparison, EXIF, favorites, duplicate review, and a persistent local index. The current public version is 1.7.0, released December 19, 2026.
 
-LIMO was inspired by Picasa's local photo browsing and face search, and is an independent project not affiliated with Google. It reads JPEG, PNG, BMP, and WebP; RAW and HEIC support is planned. It does not edit photos, build albums, or sync to the web.
+LIMO was inspired by Picasa's local photo browsing and face search, and is an independent project not affiliated with Google. It reads JPEG, PNG, BMP, WebP, TIFF, HEIC and HEIF, and camera RAW files (DNG, CR2, CR3, NEF, NRW, ARW, RAF, ORF, RW2, PEF, SRW), using the preview the camera embeds in each RAW file. It does not edit photos, build albums, or sync to the web.
 
 ## Download
 
-- [Windows installer](https://github.com/HeyAvijitRoy/limo/releases/download/v1.5.0/LIMO_Setup-1.5.0.exe): Installer with optional desktop shortcut.
-- [Standalone executable](https://github.com/HeyAvijitRoy/limo/releases/download/v1.5.0/LIMO-1.5.0.exe): Run LIMO directly.
-- [SHA-256 checksums](https://github.com/HeyAvijitRoy/limo/releases/download/v1.5.0/SHA256SUMS.txt): Digests for both downloads.
+- [Windows installer](https://github.com/HeyAvijitRoy/limo/releases/download/v1.7.0/LIMO_Setup-1.7.0.exe): Installer with optional desktop shortcut.
+- [Standalone executable](https://github.com/HeyAvijitRoy/limo/releases/download/v1.7.0/LIMO-1.7.0.exe): Run LIMO directly.
+- [SHA-256 checksums](https://github.com/HeyAvijitRoy/limo/releases/download/v1.7.0/SHA256SUMS.txt): Digests for both downloads.
 - [Release notes](https://avijitroy.com/limo/release-notes/): Changes and upgrade guidance.
 
 ## Documentation
 
 - [Project homepage](https://avijitroy.com/limo/): Features, screenshots, and frequently asked questions.
-- [Face Search Guide](https://avijitroy.com/limo/face-search/): Reference photos, match tolerance, and missing results.
+- [Face Search Guide](https://avijitroy.com/limo/face-search/): Reference photos, match tolerance, learning from answers, and missing results.
 - [Face-search walkthrough](https://avijitroy.com/limo/#face-search)
 - [User guide](https://avijitroy.com/limo/guide.md): Installation, face search, EXIF, and scan troubleshooting in Markdown.
 - [Privacy and local storage](https://avijitroy.com/limo/privacy/): Local app data and project website analytics.

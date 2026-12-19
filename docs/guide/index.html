@@ -44,7 +44,7 @@
       "about": {
         "@id": "https://avijitroy.com/limo/#software"
       },
-      "dateModified": "2026-12-12",
+      "dateModified": "2026-12-19",
       "breadcrumb": {
         "@id": "https://avijitroy.com/limo/guide/#breadcrumb"
       }
@@ -84,7 +84,7 @@
     <div class="wrap header-inner">
       <a class="brand" href="../" aria-label="LIMO home"><img src="../assets/limo-mark.webp" alt="LIMO logo" width="35" height="35">LIMO</a>
       <nav aria-label="Main navigation"><a href="../#features">Features</a><a href="../guide/" aria-current="page">Guide</a><a href="../privacy/">Privacy</a><a href="../release-notes/">Release notes</a></nav>
-      <a class="button header-download" href="https://github.com/HeyAvijitRoy/limo/releases/download/v1.5.0/LIMO_Setup-1.5.0.exe">Download for Windows</a>
+      <a class="button header-download" href="https://github.com/HeyAvijitRoy/limo/releases/download/v1.7.0/LIMO_Setup-1.7.0.exe">Download for Windows</a>
     </div>
   </header>
   <main id="content" class="wrap inner-page">
@@ -96,23 +96,24 @@
   <a href="#install">Install or upgrade</a><a href="#index">Browse and index</a><a href="#search">Face search</a><a href="#viewer">Photo viewer</a><a href="#troubleshoot">Troubleshooting</a>
 </nav>
 <section id="install"><h2>Install or upgrade</h2>
-  <ol><li>Download the <a href="https://github.com/HeyAvijitRoy/limo/releases/download/v1.5.0/LIMO_Setup-1.5.0.exe">64-bit Windows installer</a> and run it. Setup can create a desktop shortcut and open LIMO when it finishes.</li>
+  <ol><li>Download the <a href="https://github.com/HeyAvijitRoy/limo/releases/download/v1.7.0/LIMO_Setup-1.7.0.exe">64-bit Windows installer</a> and run it. Setup can create a desktop shortcut and open LIMO when it finishes.</li>
   <li>Choose <strong>Library → Quit LIMO</strong> before upgrading a running copy, then run the new installer.</li>
   <li>Choose your photo folder if prompted. A library already indexed with LIMO 1.1 or later can reuse its saved index and folder.</li></ol>
-  <p>Use the <a href="https://github.com/HeyAvijitRoy/limo/releases/download/v1.5.0/LIMO-1.5.0.exe">standalone EXE</a> to run LIMO directly. Both downloads are listed with <a href="https://github.com/HeyAvijitRoy/limo/releases/download/v1.5.0/SHA256SUMS.txt">SHA-256 checksums</a>.</p>
+  <p>Use the <a href="https://github.com/HeyAvijitRoy/limo/releases/download/v1.7.0/LIMO-1.7.0.exe">standalone EXE</a> to run LIMO directly. Both downloads are listed with <a href="https://github.com/HeyAvijitRoy/limo/releases/download/v1.7.0/SHA256SUMS.txt">SHA-256 checksums</a>.</p>
 </section>
 <section id="index"><h2>Browse and index a folder</h2>
   <ol><li>Click <strong>Choose Folder</strong>. LIMO starts indexing and opens <strong>Browse Disk</strong>, where you can explore subfolders while the scan runs.</li>
   <li>Use <strong>Library</strong> for indexed photos in one view, or <strong>Folders</strong> to browse indexed results by location.</li>
   <li>Press <kbd>Ctrl</kbd>+<kbd>F</kbd> to focus the filename filter. Use the sort control and category filters to narrow the indexed view.</li></ol>
-  <p>Supported formats include JPEG, PNG, BMP, and WebP. During a scan, the status bar shows progress and file counts. <strong>Pause</strong> holds progress. <strong>Stop</strong> keeps completed index entries so a later scan can reuse them.</p>
+  <p>Supported formats include JPEG, PNG, BMP, WebP, TIFF, HEIC and HEIF (including Canon HIF), and camera RAW: DNG, CR2, CR3, NEF, NRW, ARW, RAF, ORF, RW2, PEF, and SRW. For RAW files, LIMO shows the preview the camera embeds; it doesn’t develop RAW files. During a scan, the status bar shows progress and file counts. <strong>Pause</strong> holds progress. <strong>Stop</strong> keeps completed index entries so a later scan can reuse them.</p>
 </section>
 <section id="search"><h2>Search for a face</h2>
   <p><a href="../face-search/">Learn how to find photos by face on Windows</a> with screenshots, match-tolerance examples, and troubleshooting tips.</p>
   <ol><li>Open <strong>Face Search</strong> and drop a clear reference photo onto the panel.</li>
   <li>Adjust match tolerance to broaden or narrow the matches.</li>
-  <li>Use thumbs up or thumbs down when visible to confirm or reject a match. LIMO keeps your place in the gallery when results refresh.</li></ol>
-  <p>Reference quality and face visibility affect results. A tighter crop of the reference face can help when a photo contains multiple people.</p>
+  <li>Use thumbs up or thumbs down when visible to confirm or reject a match. LIMO keeps your place in the gallery when results refresh.</li>
+  <li>Choose <strong>Review uncertain matches</strong> to answer questions about the faces LIMO is least sure of. After a few answers, yes and no, LIMO tunes the tolerance for that person.</li></ol>
+  <p>Reference quality and face visibility affect results. When a photo contains several people, LIMO asks which face to use. <a href="../face-search/#learn">How LIMO learns from your answers</a>.</p>
 </section>
 <section id="viewer"><h2>View a photo and its EXIF details</h2>
   <p>Double-click a photo to open the viewer. Use the left and right arrow keys to move through the results. Open <strong>Info</strong> or press <kbd>I</kbd> for file type, dimensions, date taken, camera, lens, and available exposure settings. When a photo includes GPS metadata, choose <strong>Show location</strong> to reveal its coordinates locally.</p>
@@ -120,7 +121,7 @@
 <section id="photo-workflows"><h2>Save people and compare photos</h2>
   <p>In <strong>Face Search</strong>, choose a face from a reference photo and use <strong>Save as Person</strong>. Select a saved name to reopen its matches.</p>
   <p>Select one photo and click <strong>Info</strong> to read EXIF beside the gallery. Select two and click <strong>Compare</strong> to review them side by side.</p>
-  <p>Use <strong>Views</strong> to group indexed photos by capture month, filter favorites, or save the current view. Choose <strong>Library → Review Duplicates</strong> to review copies while leaving the originals untouched.</p>
+  <p>Use <strong>Views</strong> to group indexed photos by capture month, filter favorites, or save the current view. Choose <strong>Library → Review Duplicates</strong> to review copies while leaving the originals untouched. A camera’s RAW+JPEG pair of one shot is not reported as a duplicate.</p>
 </section>
 <section id="troubleshoot"><h2>Troubleshoot a scan or missing library</h2>
   <h3>My folder disappeared after restart</h3>
