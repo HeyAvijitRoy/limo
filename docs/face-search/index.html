@@ -88,6 +88,86 @@
           "item": "https://avijitroy.com/limo/face-search/"
         }
       ]
+    },
+    {
+      "@type": "FAQPage",
+      "@id": "https://avijitroy.com/limo/face-search/#faq",
+      "url": "https://avijitroy.com/limo/face-search/",
+      "inLanguage": "en-US",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "What does LIMO use to find and recognize faces?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Three models from the open-source dlib library, all running on your PC. A face detector finds the faces in each photo; it uses a classic technique called HOG, which works best on faces turned toward the camera. A second model finds the eyes and nose to line each face up. A neural network (ResNet) then describes each face as 128 numbers. Photos of the same person get similar numbers, and LIMO compares faces by how far apart their numbers are. Nothing is uploaded, and no account is needed."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Does LIMO learn from my answers? Is that reinforcement learning?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "It learns from your answers, but it isn’t reinforcement learning, which is for learning actions from rewards. Each answer changes the search for that person: a face you confirm becomes another example of them, and a face you reject also hides photos that look more like it than like the person. After a few answers, yes and no, LIMO tunes Matching for that person. Review matches asks about the faces LIMO is least sure of, where an answer teaches it the most. Your answers stay in the library on your PC."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Why does LIMO match someone who looks like me, such as a parent?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Relatives can look alike to the face model, just as they do to people, so a confident match can still be the wrong person. Every result has thumbs up and thumbs down. Reject the relative once, and their other photos that look more like them than like you drop out of your results. After a few answers, LIMO also tightens Matching for you."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "I’m in the photo, but LIMO marked someone else. What do I do?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Choose Wrong face… on the result. LIMO shows every face it found in the photo; pick yours, and LIMO confirms your face and rejects the other in one step. If your face isn’t in the list, the detector didn’t find it, usually because it was turned away or small. Choose They’re not in this photo, and the marked face is rejected."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Why does the box mark something that isn’t a face?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "The face detector sometimes mistakes a pattern, such as buttons on a shirt, for a face. Review matches shows the whole photo with the face boxed, so a mistake like this is easy to spot: answer Not them."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "I gave a wrong answer earlier. How do I fix it?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "A face you confirmed reads Confirmed by you: choose Wrong face… or Undo. Review matches also asks again about earlier answers that look like mistakes, including faces you rejected, which no longer appear in results. To start over for a saved person, choose Forget match answers from the person menu."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Can the same photo appear twice in the results?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "No. A photo with two faces like the person, such as you and your mother, appears once and marks its best-matching face: a face you confirmed, or else the closest one. If LIMO marked the wrong face, choose Wrong face…."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Does LIMO use perceptual hashing to recognize people?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "No. Perceptual hashing finds copies of the same picture, even resized or saved again, and LIMO uses it to review duplicates. Two different photos of the same person have unrelated hashes, so face search compares face descriptions instead. Duplicate review also knows that a camera’s RAW and JPEG of one shot are not duplicates."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Why do the boxes appear a moment after the results in my older library?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Libraries indexed before LIMO 1.7 didn’t record where each face is in its photo. LIMO finds it in the background the first time a result is shown, saves it, and never looks it up again. New scans record it as they go."
+          }
+        }
+      ]
     }
   ]
 }
@@ -115,7 +195,7 @@
 <h1>How to find photos by face on Windows</h1>
 <p class="lead">Use one clear reference photo to find likely matches in a folder you’ve indexed with LIMO. The search runs on your PC.</p>
 <nav class="contents" aria-label="On this page">
-  <a href="#reference">Choose a reference</a><a href="#matches">Review matches</a><a href="#tolerance">Refine results</a><a href="#learn">Teach LIMO</a><a href="#missed-matches">Troubleshoot missing matches</a>
+  <a href="#reference">Choose a reference</a><a href="#matches">Review matches</a><a href="#tolerance">Refine results</a><a href="#learn">Teach LIMO</a><a href="#missed-matches">Troubleshoot missing matches</a><a href="#faq">Questions</a>
 </nav>
 
 <section id="reference">
@@ -174,6 +254,21 @@
   <p class="meta">Screenshots were captured in LIMO with AI-generated sample photos.</p>
 </section>
 
+<section id="faq">
+  <h2>Questions about face search</h2>
+  <div class="faq">
+    <details><summary>What does LIMO use to find and recognize faces?</summary><p>Three models from the open-source dlib library, all running on your PC. A face detector finds the faces in each photo; it uses a classic technique called HOG, which works best on faces turned toward the camera. A second model finds the eyes and nose to line each face up. A neural network (ResNet) then describes each face as 128 numbers. Photos of the same person get similar numbers, and LIMO compares faces by how far apart their numbers are. Nothing is uploaded, and no account is needed.</p></details>
+    <details><summary>Does LIMO learn from my answers? Is that reinforcement learning?</summary><p>It learns from your answers, but it isn’t reinforcement learning, which is for learning actions from rewards. Each answer changes the search for that person: a face you confirm becomes another example of them, and a face you reject also hides photos that look more like it than like the person. After a few answers, yes and no, LIMO tunes <strong>Matching</strong> for that person. <strong>Review matches</strong> asks about the faces LIMO is least sure of, where an answer teaches it the most. Your answers stay in the library on your PC.</p></details>
+    <details><summary>Why does LIMO match someone who looks like me, such as a parent?</summary><p>Relatives can look alike to the face model, just as they do to people, so a confident match can still be the wrong person. Every result has thumbs up and thumbs down. Reject the relative once, and their other photos that look more like them than like you drop out of your results. After a few answers, LIMO also tightens <strong>Matching</strong> for you.</p></details>
+    <details><summary>I’m in the photo, but LIMO marked someone else. What do I do?</summary><p>Choose <strong>Wrong face…</strong> on the result. LIMO shows every face it found in the photo; pick yours, and LIMO confirms your face and rejects the other in one step. If your face isn’t in the list, the detector didn’t find it, usually because it was turned away or small. Choose <strong>They’re not in this photo</strong>, and the marked face is rejected.</p></details>
+    <details><summary>Why does the box mark something that isn’t a face?</summary><p>The face detector sometimes mistakes a pattern, such as buttons on a shirt, for a face. <strong>Review matches</strong> shows the whole photo with the face boxed, so a mistake like this is easy to spot: answer <strong>Not them</strong>.</p></details>
+    <details><summary>I gave a wrong answer earlier. How do I fix it?</summary><p>A face you confirmed reads <strong>Confirmed by you</strong>: choose <strong>Wrong face…</strong> or <strong>Undo</strong>. <strong>Review matches</strong> also asks again about earlier answers that look like mistakes, including faces you rejected, which no longer appear in results. To start over for a saved person, choose <strong>Forget match answers</strong> from the person menu.</p></details>
+    <details><summary>Can the same photo appear twice in the results?</summary><p>No. A photo with two faces like the person, such as you and your mother, appears once and marks its best-matching face: a face you confirmed, or else the closest one. If LIMO marked the wrong face, choose <strong>Wrong face…</strong>.</p></details>
+    <details><summary>Does LIMO use perceptual hashing to recognize people?</summary><p>No. Perceptual hashing finds copies of the same picture, even resized or saved again, and LIMO uses it to review duplicates. Two different photos of the same person have unrelated hashes, so face search compares face descriptions instead. Duplicate review also knows that a camera’s RAW and JPEG of one shot are not duplicates.</p></details>
+    <details><summary>Why do the boxes appear a moment after the results in my older library?</summary><p>Libraries indexed before LIMO 1.7 didn’t record where each face is in its photo. LIMO finds it in the background the first time a result is shown, saves it, and never looks it up again. New scans record it as they go.</p></details>
+  </div>
+</section>
+
 <section class="download-box" aria-labelledby="face-download">
   <h2 id="face-download">Try face search in LIMO</h2>
   <p>Free and open source for 64-bit Windows.</p>
@@ -187,7 +282,7 @@
     <div class="wrap footer-inner">
       <p><strong>LIMO</strong> · Made by <a href="https://avijitroy.com/">Avijit Roy</a></p>
       <nav aria-label="Project links">
-        <a href="https://github.com/HeyAvijitRoy/limo">Source code</a><a href="https://github.com/HeyAvijitRoy/limo/issues">Report an issue</a>
+        <a href="https://github.com/HeyAvijitRoy/limo">Source code</a><a href="https://github.com/HeyAvijitRoy/limo/issues">Report an issue</a><a href="https://github.com/HeyAvijitRoy/limo/blob/main/CHANGELOG.md">Changelog</a>
         <a href="../privacy/">Privacy</a>
         <a href="../#support">Support LIMO</a>
       </nav>
