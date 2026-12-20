@@ -9,7 +9,7 @@ from PIL import Image
 from io import BytesIO
 from collections import Counter
 
-from limo_project.engine.image_io import is_image_name, open_image, to_rgb
+from limo_project.engine.image_io import has_extension, is_image_name, open_image, to_rgb
 from limo_project.engine.indexing import path_key
 from limo_project.engine.vision_core import search_similar_faces
 
@@ -49,21 +49,22 @@ def one_match_per_photo(matches):
 
 
 def get_gallery_page(db, category, folder_view, folder, order, page, reference, reference_path, tolerance,
-                     filename="", disk_directory=None, filters=LibraryFilters(), *, cancelled=lambda: False,
-                     month_progress=lambda *_: None):
+                     filename="", disk_directory=None, filters=LibraryFilters(), file_types=(), *,
+                     cancelled=lambda: False, month_progress=lambda *_: None):
+    """file_types: extensions to show, such as (".jpg", ".jpeg"); empty shows every type."""
     metadata_only = page is None
     if disk_directory is not None:
-        return get_disk_page(disk_directory, filename, order, page)
+        return get_disk_page(disk_directory, filename, order, page, file_types)
     custom_filter = filters.favorites or filters.by_month
     if reference is None and not custom_filter and not (folder_view and folder is None):
-        items, total, page = db.get_gallery_page(category, folder, order, page, PAGE_SIZE, filename)
+        items, total, page = db.get_gallery_page(category, folder, order, page, PAGE_SIZE, filename, file_types)
         return GalleryPage(items, total, page)
 
     if reference is None and not custom_filter:
-        folders = db.get_gallery_folders(category, filename)
+        folders = db.get_gallery_folders(category, filename, file_types)
     else:
         if reference is None:
-            matches, _, _ = db.get_gallery_page(category, folder, order, None, PAGE_SIZE, filename)
+            matches, _, _ = db.get_gallery_page(category, folder, order, None, PAGE_SIZE, filename, file_types)
         else:
             embeddings = db.get_all_embeddings(include_thumbnails=False)
             feedback = db.get_feedback_for_reference(reference_path)
@@ -71,6 +72,7 @@ def get_gallery_page(db, category, folder_view, folder, order, page, reference, 
             matches = one_match_per_photo(matches)
             if filename:
                 matches = [item for item in matches if filename.casefold() in item["file_name"].casefold()]
+            matches = [item for item in matches if has_extension(item["file_name"], file_types)]
             if category.lower() != "all":
                 matches = [item for item in matches if item["category_label"] == category]
             if folder is not None:
@@ -118,14 +120,14 @@ def slice_page(items, page):
     return items[start:start + PAGE_SIZE], total, page
 
 
-def get_disk_page(directory, filename, order, page):
+def get_disk_page(directory, filename, order, page, file_types=()):
     entries = []
     needle = filename.casefold()
     with os.scandir(directory) as listing:
         for entry in listing:
             try:
                 folder = entry.is_dir(follow_symlinks=False) and not os.path.isjunction(entry.path)
-                image = is_image_name(entry.name) and entry.is_file()
+                image = is_image_name(entry.name) and has_extension(entry.name, file_types) and entry.is_file()
                 if folder or (image and needle in entry.name.casefold()):
                     entries.append({
                         "absolute_path": entry.path, "file_name": entry.name, "is_folder": folder,

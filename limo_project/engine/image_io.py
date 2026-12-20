@@ -67,6 +67,23 @@ class RawDetails:
     developed: bool  # False: the camera's preview; True: developed at half size
 
 
+# File types people filter by, in menu order, with their extensions. Only types this copy can read.
+FILE_TYPES = {name: extensions for name, extensions in (
+    ("JPEG", (".jpg", ".jpeg")),
+    ("HEIC", (".heic", ".heif", ".hif") if HEIF_AVAILABLE else ()),
+    ("RAW", RAW_EXTENSIONS),
+    ("TIFF", (".tif", ".tiff")),
+    ("PNG", (".png",)),
+    ("WebP", (".webp",)),
+    ("BMP", (".bmp",)),
+) if extensions}
+
+
+def has_extension(name, extensions):
+    """True when no extensions are given, or the name ends with one of them, in any letter case."""
+    return not extensions or os.path.splitext(str(name))[1].lower() in extensions
+
+
 def is_raw_name(name):
     return os.path.splitext(str(name))[1].lower() in RAW_EXTENSIONS
 

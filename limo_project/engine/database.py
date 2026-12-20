@@ -408,12 +408,12 @@ class DatabaseManager:
                 """)
             return [dict(row) for row in cursor.fetchall()]
 
-    def get_gallery_page(self, category, parent, order, page, page_size, filename=''):
+    def get_gallery_page(self, category, parent, order, page, page_size, filename='', file_types=()):
         ordering = (
             "date_modified DESC, file_id DESC", "date_modified ASC, file_id ASC",
             "file_name COLLATE NOCASE ASC, file_id ASC", "file_name COLLATE NOCASE DESC, file_id DESC",
         )[order]
-        conditions, params = self._gallery_conditions(category, parent, filename)
+        conditions, params = self._gallery_conditions(category, parent, filename, file_types)
         with self._transaction() as conn:
             if page is None:
                 rows = conn.execute(f"""
@@ -432,8 +432,8 @@ class DatabaseManager:
             """, (*params, page_size, page * page_size))
             return [dict(row) for row in rows], total, page
 
-    def get_gallery_folders(self, category, filename=''):
-        conditions, params = self._gallery_conditions(category, None, filename)
+    def get_gallery_folders(self, category, filename='', file_types=()):
+        conditions, params = self._gallery_conditions(category, None, filename, file_types)
         with self._transaction() as conn:
             return dict(conn.execute(f"""
                 SELECT parent_path, COUNT(*) FROM media_files WHERE {conditions} GROUP BY parent_path
@@ -511,7 +511,7 @@ class DatabaseManager:
             """, ({"path": path, "revision": revision, "month": month} for path, revision, month in rows))
 
     @staticmethod
-    def _gallery_conditions(category, parent, filename):
+    def _gallery_conditions(category, parent, filename, file_types=()):
         conditions = ["available = 1"]
         params = []
         if category and category.lower() != "all":
@@ -523,6 +523,10 @@ class DatabaseManager:
         if filename:
             conditions.append("instr(casefold(file_name), ?) > 0")
             params.append(filename.casefold())
+        if file_types:
+            # LIKE ignores letter case for these ASCII extensions
+            conditions.append("(" + " OR ".join("file_name LIKE ?" for _ in file_types) + ")")
+            params.extend(f"%{extension}" for extension in file_types)
         return " AND ".join(conditions), params
 
     def get_indexed_thumbnails(self, paths):

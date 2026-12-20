@@ -23,7 +23,7 @@ from limo_project.resources import get_resource_path
 from limo_project.ui.licenses import LicensesDialog
 from limo_project.engine.database import DatabaseManager
 from limo_project.engine.gallery import LibraryFilters, disk_thumbnail, get_gallery_page
-from limo_project.engine.image_io import file_dialog_filter
+from limo_project.engine.image_io import FILE_TYPES, file_dialog_filter
 from limo_project.engine.indexing import path_key, scan_library
 from limo_project.engine.updates import launch_installer
 from limo_project.engine.windows_startup import WindowsStartup
@@ -1376,6 +1376,17 @@ class MainWindow(QMainWindow):
         self.filename_filter.textChanged.connect(lambda: self.filename_timer.start(200))
         header_controls_layout.addWidget(self.filename_filter, 1)
 
+        self.combo_file_type = QComboBox(self)
+        self.combo_file_type.setAccessibleName("Show photos of one file type")
+        self.combo_file_type.setToolTip("Show only one kind of photo file, such as RAW or HEIC")
+        self.combo_file_type.addItem("All file types", ())
+        for name, extensions in FILE_TYPES.items():
+            self.combo_file_type.addItem(name, extensions)
+            self.combo_file_type.setItemData(self.combo_file_type.count() - 1, " ".join(extensions),
+                                             Qt.ItemDataRole.ToolTipRole)
+        self.combo_file_type.currentIndexChanged.connect(self.trigger_search)
+        header_controls_layout.addWidget(self.combo_file_type)
+
         self.lbl_grid_loading = QLabel(self)
         self.lbl_grid_loading.setStyleSheet("color: #8a7df0; font-weight: bold; font-size: 12px; margin-left: 10px;")
         self.lbl_grid_loading.setVisible(False)
@@ -1695,6 +1706,7 @@ class MainWindow(QMainWindow):
                 "sort": self.combo_sort.currentIndex(), "folder_view": self.view_mode == "folder",
                 "folder": self.current_folder, "favorites": filters.favorites,
                 "by_month": filters.by_month, "month": filters.month,
+                "file_type": self.combo_file_type.currentText(),
             })
         except sqlite3.IntegrityError:
             QMessageBox.warning(self, "Library Views", "A view with that name already exists.")
@@ -1709,9 +1721,11 @@ class MainWindow(QMainWindow):
         self.selected_category = options["category"]
         self.setup_category_filters()
         self.filename_timer.stop()
-        with QSignalBlocker(self.filename_filter), QSignalBlocker(self.combo_sort):
+        with QSignalBlocker(self.filename_filter), QSignalBlocker(self.combo_sort), QSignalBlocker(self.combo_file_type):
             self.filename_filter.setText(options["filename"])
             self.combo_sort.setCurrentIndex(options["sort"])
+            # views saved before 1.7 have no file type: show every type
+            self.combo_file_type.setCurrentIndex(max(0, self.combo_file_type.findText(options.get("file_type", ""))))
         self.update_view_controls()
         self.clear_reference_image()
 
@@ -2357,6 +2371,7 @@ class MainWindow(QMainWindow):
             self.ref_file_path, self.slider_tolerance.value() / 100.0, self.filename_filter.text().strip(),
             self.browse_folder if self.view_mode == "browse" else None,
             self.library_filters,
+            self.combo_file_type.currentData() or (),
         )
         self.pending_gallery = (request, preserve_scroll, background)
         if self.gallery_thread is None:
@@ -2423,7 +2438,7 @@ class MainWindow(QMainWindow):
                 message = "Choose a folder to start your photo library."
             elif reference:
                 message = "No matches yet. Try another reference photo or adjust the filters."
-            elif worker.request[8] or self.selected_category != "All" or self.library_filters.favorites:
+            elif worker.request[8] or worker.request[11] or self.selected_category != "All" or self.library_filters.favorites:
                 message = "No photos match these filters."
             elif self.index_thread is not None:
                 message = "Checking the folder. Previews will appear as photos are found."
