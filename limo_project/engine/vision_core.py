@@ -370,6 +370,15 @@ def search_similar_faces(ref_embedding, db_embeddings, feedbacks=None, tolerance
 SAME_FACE_DISTANCE = 0.15
 
 
+def stored_face_location(locations, encodings, embedding):
+    """Recover an indexed face only if the current photo still contains it."""
+    if not encodings:
+        return None
+    distances = [float(np.linalg.norm(np.asarray(found) - embedding)) for found in encodings]
+    nearest = int(np.argmin(distances))
+    return locations[nearest] if distances[nearest] <= SAME_FACE_DISTANCE else None
+
+
 def find_face_box(file_path, embedding, max_edge=1024):
     """Where a stored face is in its photo, for photos indexed before LIMO kept face boxes.
 
@@ -379,12 +388,9 @@ def find_face_box(file_path, embedding, max_edge=1024):
     """
     image, _, _ = load_and_downscale_image(file_path, max_edge, strict=True)
     locations, encodings = extract_faces_and_embeddings(image)
-    if not encodings:
-        return None
-    distances = [float(np.linalg.norm(np.asarray(found) - embedding)) for found in encodings]
-    nearest = int(np.argmin(distances))
-    if distances[nearest] > SAME_FACE_DISTANCE:
+    location = stored_face_location(locations, encodings, embedding)
+    if location is None:
         return None
     height, width = image.shape[:2]
-    top, right, bottom, left = locations[nearest]
+    top, right, bottom, left = location
     return top / height, right / width, bottom / height, left / width

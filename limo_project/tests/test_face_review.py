@@ -59,12 +59,41 @@ def candidate(embedding_id):
             "file_name": f"{embedding_id}.jpg", "distance": 0.5}
 
 
+def valid_preview():
+    jpeg = face_review.photo_with_box(np.zeros((50, 50, 3), dtype=np.uint8), None)
+    return MatchPreview(jpeg, jpeg)
+
+
+def test_replaced_face_cannot_receive_feedback(app, monkeypatch):
+    image = np.zeros((80, 80, 3), dtype=np.uint8)
+    monkeypatch.setattr(face_review, "load_and_downscale_image", lambda *a, **kw: (image, 80, 80))
+    monkeypatch.setattr(face_review, "extract_faces_and_embeddings",
+                        lambda _: ([(10, 50, 50, 10)], [unit(0, 0.7)]))
+    preview = locate_face_preview("changed.jpg", np.zeros(128))
+    assert preview.face is None and preview.photo == face_review.photo_with_box(image, None)
+
+    answers = []
+    dialog = FaceReviewDialog(None, [candidate(1), {**candidate(2), "embedding": unit(0, 0.7)}],
+                              lambda *args: answers.append(args), lambda *_: None)
+    assert not dialog.yes.isEnabled() and not dialog.no.isEnabled()
+    dialog.answer(0)
+    dialog.answer(1)
+    assert not answers and dialog.index == 0
+    dialog.skip.click()
+    assert dialog.yes.isEnabled() and dialog.no.isEnabled()
+    dialog.undo.click()
+    assert not dialog.yes.isEnabled() and not dialog.no.isEnabled()
+    dialog.skip.click()
+    dialog.no.click()
+    assert answers == [(2, 0)]
+
+
 def test_the_review_records_answers_skips_and_undo(app):
     answers, undone, located = [], [], []
     dialog = FaceReviewDialog(None, [candidate(1), candidate(2), candidate(3)],
                               lambda embedding_id, is_match: answers.append((embedding_id, is_match)),
                               lambda embedding_id, previous: undone.append((embedding_id, previous)),
-                              locate=lambda path, embedding: located.append(path) or MatchPreview(None, None))
+                              locate=lambda path, embedding: located.append(path) or valid_preview())
     assert located == ["C:/p/1.jpg"]
     assert "1 of 3" in dialog.details.text()
 
@@ -202,7 +231,7 @@ def test_the_review_re_asks_earlier_answers_and_undo_restores_them(app):
     recheck = {**candidate(7), "earlier": 1}
     dialog = FaceReviewDialog(None, [recheck, candidate(8)], lambda i, m: answers.append((i, m)),
                               lambda i, previous: undone.append((i, previous)),
-                              locate=lambda path, embedding: MatchPreview(None, None))
+                              locate=lambda path, embedding: valid_preview())
     assert dialog.question.text() == "Earlier you said this is the same person. Is that right?"
     dialog.no.click()
     assert answers == [(7, 0)]
