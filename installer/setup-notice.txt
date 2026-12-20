@@ -1,0 +1,33 @@
+Local Intelligent Media Organizer (LIMO)
+
+LIMO is an open-source Windows app for browsing, organizing, and searching
+your photo library. It indexes the folders you choose, suggests categories,
+and helps you find photos of a person using a reference photo. Photo indexing
+and face search run on your PC.
+
+Open-source licenses
+
+LIMO's own source code is licensed under the MIT License.
+Copyright (c) 2026 Avijit Roy.
+
+This Windows distribution includes PyQt6 and is distributed under the
+GNU General Public License, version 3 (GPLv3).
+
+Warranty and liability
+
+To the extent permitted by applicable law, the software is provided "as is,"
+without express or implied warranties. The applicable licenses limit the
+liability of copyright holders and contributors for damages, including loss
+of data. Any rights or remedies that the law makes nonwaivable still apply.
+See the MIT License and GPLv3 sections 15 through 17 for the full terms.
+
+The installation includes LICENSE.txt, the GPLv3 text in licenses\PyQt6\LICENSE,
+and THIRD-PARTY-NOTICES.md. Find the matching LIMO source and third-party
+source information at the release tag for your version:
+https://github.com/HeyAvijitRoy/limo/releases
+
+LIMO processes your photos, thumbnails, and face data on your PC. When you
+choose Check for Updates, LIMO contacts GitHub for release information. If
+you choose to install an update, LIMO downloads the installer from GitHub.
+
+Privacy policy: https://avijitroy.com/limo/privacy/

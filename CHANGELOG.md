@@ -4,6 +4,13 @@ Every notable change to LIMO, newest first. The format follows [Keep a Changelog
 
 ## [Unreleased]
 
+## [1.7.2](https://github.com/HeyAvijitRoy/limo/releases/tag/v1.7.2) - 2026-12-20
+
+### Changed
+
+- Windows Setup now introduces LIMO and shows a license, warranty, and privacy notice. Setup installs the full MIT license alongside the GPLv3 text and third-party notices.
+- The privacy notice explains that photo processing stays on your PC and that choosing **Check for Updates** contacts GitHub.
+
 ## [1.7.1](https://github.com/HeyAvijitRoy/limo/releases/tag/v1.7.1) - 2026-12-19
 
 ### Fixed
