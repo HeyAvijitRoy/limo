@@ -47,6 +47,8 @@ Under the hood:
 
 ### Changed
 
+- Updated Pillow to 13.0.0 for security fixes and reduced peak memory use when reading large scans and RAW photos.
+
 - **Find Duplicates** is a button beside **Scan Now** instead of an item buried in the Library menu, and **Support LIMO** sits in the menu bar, apart from Help.
 - About 77 MB less memory in the app and in each indexing process: LIMO now loads only the face models it uses. Face results are unchanged.
 - The Windows download is smaller: it no longer carries OpenCV's video library or unused face models.
