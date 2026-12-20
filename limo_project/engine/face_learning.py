@@ -103,3 +103,34 @@ def review_candidates(reference, embeddings, feedback, tolerance, limit=20):
         item["distance"] = float(distance[index])
         result.append(item)
     return result
+
+
+# dlib puts photos of the same person about 0.3-0.45 apart; a rejected face this close is probably them
+REJECTED_BUT_CLOSE = 0.42
+
+
+def doubtful_answers(reference, labelled, feedback, tolerance):
+    """Earlier answers that look like mistakes, most doubtful first, to ask about again.
+
+    A confirmed face far from the reference and every other confirmed face, or a rejected face
+    very close to them, usually means the answer was about a different face than the user thought,
+    as happens with group photos. Returns copies of the labelled items with "earlier" (the answer
+    given) and "distance" added.
+    """
+    confirmed = [item for item in labelled if feedback.get(item["embedding_id"]) == 1]
+    rejected = [item for item in labelled if feedback.get(item["embedding_id"]) == 0]
+    doubts = []
+    trusted = [reference]
+    for index, item in enumerate(confirmed):
+        others = [reference] + [other["embedding"] for i, other in enumerate(confirmed) if i != index]
+        distance = float(nearest_distances([item["embedding"]], others)[0])
+        if distance > tolerance:
+            doubts.append((distance - tolerance, item, 1, distance))
+        else:
+            trusted.append(item["embedding"])
+    limit = min(REJECTED_BUT_CLOSE, tolerance - REVIEW_BAND)
+    for item, distance in zip(rejected, nearest_distances([item["embedding"] for item in rejected], trusted)):
+        if distance < limit:
+            doubts.append((limit - float(distance), item, 0, float(distance)))
+    doubts.sort(key=lambda doubt: -doubt[0])
+    return [{**item, "earlier": earlier, "distance": distance} for _, item, earlier, distance in doubts]

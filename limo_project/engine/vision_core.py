@@ -358,6 +358,7 @@ def search_similar_faces(ref_embedding, db_embeddings, feedbacks=None, tolerance
             item = db_embeddings[i].copy()
             item["distance"] = float(distance)
             item["confidence"] = float(max(0.0, 1.0 - distance))
+            item["answer"] = answer  # 1 when the user confirmed this face
             item.pop("embedding", None)
             matches.append(item)
 

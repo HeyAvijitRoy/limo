@@ -2,6 +2,7 @@ import numpy as np
 
 from limo_project.engine.face_learning import (
     DEFAULT_TOLERANCE,
+    doubtful_answers,
     learned_tolerance,
     nearest_distances,
     review_candidates,
@@ -104,3 +105,15 @@ def test_review_asks_about_the_faces_nearest_the_cut_off():
     assert [item["embedding_id"] for item in picks] == [2, 3, 4]
     assert "thumbnail_blob" not in picks[0]
     assert picks[0]["distance"] < picks[1]["distance"]
+
+
+
+def test_doubtful_answers_find_a_wrong_yes_and_a_wrong_no():
+    labelled = [face(1, 0.30 * unit(1)), face(2, 0.32 * unit(2)),  # the person, confirmed
+                face(3, 0.90 * unit(3)),  # confirmed, but nothing like the person: probably the wrong face
+                face(4, 0.25 * unit(4)),  # rejected, but very like the person: probably the wrong face
+                face(5, 0.80 * unit(5))]  # rejected, and rightly so
+    feedback = {1: 1, 2: 1, 3: 1, 4: 0, 5: 0}
+    doubts = doubtful_answers(REFERENCE, labelled, feedback, DEFAULT_TOLERANCE)
+    assert [(item["embedding_id"], item["earlier"]) for item in doubts] == [(3, 1), (4, 0)]
+    assert doubtful_answers(REFERENCE, labelled[:2], {1: 1, 2: 1}, DEFAULT_TOLERANCE) == []

@@ -634,12 +634,15 @@ class DatabaseManager:
         """The faces the user answered about for this reference, with their encodings."""
         with self._transaction() as conn:
             rows = conn.execute("""
-                SELECT fe.embedding_id, fe.embedding_vector
-                FROM face_feedback ff JOIN face_embeddings fe ON fe.embedding_id = ff.target_embedding_id
+                SELECT fe.embedding_id, fe.embedding_vector, mf.absolute_path, mf.file_name
+                FROM face_feedback ff
+                JOIN face_embeddings fe ON fe.embedding_id = ff.target_embedding_id
+                JOIN media_files mf ON mf.file_id = fe.file_id
                 WHERE ff.reference_path = ?
             """, (reference_path,)).fetchall()
         return [{"embedding_id": row["embedding_id"],
-                 "embedding": np.frombuffer(row["embedding_vector"], dtype=np.float64)} for row in rows]
+                 "embedding": np.frombuffer(row["embedding_vector"], dtype=np.float64),
+                 "absolute_path": row["absolute_path"], "file_name": row["file_name"]} for row in rows]
 
     @staticmethod
     def person_reference(person_id):
