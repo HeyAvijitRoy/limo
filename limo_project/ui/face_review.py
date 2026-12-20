@@ -181,3 +181,48 @@ class FaceReviewDialog(QDialog):
         if embedding_id is not None:
             self.on_undo(embedding_id, previous)
         self.show_current()
+
+
+NOT_IN_PHOTO = "not in photo"
+
+
+def pick_right_face(parent, previews, marked):
+    """Ask which face in a photo is the person.
+
+    previews: a JPEG crop of each face found in the photo; marked: the index LIMO matched, or None.
+    Returns the chosen index, NOT_IN_PHOTO, or None if the user cancels.
+    """
+    from PyQt6.QtCore import QSize
+    from PyQt6.QtGui import QIcon
+    from PyQt6.QtWidgets import QDialogButtonBox, QListWidget, QListWidgetItem
+
+    dialog = QDialog(parent)
+    dialog.setWindowTitle("Which face is the person?")
+    dialog.resize(340, 440)
+    layout = QVBoxLayout(dialog)
+    intro = QLabel("These are the faces LIMO found in this photo. Choose the person, "
+                   "or say they are not in it.")
+    intro.setWordWrap(True)
+    layout.addWidget(intro)
+    faces = QListWidget()
+    faces.setAccessibleName("Faces in this photo")
+    faces.setIconSize(QSize(76, 76))
+    for index, preview in enumerate(previews):
+        pixmap = QPixmap()
+        pixmap.loadFromData(preview)
+        label = f"Face {index + 1}" + (" (marked now)" if index == marked else "")
+        faces.addItem(QListWidgetItem(QIcon(pixmap), label))
+    faces.setCurrentRow(next((index for index in range(len(previews)) if index != marked), 0))
+    layout.addWidget(faces)
+    choice = {}
+    buttons = QDialogButtonBox()
+    this_one = buttons.addButton("This is them", QDialogButtonBox.ButtonRole.AcceptRole)
+    absent = buttons.addButton("They're not in this photo", QDialogButtonBox.ButtonRole.ActionRole)
+    buttons.addButton(QDialogButtonBox.StandardButton.Cancel)
+    this_one.clicked.connect(lambda: (choice.update(result=faces.currentRow()), dialog.accept()))
+    absent.clicked.connect(lambda: (choice.update(result=NOT_IN_PHOTO), dialog.accept()))
+    faces.itemActivated.connect(lambda _: this_one.click())
+    buttons.rejected.connect(dialog.reject)
+    layout.addWidget(buttons)
+    dialog.exec()
+    return choice.get("result")

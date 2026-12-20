@@ -8,6 +8,7 @@ from collections import OrderedDict
 from datetime import datetime
 from threading import Condition
 from pathlib import Path
+import numpy as np
 from PIL import Image
 from PyQt6.QtWidgets import (
     QMainWindow, QWidget, QVBoxLayout, QHBoxLayout, QLabel, QLineEdit,
@@ -30,7 +31,7 @@ from limo_project.ui.library_dialogs import ScanReportDialog, SettingsDialog, re
 from limo_project.ui.duplicate_review import DuplicateReview
 from limo_project.ui.photo_viewer import PhotoViewer
 from limo_project.ui.people import choose_face, face_previews
-from limo_project.ui.face_review import FaceReviewDialog
+from limo_project.ui.face_review import NOT_IN_PHOTO, FaceReviewDialog, pick_right_face
 from limo_project.engine.face_learning import DEFAULT_TOLERANCE, doubtful_answers, learned_tolerance, review_candidates
 from limo_project.ui.photo_compare import PhotoCompare
 from limo_project.ui.photo_info_panel import PhotoInfoPanel
@@ -39,6 +40,7 @@ from limo_project.engine.vision_core import (
     load_and_downscale_image,
     extract_faces_and_embeddings,
     find_face_box,
+    SAME_FACE_DISTANCE,
     CategoryClassifier
 )
 
@@ -660,6 +662,7 @@ class ImageTile(QWidget):
     doubleClicked = pyqtSignal(str)
     feedbackClicked = pyqtSignal(str, int, int) # file_path, embedding_id, is_match
     answerCleared = pyqtSignal(str, int)        # file_path, embedding_id
+    wrongFace = pyqtSignal(str, int)            # file_path, embedding_id: the marked face is not the person
     categoryChanged = pyqtSignal(str, str)      # file_path, new_category
     selectionChanged = pyqtSignal(str, bool)     # file_path, is_selected
     rightClicked = pyqtSignal(str)              # file_path
@@ -725,15 +728,15 @@ class ImageTile(QWidget):
             # A confirmed face would read "Match: 100%"; say what it is, and let a wrong answer be fixed
             self.dist_label = QLabel("✓ Confirmed by you", self)
             self.dist_label.setToolTip("You said this face is the person. If that was the wrong face, "
-                                       "choose Not them, or Undo to forget the answer.")
+                                       "choose Wrong face, or Undo to forget the answer.")
             self.dist_label.setStyleSheet("color: #00b894; font-size: 11px; font-weight: bold;")
             layout.addWidget(self.dist_label)
             answer_row = QHBoxLayout()
             answer_row.setContentsMargins(0, 2, 0, 2)
             answer_row.setSpacing(4)
             for text, tip, action in (
-                    ("Not them", "This face is not the person", lambda: self.feedbackClicked.emit(
-                        self.file_path, self.embedding_id, 0)),
+                    ("Wrong face…", "Choose the right face in this photo, or say the person is not in it",
+                     lambda: self.wrongFace.emit(self.file_path, self.embedding_id)),
                     ("Undo", "Forget my answer about this face", lambda: self.answerCleared.emit(
                         self.file_path, self.embedding_id))):
                 button = QPushButton(text, self)
@@ -755,9 +758,12 @@ class ImageTile(QWidget):
                 feedback_layout.setContentsMargins(0, 2, 0, 2)
                 feedback_layout.setSpacing(4)
                 
-                lbl_ask = QLabel("Match?", self)
-                lbl_ask.setStyleSheet("font-size: 10px; color: #a0a0b0;")
-                feedback_layout.addWidget(lbl_ask)
+                wrong_face = QPushButton("Wrong face…", self)
+                wrong_face.setToolTip("The person is in this photo, but LIMO marked another face")
+                wrong_face.setStyleSheet("QPushButton { font-size: 10px; padding: 0px 4px; min-height: 18px; max-height: 18px; }")
+                wrong_face.clicked.connect(lambda: self.wrongFace.emit(self.file_path, self.embedding_id))
+                feedback_layout.addWidget(wrong_face)
+                feedback_layout.addStretch()
                 
                 btn_yes = QPushButton("👍", self)
                 btn_yes.setToolTip("Accept as correct match")
@@ -2522,6 +2528,59 @@ class MainWindow(QMainWindow):
         self.update_gallery_selection()
         self.request_gallery(preserve_scroll=True)
 
+    def on_wrong_face(self, file_path, embedding_id):
+        """The marked face is not the person: let the user pick the right face in the photo, if any."""
+        if not self.ref_file_path:
+            return
+        QGuiApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
+        try:
+            image, _, _ = load_and_downscale_image(file_path, max_edge=1024)
+            locations, encodings = extract_faces_and_embeddings(image) if image is not None else ([], [])
+            stored = self.db.get_faces_in_photo(file_path)
+        finally:
+            QGuiApplication.restoreOverrideCursor()
+        if image is None:
+            QMessageBox.warning(self, "Wrong face", "This photo could not be opened. Check that its drive is connected.")
+            return
+        # indexing analysed the same image, so each face found now matches a stored face almost exactly
+        ids = []
+        for encoding in encodings:
+            distances = [float(np.linalg.norm(np.asarray(encoding) - face["embedding"])) for face in stored]
+            nearest = int(np.argmin(distances)) if distances else -1
+            ids.append(stored[nearest]["embedding_id"] if nearest >= 0 and distances[nearest] < SAME_FACE_DISTANCE else None)
+        marked = ids.index(embedding_id) if embedding_id in ids else None
+        others = [index for index, face_id in enumerate(ids) if face_id is not None and index != marked]
+        if not others:
+            reply = QMessageBox.question(
+                self, "Wrong face",
+                "LIMO found no other face in this photo, so it can't be taught the right one here. "
+                "The person's face may be turned or too small for LIMO to find.\n\n"
+                "Mark the face shown as not the person?")
+            if reply == QMessageBox.StandardButton.Yes:
+                self.answer_faces({embedding_id: 0}, "Marked as not the person.")
+            return
+        choice = pick_right_face(self, face_previews(image, locations), marked)
+        if choice is None:
+            return
+        if choice == NOT_IN_PHOTO or ids[choice] is None:
+            self.answer_faces({embedding_id: 0}, "Marked as not the person.")
+        elif ids[choice] == embedding_id:
+            self.answer_faces({embedding_id: 1}, "Confirmed the marked face.")
+        else:
+            height, width = image.shape[:2]
+            top, right, bottom, left = locations[choice]
+            self.db.set_face_boxes({ids[choice]: (top / height, right / width, bottom / height, left / width)})
+            self.answer_faces({embedding_id: 0, ids[choice]: 1}, "Confirmed the right face and rejected the other.")
+
+    def answer_faces(self, answers, message):
+        for face_id, is_match in answers.items():
+            self.record_face_answer(face_id, is_match)
+        self.apply_learned_tolerance()
+        self.status_label.setText(message)
+        self.selected_files.clear()
+        self.update_gallery_selection()
+        self.request_gallery(preserve_scroll=True)
+
     def on_answer_cleared(self, file_path, embedding_id):
         if not self.ref_file_path:
             return
@@ -2726,5 +2785,6 @@ class MainWindow(QMainWindow):
         if not self.gallery_disk_view:
             tile.feedbackClicked.connect(self.on_feedback_received)
             tile.answerCleared.connect(self.on_answer_cleared)
+            tile.wrongFace.connect(self.on_wrong_face)
             tile.categoryChanged.connect(self.on_category_changed_manually)
         return tile

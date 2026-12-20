@@ -219,10 +219,11 @@ def test_a_confirmed_face_says_so_and_can_be_corrected(app):
     events = []
     tile.feedbackClicked.connect(lambda path, embedding_id, is_match: events.append(("answer", embedding_id, is_match)))
     tile.answerCleared.connect(lambda path, embedding_id: events.append(("undo", embedding_id)))
+    tile.wrongFace.connect(lambda path, embedding_id: events.append(("wrong face", embedding_id)))
     buttons = {button.text(): button for button in tile.findChildren(__import__("PyQt6.QtWidgets", fromlist=["QPushButton"]).QPushButton)}
-    buttons["Not them"].click()
+    buttons["Wrong face…"].click()
     buttons["Undo"].click()
-    assert events == [("answer", 5, 0), ("undo", 5)]
+    assert events == [("wrong face", 5), ("undo", 5)]
 
     plain = ImageTile("C:/p/b.jpg", "b.jpg", "Couple", None, distance=0.2, embedding_id=6)
     assert plain.dist_label.text() == "Match: 80%"
@@ -280,6 +281,73 @@ def test_every_face_search_result_can_be_answered(app):
     # a close match can still be the wrong person, such as a parent who looks like their child
     confident = ImageTile("C:/p/a.jpg", "a.jpg", "Couple", None, distance=0.40, embedding_id=3)
     assert confident.has_feedback
-    assert {button.text() for button in confident.findChildren(QPushButton)} >= {"👍", "👎"}
+    assert {button.text() for button in confident.findChildren(QPushButton)} >= {"👍", "👎", "Wrong face…"}
     library = ImageTile("C:/p/b.jpg", "b.jpg", "Couple", None)  # not a face-search result
     assert not library.has_feedback
+
+
+
+def test_a_photo_is_shown_once_with_its_best_face():
+    from limo_project.engine.gallery import one_match_per_photo
+
+    son = {"file_id": 1, "embedding_id": 10, "distance": 0.30}
+    mother = {"file_id": 1, "embedding_id": 11, "distance": 0.40}
+    other = {"file_id": 2, "embedding_id": 12, "distance": 0.35}
+    assert [item["embedding_id"] for item in one_match_per_photo([son, mother, other])] == [10, 12]
+    confirmed_mother = {**mother, "answer": 1, "distance": 0.0}
+    assert [item["embedding_id"] for item in one_match_per_photo([son, confirmed_mother])] == [11]
+
+
+@pytest.fixture
+def photo_with_two_faces(app, tmp_path, monkeypatch):
+    from limo_project.ui import main_window
+
+    window = main_window.MainWindow(tmp_path / "library.db")
+    mother_id, son_id = add_faces(window.db.db_path, tmp_path, [unit(1, 0.4), unit(2, 0.2)])
+    with closing(sqlite3.connect(window.db.db_path)) as conn, conn:  # both faces belong to one photo
+        conn.execute("UPDATE face_embeddings SET file_id = (SELECT file_id FROM face_embeddings WHERE embedding_id = ?)",
+                     (mother_id,))
+    path = window.db.get_all_embeddings()[0]["absolute_path"]
+    image = np.zeros((100, 200, 3), np.uint8)
+    monkeypatch.setattr(main_window, "load_and_downscale_image", lambda p, max_edge: (image, 200, 100))
+    monkeypatch.setattr(main_window, "extract_faces_and_embeddings",
+                        lambda img: ([(10, 60, 50, 20), (10, 160, 50, 120)], [unit(1, 0.4), unit(2, 0.2)]))
+    monkeypatch.setattr(main_window, "face_previews", lambda img, boxes: [b"a", b"b"])
+    window.set_face_reference("reference.jpg", np.zeros(128), b"")
+    yield window, path, mother_id, son_id, monkeypatch
+    window.close()
+
+
+def test_wrong_face_confirms_the_chosen_face_and_rejects_the_marked_one(photo_with_two_faces):
+    from limo_project.ui import main_window
+
+    window, path, mother_id, son_id, monkeypatch = photo_with_two_faces
+    asked = []
+    monkeypatch.setattr(main_window, "pick_right_face", lambda parent, previews, marked: asked.append(marked) or 1)
+    window.on_wrong_face(path, mother_id)
+    assert asked == [0]  # the marked face is labelled in the picker
+    assert window.db.get_feedback_for_reference("reference.jpg") == {mother_id: 0, son_id: 1}
+    boxes = {item["embedding_id"]: item["face_box"] for item in window.db.get_all_embeddings()}
+    assert boxes[son_id] == pytest.approx((0.1, 0.8, 0.5, 0.6))
+
+
+def test_wrong_face_when_the_person_is_not_in_the_photo(photo_with_two_faces):
+    from limo_project.ui import main_window
+
+    window, path, mother_id, son_id, monkeypatch = photo_with_two_faces
+    monkeypatch.setattr(main_window, "pick_right_face", lambda parent, previews, marked: main_window.NOT_IN_PHOTO)
+    window.on_wrong_face(path, mother_id)
+    assert window.db.get_feedback_for_reference("reference.jpg") == {mother_id: 0}
+
+
+def test_wrong_face_with_no_other_face_offers_to_reject_it(photo_with_two_faces):
+    from limo_project.ui import main_window
+
+    window, path, mother_id, son_id, monkeypatch = photo_with_two_faces
+    monkeypatch.setattr(main_window, "extract_faces_and_embeddings", lambda img: ([(10, 60, 50, 20)], [unit(1, 0.4)]))
+    asked = []
+    monkeypatch.setattr(main_window.QMessageBox, "question",
+                        lambda *args: asked.append(args[2]) or main_window.QMessageBox.StandardButton.Yes)
+    window.on_wrong_face(path, mother_id)
+    assert "no other face" in asked[0]
+    assert window.db.get_feedback_for_reference("reference.jpg") == {mother_id: 0}

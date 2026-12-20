@@ -593,6 +593,17 @@ class DatabaseManager:
                 })
             return results
 
+    def get_faces_in_photo(self, path):
+        """The faces stored for one photo: [{"embedding_id", "embedding"}]."""
+        with self._transaction() as conn:
+            rows = conn.execute("""
+                SELECT fe.embedding_id, fe.embedding_vector FROM face_embeddings fe
+                JOIN media_files mf ON mf.file_id = fe.file_id
+                WHERE mf.absolute_path = ? ORDER BY fe.embedding_id
+            """, (path,)).fetchall()
+        return [{"embedding_id": row["embedding_id"],
+                 "embedding": np.frombuffer(row["embedding_vector"], dtype=np.float64)} for row in rows]
+
     def get_face_vectors(self, embedding_ids):
         ids = list(embedding_ids)
         if not ids:
