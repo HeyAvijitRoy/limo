@@ -2,13 +2,13 @@
 from pathlib import Path
 from runpy import run_path
 
-import face_recognition_models
+from importlib.metadata import distribution
 
 version = run_path(str(Path(SPECPATH) / "limo_project" / "__init__.py"))["__version__"]
 
 datas = [
     # only the face models LIMO loads (see limo_project/engine/faces.py), not the 100 MB 68-point model
-    (str(Path(face_recognition_models.__file__).parent / 'models' / name), 'models')
+    (str(distribution('face_recognition_models').locate_file('face_recognition_models/models') / name), 'models')
     for name in ('shape_predictor_5_face_landmarks.dat', 'dlib_face_recognition_resnet_model_v1.dat')
 ]
 datas += [

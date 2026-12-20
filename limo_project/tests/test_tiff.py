@@ -152,3 +152,29 @@ def test_a_large_16_bit_scan_gets_a_duplicate_signature(tmp_path):
         bits, color, ratio = visual_signature(source)
     assert ratio == pytest.approx(3200 / 2400)
     assert color.mean() > 60  # a visible ramp, not a white or black image
+
+
+@pytest.mark.parametrize("fallback", [False, True])
+def test_large_tiff_matches_opencv_and_releases_file(tmp_path, monkeypatch, fallback):
+    path = tmp_path / "scan.tif"
+    pixels = np.zeros((2048, 2800, 3), dtype=np.uint8)
+    pixels[::2] = [30, 90, 240]
+    Image.fromarray(pixels).save(path, compression="raw")
+    assert path.stat().st_size > 16 * 1024 * 1024
+    if fallback:
+        def unavailable(*args, **kwargs):
+            raise OSError("mapping unavailable")
+        monkeypatch.setattr(image_io.mmap, "mmap", unavailable)
+    result = image_io.decode_bgr(path)
+    path.unlink()
+    assert np.array_equal(result, pixels[:, :, ::-1])
+
+
+@pytest.mark.parametrize("dtype", [np.uint16, np.int32])
+def test_grayscale_blocks_match_whole_image_scaling(dtype):
+    values = np.arange(1025 * 1024, dtype=np.int32).reshape(1025, 1024) - 100
+    values = values.astype(dtype)
+    maximum = 65535.0 if dtype == np.uint16 else float(values.max())
+    expected = np.clip(values.astype(np.float64) * (255.0 / maximum), 0, 255).astype(np.uint8)
+    actual = np.asarray(image_io.to_rgb(Image.fromarray(values)))
+    assert np.all(actual == expected[:, :, None])

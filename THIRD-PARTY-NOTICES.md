@@ -25,7 +25,7 @@ release's tag together with the sources of the components below.
 | pi-heif | 1.4.0 | BSD-3-Clause (Python code) | https://github.com/bigcat88/pillow_heif |
 | LibRaw (via rawpy) | 0.22.2 | LGPL-2.1 (or CDDL-1.0, at the user's choice) | https://github.com/LibRaw/LibRaw/tree/0.22.2 |
 | rawpy | 0.28.0 | MIT | https://github.com/letmaik/rawpy/tree/v0.28.0 |
-| Pillow | 12.2.0 | MIT-CMU | https://github.com/python-pillow/Pillow |
+| Pillow | 13.0.0 | MIT-CMU | https://github.com/python-pillow/Pillow |
 | OpenCV (opencv-python-headless) | 4.13.0.92 | Apache-2.0, plus the bundled libraries in its third-party notice | https://github.com/opencv/opencv-python |
 | NumPy | 2.5.0 | BSD-3-Clause and others listed in its notices | https://github.com/numpy/numpy |
 | dlib | 20.0.1 | Boost Software License 1.0 | https://github.com/davisking/dlib |

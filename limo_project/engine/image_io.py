@@ -16,6 +16,7 @@ too small to find faces in (some phones embed a 672 px one) is the RAW developed
 """
 
 import io
+import mmap
 import os
 from dataclasses import dataclass
 
@@ -109,10 +110,23 @@ def decode_bgr(file_path):
     if os.path.splitext(str(file_path))[1].lower() in PILLOW_ONLY_EXTENSIONS:
         return _decode_bgr_with_pillow(file_path)
     with open(file_path, "rb") as source:
-        file_bytes = np.frombuffer(source.read(), dtype=np.uint8)
-    if not file_bytes.size:
-        raise ValueError("The image file is empty.")
-    image = cv2.imdecode(file_bytes, cv2.IMREAD_COLOR)
+        size = os.fstat(source.fileno()).st_size
+        if not size:
+            raise ValueError("The image file is empty.")
+        # Keep OpenCV's exact color and orientation handling. Large uncompressed
+        # TIFFs can otherwise hold a second full copy of the file per worker.
+        if size >= 16 * 1024 * 1024:
+            try:
+                mapping = mmap.mmap(source.fileno(), 0, access=mmap.ACCESS_READ)
+            except OSError:  # Some network filesystems cannot map files.
+                mapping = None
+        else:
+            mapping = None
+        if mapping is None:
+            image = cv2.imdecode(np.frombuffer(source.read(), dtype=np.uint8), cv2.IMREAD_COLOR)
+        else:
+            with mapping:
+                image = cv2.imdecode(np.frombuffer(mapping, dtype=np.uint8), cv2.IMREAD_COLOR)
     if image is None:
         raise ValueError("The file is damaged or uses an unsupported image encoding.")
     return image
@@ -164,17 +178,20 @@ def _open_raw(source, path, min_edge):
         if developed:
             try:
                 # postprocess turns the picture upright itself
-                image = Image.fromarray(raw.postprocess(half_size=True, use_camera_wb=True, output_bps=8))
+                pixels = raw.postprocess(half_size=True, use_camera_wb=True, output_bps=8)
             except rawpy.LibRawError as exc:
                 raise ValueError("The RAW file could not be developed.") from exc
-            if preview is not None and preview.info.get("exif"):
-                image.info["exif"] = preview.info["exif"]  # keep the camera details
-                image.getexif()[_ORIENTATION] = 1  # already upright
-        else:
-            image = preview
-            exif = image.getexif()
-            if exif.get(_ORIENTATION, 1) == 1 and flip in _LIBRAW_FLIP_TO_ORIENTATION:
-                exif[_ORIENTATION] = _LIBRAW_FLIP_TO_ORIENTATION[flip]
+    # Release LibRaw's working buffers before allocating the Pillow RGB copy.
+    if developed:
+        image = Image.fromarray(pixels)
+        if preview is not None and preview.info.get("exif"):
+            image.info["exif"] = preview.info["exif"]  # keep the camera details
+            image.getexif()[_ORIENTATION] = 1  # already upright
+    else:
+        image = preview
+        exif = image.getexif()
+        if exif.get(_ORIENTATION, 1) == 1 and flip in _LIBRAW_FLIP_TO_ORIENTATION:
+            exif[_ORIENTATION] = _LIBRAW_FLIP_TO_ORIENTATION[flip]
     image.info["raw"] = RawDetails(os.path.splitext(str(path))[1][1:].upper(), width, height, developed)
     return image
 
@@ -192,10 +209,16 @@ def to_rgb(image):
     """
     image = ImageOps.exif_transpose(image)
     if image.mode in WIDE_GRAYSCALE_MODES:
-        values = np.asarray(image, dtype=np.float64)
+        values = np.asarray(image)
         maximum = 65535.0 if image.mode.startswith("I;16") else max(float(values.max()), 1.0)
-        scaled = np.clip(values * (255.0 / maximum), 0, 255).astype(np.uint8)
-        return Image.fromarray(scaled, "L").convert("RGB")
+        # Bound float64 scratch space to about 8 MiB even for large scans.
+        scaled = np.empty(values.shape, dtype=np.uint8)
+        rows = max(1, (1 << 20) // image.width)
+        for start in range(0, image.height, rows):
+            block = values[start:start + rows] * (255.0 / maximum)
+            np.clip(block, 0, 255, out=block)
+            scaled[start:start + rows] = block
+        return Image.fromarray(scaled).convert("RGB")
     return image.convert("RGB")
 
 
