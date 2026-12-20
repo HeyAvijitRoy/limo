@@ -20,6 +20,10 @@
 </p>
 
 <p align="center">
+  <a href="https://opensource.org/license/mit"><img alt="OSI Approved License" src="https://img.shields.io/badge/OSI-MIT%20License-green"></a>
+</p>
+
+<p align="center">
   <img src="docs/assets/limo-library.jpg" width="820" alt="LIMO browsing a sample photo library with Face Search and the scan status bar visible">
 </p>
 
