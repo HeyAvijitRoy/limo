@@ -26,7 +26,7 @@
 
 - **Browse while indexing.** Open photos and subfolders immediately in **Browse Disk**. In the indexed views, use **Library** for a flat gallery or **Folders** for folder-by-folder navigation.
 - **Offline face search.** Drop in a reference photo and move **Matching** between strict and relaxed to control which likely matches appear. [Read the face-search guide](https://avijitroy.com/limo/face-search/).
-- **Face search that learns from your answers.** Confirm or reject any result, or choose **Wrong face…** when LIMO marked someone else in a photo. Rejected faces hide their lookalikes, matching tunes itself for each person, and **Review matches** asks about the faces LIMO is least sure of. [How it works](https://avijitroy.com/limo/face-search/#faq).
+- **Face search that learns from your answers.** Confirm or reject any result, answer many selected photos at once, or choose **Wrong face…** when LIMO marked someone else in a photo. Rejected faces hide their lookalikes, matching tunes itself for each person, and **Review matches** asks about the faces LIMO is least sure of. [How it works](https://avijitroy.com/limo/face-search/#faq).
 - **Automatic categories.** LIMO suggests Portrait, Couple, Group, Landscape, and Documents categories. Select multiple photos to change their category together, and LIMO can apply saved corrections to similar photos. Selected tiles stay highlighted while you work.
 - **Persistent library and resumable scans.** The selected folder, index, and feedback survive restarts. Scans reuse completed work, skip unchanged files, and preserve saved results if a drive is unavailable.
 - **Continuous scrolling.** Thumbnails load on demand as you move through folders and face-search results. New photos can appear in the gallery while face analysis is still running.
@@ -40,6 +40,7 @@
 
 - **Camera RAW, iPhone HEIC and TIFF.** Index, search and view DNG, CR2, CR3, NEF, ARW, RAF, ORF, RW2 and more, HEIC and HEIF, and TIFF scans.
 - **Face search that learns from your answers**, with the matched face marked on every result and **Wrong face…** to pick the right one.
+- **Filter by file type.** Show only JPEG, HEIC, RAW, TIFF or another type of photo.
 - **Lighter and smoother.** About 77 MB less memory per process, a 40% smaller download, and smooth scrolling while LIMO scans.
 
 Every change, version by version, is in the [changelog](CHANGELOG.md). Downloads and notes for each release are on [GitHub Releases](https://github.com/HeyAvijitRoy/limo/releases).

@@ -130,6 +130,14 @@
         },
         {
           "@type": "Question",
+          "name": "Can I show only my RAW or HEIC photos?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Yes. Use the file type list beside the filename filter to show only JPEG, HEIC, RAW, TIFF, PNG, WebP or BMP photos. It works in the library, in folders, in face search results and in Browse Disk, and saved views remember it."
+          }
+        },
+        {
+          "@type": "Question",
           "name": "Are my photos uploaded to find faces?",
           "acceptedAnswer": {
             "@type": "Answer",
@@ -292,7 +300,7 @@
   <h2 id="features-title">Find the photo you’re looking for</h2>
   <div class="card-grid">
     <article><h3>Search by face</h3><p>Choose a reference photo to find likely matches in your indexed folders. LIMO learns from your answers: reject a lookalike and their other photos go too, and <strong>Review matches</strong> asks only about the faces it’s unsure of.</p><a href="./face-search/">How to search photos by face</a></article>
-    <article><h3>Browse and organize</h3><p>Start browsing directly from disk while LIMO analyzes photos. Filter by filename or category and scroll through thumbnails as they load.</p></article>
+    <article><h3>Browse and organize</h3><p>Start browsing directly from disk while LIMO analyzes photos. Filter by filename, file type or category, such as only your RAW or HEIC photos, and scroll through thumbnails as they load.</p></article>
     <article><h3>Keep your scan progress</h3><p>LIMO saves your selected folder and index in your Windows profile. Reopen the app, check for changes, and pick up where you left off.</p></article>
     <article><h3>Open photos and read EXIF</h3><p>Use the built-in viewer to step through photos and see camera, lens, capture date, and exposure details. Reveal GPS coordinates only when you choose.</p></article>
     <article><h3>See why a scan failed</h3><p>Pause or stop a scan from the status bar. Scan Report lists problem files and reasons, and lets you retry failed items.</p></article>
@@ -340,6 +348,7 @@
   <h2>Frequently asked questions</h2>
   <div class="faq">
     <details><summary>Which photos can LIMO open?</summary><p>Browse and index JPEG, PNG, BMP, WebP, TIFF, and HEIC or HEIF photos on Windows, and camera RAW files: DNG, CR2, CR3, NEF, NRW, ARW, RAF, ORF, RW2, PEF, and SRW. For RAW files, LIMO uses the preview your camera embeds; it doesn’t develop RAW files. The viewer shows camera metadata when the file contains supported EXIF fields.</p></details>
+    <details><summary>Can I show only my RAW or HEIC photos?</summary><p>Yes. Use the file type list beside the filename filter to show only JPEG, HEIC, RAW, TIFF, PNG, WebP or BMP photos. It works in the library, in folders, in face search results and in Browse Disk, and saved views remember it.</p></details>
     <details><summary>Are my photos uploaded to find faces?</summary><p>No. LIMO finds and compares faces on your own computer, even without an internet connection. <a href="face-search/#faq">More face search questions</a>.</p></details>
     <details><summary>LIMO marked the wrong face in a group photo. How do I fix it?</summary><p>Choose <strong>Wrong face…</strong> under the photo and pick the right person. LIMO learns from it, and every thumbs up or down helps it get better at finding that person. <a href="face-search/#faq">More face search questions</a>.</p></details>
     <details><summary>Does LIMO need an internet connection?</summary><p>Download the installer once. After that, indexing, auto-categorization, face search, and photo metadata viewing work offline.</p></details>

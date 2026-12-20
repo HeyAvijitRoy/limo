@@ -548,9 +548,12 @@ and Stop keeps completed work. Open <b>Scan Report</b> to review paths and reaso
 to the right to include more possible matches, or to the left for fewer, closer ones. Use 👍 and 👎 on a result to confirm or reject a match.
 A rejected face also hides other photos that look more like it than like the person, and after a few answers, yes and
 no, LIMO tunes matching for that person itself. <b>Review matches</b> asks about the faces LIMO
-is least sure of, which teaches it the most per answer.</p>
+is least sure of, which teaches it the most per answer. If LIMO marked someone else in a photo, choose
+<b>Wrong face…</b> and pick the right face. To answer for many photos at once, select them, right-click, and choose
+<b>Same person</b> or <b>Not them</b>.</p>
 <p>Click indexed photos to select them. Right-click a selected photo to change the category for the selection.
-Manual categories also help LIMO classify similar photos.</p>
+Manual categories also help LIMO classify similar photos. Use the file type list beside the filename filter to
+show only JPEG, HEIC, RAW, TIFF or another type.</p>
 <h3>Keep LIMO in the tray</h3>
 <p>The close button keeps LIMO running in the tray by default. Use <b>Quit LIMO</b> to exit.
 Open <b>Settings</b> to change this behavior, choose a scan interval, or enable launch at Windows sign-in.</p>

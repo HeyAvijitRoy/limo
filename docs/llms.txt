@@ -2,7 +2,7 @@
 
 > LIMO (Local Intelligent Media Organizer) is a free, open-source offline photo organizer and face-search application for 64-bit Windows.
 
-LIMO opens photo folders while indexing runs. It provides reference-photo face search that learns from the user's answers, automatic categories, continuous thumbnail scrolling, saved people, side-by-side comparison, EXIF, favorites, duplicate review, and a persistent local index. The current public version is 1.7.0, released December 19, 2026.
+LIMO opens photo folders while indexing runs. It provides reference-photo face search that learns from the user's answers (thumbs up or down on any result, answering many selected photos at once, and Wrong face to pick the right person in a group photo), filtering by file type, automatic categories, continuous thumbnail scrolling, saved people, side-by-side comparison, EXIF, favorites, duplicate review, and a persistent local index. The current public version is 1.7.0, released December 19, 2026.
 
 LIMO was inspired by Picasa's local photo browsing and face search, and is an independent project not affiliated with Google. It reads JPEG, PNG, BMP, WebP, TIFF, HEIC and HEIF, and camera RAW files (DNG, CR2, CR3, NEF, NRW, ARW, RAF, ORF, RW2, PEF, SRW), using the preview the camera embeds in each RAW file. It does not edit photos, build albums, or sync to the web.
 
@@ -19,7 +19,7 @@ LIMO was inspired by Picasa's local photo browsing and face search, and is an in
 - [Face Search Guide](https://avijitroy.com/limo/face-search/): Reference photos, the Matching setting, learning from answers, and missing results.
 - [Face search questions](https://avijitroy.com/limo/face-search/#faq): Fixing the wrong face in a group photo, relatives who look alike, undoing an answer, faces LIMO misses, and whether photos are uploaded.
 - [Face-search walkthrough](https://avijitroy.com/limo/#face-search)
-- [User guide](https://avijitroy.com/limo/guide.md): Installation, face search, EXIF, and scan troubleshooting in Markdown.
+- [User guide](https://avijitroy.com/limo/guide.md): Installation, file types, face search, EXIF, and scan troubleshooting in Markdown.
 - [Privacy and local storage](https://avijitroy.com/limo/privacy/): Local app data and project website analytics.
 - [Changelog](https://github.com/HeyAvijitRoy/limo/blob/main/CHANGELOG.md): Every notable change, version by version, newest first.
 

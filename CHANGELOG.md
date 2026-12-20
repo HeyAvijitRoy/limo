@@ -20,6 +20,7 @@ Face search used to compare every face with the reference photo and a fixed cut-
 - **Every result can be answered.** 👍 and 👎 appear on every result, not only uncertain ones: a confident match can still be someone who looks alike.
 - **Wrong face…** When the person is in a photo but LIMO marked someone else, pick the right face from the faces LIMO found. LIMO confirms it and rejects the other in one step.
 - **Review matches** asks about the faces LIMO is least sure of, one at a time, showing each face close up and boxed in its photo, with undo. It first asks again about earlier answers that look like mistakes, such as a 👍 given to the wrong face in a group photo.
+- **Answer many photos at once.** Select face-search results, right-click, and choose **Same person** or **Not them**, for example for a run of burst shots.
 - **Mistakes can be fixed.** A face you confirmed reads **Confirmed by you** instead of a 100% match, with **Wrong face…** and **Undo**. **Forget match answers** in the person menu starts over.
 - **Matching in plain words.** **Match tolerance** is now **Matching**, from Very strict to Very relaxed, with the number in its tooltip.
 
@@ -35,6 +36,10 @@ Under the hood:
 - Index and view camera RAW files: DNG, CR2, CR3, NEF, NRW, ARW, RAF, ORF, RW2, PEF and SRW. LIMO reads the JPEG preview the camera embeds in each RAW file, so a RAW photo indexes as fast as a JPEG; RAW files whose preview is too small to find faces in are developed at half size instead. Photo Info shows the RAW format, its full dimensions and the camera details.
 - Index and view iPhone HEIC and HEIF photos, Canon HIF photos, and TIFF scans, including 16-bit grayscale scans, which no longer show as plain white.
 - HEIC, TIFF and RAW photos work everywhere JPEGs do: the viewer, Compare, Photo Info, Browse Disk, duplicate review, and as the reference photo in Face search.
+
+#### Finding photos
+
+- A **file type** list beside the filename filter shows only JPEG, HEIC, RAW, TIFF, PNG, WebP or BMP photos. It applies to the library, folders, capture months, face-search results and Browse Disk, and saved views remember it.
 
 #### Licenses
 
