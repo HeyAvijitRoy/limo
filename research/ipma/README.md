@@ -106,4 +106,44 @@ Every script writes CSV results plus `run_metadata.json` (commit, versions, hard
 
 ## Deviations
 
-(none yet)
+- **D1 (2026-12-20, added after the first Gallagher RQ1 run).** 50 of the 108 unlabelled Gallagher
+  detections lie within 0.40 of some labelled face, so some may be labelled people whose face was not
+  annotated in that photo; counting them as non-relevant would understate precision. Added a
+  sensitivity analysis: RQ1 repeated with unlabelled detections removed from the searched collection
+  (`rq1_retrieval.py --exclude-unknown`), reported as an upper bound next to the primary result. The
+  primary analysis is unchanged.
+- **D2 (2026-12-20, before any Immich run).** Immich runs CLIP search, OCR and duplicate detection in
+  addition to faces, so its default timing is not comparable with LIMO's face-only indexing. A second
+  Immich configuration with those jobs disabled (`--config faces-only`) is added; the default run is
+  still reported.
+- **D3 (2026-12-20, after the first privacy-audit run).** Reading the database code to interpret the
+  at-rest results showed that LIMO never enables SQLite `secure_delete` or runs `VACUUM`. A test was
+  added to the privacy audit: after the application's own `clear_cache`, search the raw bytes of the
+  database files for each face encoding that had been stored. This test was not planned; it is
+  reported as exploratory.
+- **D4 (2026-12-20, after the first RQ1 results).** The distance analysis behind the RQ1 explanation
+  (`rq1_distances.py`: match rates by cut-off, and which pairs of people the different-person matches
+  within 0.55 come from) was added after the first RQ1 results; it is descriptive and is reported as
+  exploratory.
+- **D5 (2026-12-20, before any Immich run).** Two changes for a fair Immich measurement. (a) Immich
+  downloads its models on first use; the reset between runs now keeps the model cache, and a
+  warm-up (`--warmup`, 3 photos, not scored) downloads the models first, so downloads are not timed.
+  (b) Immich defers faces that lack enough similar faces and clusters them in a scheduled job; after
+  the queues are idle we run that job once (`facialRecognition`, missing faces only), time it
+  separately, and score Immich after it. Scores at the first idle point are also recorded.
+- **D6 (2026-12-20, after the first Immich attempt failed to start).** Immich's Postgres image
+  refuses a data folder on a Windows drive (Docker Desktop mounts it over a network file system).
+  The official compose file was changed in one respect: the database, upload library and thumbnail
+  cache are named Docker volumes (Linux storage inside the Docker VM) instead of folders on the
+  Windows drive, and the reset between runs removes those volumes. Nothing else in the Immich
+  configuration changed. No Immich run had produced data before this change.
+- **D7 (2026-12-20, before the RQ4 runs).** Search latency was not in the protocol. Added an
+  exploratory measurement (`rq4_latency.py`): time to load the stored embeddings and rank the
+  collection, in a real LIMO database, at 14,089 faces (LFW) and at 50,000 and 100,000 faces made
+  by adding copies of the LFW encodings with small Gaussian noise (sd 0.01), after 0, 10 and 30
+  answers.
+- **D8 (2026-12-20, after the Immich runs).** Immich's clusters matched the Gallagher people far
+  better than LIMO's cut-off, which questioned the RQ1 explanation (a property of the collection).
+  Added an exploratory analysis (`rq1_distances_immich.py`): Immich's own face embeddings (buffalo_l,
+  ArcFace, 512-d) were exported from its database after the faces-only run, matched to the labels as
+  in RQ4, and the RQ1 distance analysis was repeated with cosine distance at Immich's cut-off (0.5).
