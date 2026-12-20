@@ -3,19 +3,42 @@
 from pathlib import Path
 
 from PyQt6.QtCore import QEvent, QSize, Qt, QUrl
-from PyQt6.QtGui import QDesktopServices, QImageReader, QKeySequence, QPixmap, QShortcut
+from PyQt6.QtGui import QDesktopServices, QImage, QImageReader, QKeySequence, QPixmap, QShortcut
 from PyQt6.QtWidgets import QDialog, QHBoxLayout, QLabel, QPushButton, QSizePolicy, QVBoxLayout
 
+from PIL import Image
+
+from limo_project.engine.image_io import is_raw_name, read_rgb_preview
 from limo_project.ui.photo_info_panel import PhotoInfoPanel
 
 
 def read_photo_preview(path, max_edge=2400):
+    """Read a photo for display: through Qt when it can, otherwise through image_io.
+
+    Qt has no decoder for formats such as HEIC, so those fall back to Pillow. RAW files skip
+    Qt: its TIFF reader opens some of them (NEF, CR2, DNG) as their tiny first thumbnail.
+    """
+    if is_raw_name(path):
+        return _read_with_image_io(path, max_edge, "")
     reader = QImageReader(path)
     reader.setAutoTransform(True)
     size = reader.size()
     if size.isValid() and max(size.width(), size.height()) > max_edge:
         reader.setScaledSize(size.scaled(QSize(max_edge, max_edge), Qt.AspectRatioMode.KeepAspectRatio))
-    return reader.read(), reader.errorString()
+    image = reader.read()
+    if not image.isNull():
+        return image, reader.errorString()
+    return _read_with_image_io(path, max_edge, reader.errorString())
+
+
+def _read_with_image_io(path, max_edge, error):
+    try:
+        rgb = read_rgb_preview(path, max_edge)
+    except (OSError, ValueError, Image.DecompressionBombError) as exc:
+        return QImage(), error or str(exc)
+    data = rgb.tobytes()
+    # copy() so the QImage owns its pixels after `data` goes away
+    return QImage(data, rgb.width, rgb.height, rgb.width * 3, QImage.Format.Format_RGB888).copy(), ""
 
 
 class PhotoViewer(QDialog):
@@ -85,7 +108,8 @@ class PhotoViewer(QDialog):
         self.pixmap = QPixmap.fromImage(picture)
         name = Path(path).name
         self.setWindowTitle(name)
-        self.detail.setText(f"{self.index + 1} of {len(self.paths)}  |  {name}")
+        note = "  |  RAW, shown as a preview" if is_raw_name(path) else ""
+        self.detail.setText(f"{self.index + 1} of {len(self.paths)}  |  {name}{note}")
         self.detail.setToolTip(path)
         self.previous.setEnabled(self.index > 0)
         self.next.setEnabled(self.index + 1 < len(self.paths))

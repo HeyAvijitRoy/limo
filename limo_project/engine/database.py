@@ -9,6 +9,23 @@ import numpy as np
 
 from limo_project.engine.photo_metadata import read_capture_month
 
+def encode_face_box(box):
+    """A face box as (top, right, bottom, left) fractions of the analysed image, for the face_box column.
+
+    None means the face could not be found again; the column stores "" for that, and NULL for not yet looked up.
+    """
+    return "" if box is None else ",".join(f"{value:.4f}" for value in box)
+
+
+def decode_face_box(text):
+    """The face box from the face_box column: a tuple, None if unknown, or False if it could not be found."""
+    if text is None:
+        return None
+    if text == "":
+        return False
+    return tuple(float(value) for value in text.split(","))
+
+
 class DatabaseManager:
     def __init__(self, db_path="face_index.db"):
         self.db_path = db_path
@@ -17,6 +34,7 @@ class DatabaseManager:
         self._init_db()
         self._run_migrations()
         self._add_scan_reports()
+        self._add_face_boxes()
 
     def _get_connection(self):
         conn = sqlite3.connect(self.db_path)
@@ -153,6 +171,17 @@ class DatabaseManager:
             """)
             conn.execute("PRAGMA user_version = 2")
 
+    def _add_face_boxes(self):
+        """Where each face is in its photo, so face-search results can mark it (LIMO 1.7)."""
+        with self._transaction() as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            if conn.execute("PRAGMA user_version").fetchone()[0] >= 3:
+                return
+            columns = {row["name"] for row in conn.execute("PRAGMA table_info(face_embeddings)")}
+            if "face_box" not in columns:
+                conn.execute("ALTER TABLE face_embeddings ADD COLUMN face_box TEXT")
+            conn.execute("PRAGMA user_version = 3")
+
     def get_setting(self, name, default=""):
         with self._transaction() as conn:
             row = conn.execute("SELECT value FROM settings WHERE name = ?", (name,)).fetchone()
@@ -238,7 +267,7 @@ class DatabaseManager:
             """, (path, os.path.basename(path), stat.st_mtime, thumbnail,
                   stat.st_size, stat.st_mtime_ns, os.path.dirname(path)))
 
-    def save_indexed_file(self, path, stat, analysis_version, category, thumbnail, features, encodings):
+    def save_indexed_file(self, path, stat, analysis_version, category, thumbnail, features, encodings, boxes=None):
         """Publish the file signature and all face data in the same transaction."""
         with self._transaction() as conn:
             conn.execute("""
@@ -273,14 +302,19 @@ class DatabaseManager:
                 (file_id,),
             ):
                 existing[row["embedding_vector"]].append(row["embedding_id"])
-            for encoding in encodings:
+            boxes = boxes if boxes is not None else [None] * len(encodings)
+            for encoding, box in zip(encodings, boxes):
                 blob = np.asarray(encoding, dtype=np.float64).tobytes()
+                box_text = encode_face_box(box) if box is not None else None
                 if existing[blob]:
-                    existing[blob].popleft()
+                    embedding_id = existing[blob].popleft()
+                    if box_text is not None:
+                        conn.execute("UPDATE face_embeddings SET face_box = ? WHERE embedding_id = ?",
+                                     (box_text, embedding_id))
                 else:
                     conn.execute(
-                        "INSERT INTO face_embeddings (file_id, embedding_vector) VALUES (?, ?)",
-                        (file_id, blob),
+                        "INSERT INTO face_embeddings (file_id, embedding_vector, face_box) VALUES (?, ?, ?)",
+                        (file_id, blob, box_text),
                     )
             conn.executemany(
                 "DELETE FROM face_embeddings WHERE embedding_id = ?",
@@ -374,12 +408,12 @@ class DatabaseManager:
                 """)
             return [dict(row) for row in cursor.fetchall()]
 
-    def get_gallery_page(self, category, parent, order, page, page_size, filename=''):
+    def get_gallery_page(self, category, parent, order, page, page_size, filename='', file_types=()):
         ordering = (
             "date_modified DESC, file_id DESC", "date_modified ASC, file_id ASC",
             "file_name COLLATE NOCASE ASC, file_id ASC", "file_name COLLATE NOCASE DESC, file_id DESC",
         )[order]
-        conditions, params = self._gallery_conditions(category, parent, filename)
+        conditions, params = self._gallery_conditions(category, parent, filename, file_types)
         with self._transaction() as conn:
             if page is None:
                 rows = conn.execute(f"""
@@ -398,8 +432,8 @@ class DatabaseManager:
             """, (*params, page_size, page * page_size))
             return [dict(row) for row in rows], total, page
 
-    def get_gallery_folders(self, category, filename=''):
-        conditions, params = self._gallery_conditions(category, None, filename)
+    def get_gallery_folders(self, category, filename='', file_types=()):
+        conditions, params = self._gallery_conditions(category, None, filename, file_types)
         with self._transaction() as conn:
             return dict(conn.execute(f"""
                 SELECT parent_path, COUNT(*) FROM media_files WHERE {conditions} GROUP BY parent_path
@@ -477,7 +511,7 @@ class DatabaseManager:
             """, ({"path": path, "revision": revision, "month": month} for path, revision, month in rows))
 
     @staticmethod
-    def _gallery_conditions(category, parent, filename):
+    def _gallery_conditions(category, parent, filename, file_types=()):
         conditions = ["available = 1"]
         params = []
         if category and category.lower() != "all":
@@ -489,7 +523,39 @@ class DatabaseManager:
         if filename:
             conditions.append("instr(casefold(file_name), ?) > 0")
             params.append(filename.casefold())
+        if file_types:
+            # LIKE ignores letter case for these ASCII extensions
+            conditions.append("(" + " OR ".join("file_name LIKE ?" for _ in file_types) + ")")
+            params.extend(f"%{extension}" for extension in file_types)
         return " AND ".join(conditions), params
+
+    def get_indexed_thumbnails(self, paths):
+        """Stored thumbnails for these photo paths, if they were indexed.
+
+        Returns ``{path_key: (size_bytes, mtime_ns, thumbnail)}`` so the caller can check the
+        file is unchanged before using one. Paths match case-insensitively and with either
+        slash, the way Windows treats them.
+        """
+        wanted = {os.path.normcase(os.path.abspath(path)) for path in paths}
+        if not wanted:
+            return {}
+        folders = {os.path.dirname(path) for path in paths} | {os.path.normpath(os.path.dirname(path)) for path in paths}
+        names = {os.path.basename(path) for path in paths}
+        folder_marks = ",".join("?" for _ in folders)
+        name_marks = ",".join("?" for _ in names)
+        with self._transaction() as conn:
+            rows = conn.execute(f"""
+                SELECT absolute_path, size_bytes, mtime_ns, thumbnail_blob FROM media_files
+                WHERE parent_path COLLATE NOCASE IN ({folder_marks})
+                  AND file_name COLLATE NOCASE IN ({name_marks})
+                  AND thumbnail_blob IS NOT NULL
+            """, (*folders, *names)).fetchall()
+        found = {}
+        for path, size, mtime_ns, thumbnail in rows:
+            key = os.path.normcase(os.path.abspath(path))
+            if key in wanted:
+                found[key] = (size, mtime_ns, thumbnail)
+        return found
 
     def get_thumbnails(self, file_ids):
         ids = tuple(dict.fromkeys(file_ids))
@@ -509,7 +575,8 @@ class DatabaseManager:
             cursor = conn.cursor()
             thumbnail = "mf.thumbnail_blob" if include_thumbnails else "NULL AS thumbnail_blob"
             cursor.execute(f"""
-            SELECT fe.embedding_id, fe.file_id, fe.embedding_vector, mf.absolute_path, mf.file_name, mf.category_label, {thumbnail}
+            SELECT fe.embedding_id, fe.file_id, fe.embedding_vector, fe.face_box,
+                   mf.absolute_path, mf.file_name, mf.category_label, {thumbnail}
             FROM face_embeddings fe
             JOIN media_files mf ON fe.file_id = mf.file_id
             WHERE mf.available = 1 AND mf.face_pending = 0;
@@ -525,9 +592,37 @@ class DatabaseManager:
                     "absolute_path": row["absolute_path"],
                     "file_name": row["file_name"],
                     "category_label": row["category_label"],
-                    "thumbnail_blob": row["thumbnail_blob"]
+                    "thumbnail_blob": row["thumbnail_blob"],
+                    "face_box": decode_face_box(row["face_box"]),
                 })
             return results
+
+    def get_faces_in_photo(self, path):
+        """The faces stored for one photo: [{"embedding_id", "embedding"}]."""
+        with self._transaction() as conn:
+            rows = conn.execute("""
+                SELECT fe.embedding_id, fe.embedding_vector FROM face_embeddings fe
+                JOIN media_files mf ON mf.file_id = fe.file_id
+                WHERE mf.absolute_path = ? ORDER BY fe.embedding_id
+            """, (path,)).fetchall()
+        return [{"embedding_id": row["embedding_id"],
+                 "embedding": np.frombuffer(row["embedding_vector"], dtype=np.float64)} for row in rows]
+
+    def get_face_vectors(self, embedding_ids):
+        ids = list(embedding_ids)
+        if not ids:
+            return {}
+        with self._transaction() as conn:
+            rows = conn.execute(
+                f"SELECT embedding_id, embedding_vector FROM face_embeddings "
+                f"WHERE embedding_id IN ({','.join('?' * len(ids))})", ids).fetchall()
+        return {row["embedding_id"]: np.frombuffer(row["embedding_vector"], dtype=np.float64) for row in rows}
+
+    def set_face_boxes(self, boxes):
+        """boxes: {embedding_id: (top, right, bottom, left) fractions, or None if the face was not found}."""
+        with self._transaction() as conn:
+            conn.executemany("UPDATE face_embeddings SET face_box = ? WHERE embedding_id = ?",
+                             [(encode_face_box(box), embedding_id) for embedding_id, box in boxes.items()])
 
     def add_face_feedback(self, reference_path, target_embedding_id, is_match):
         """
@@ -540,6 +635,29 @@ class DatabaseManager:
             VALUES (?, ?, ?);
             """, (reference_path, target_embedding_id, int(is_match)))
             conn.commit()
+
+    def remove_face_feedback(self, reference_path, target_embedding_id):
+        with self._transaction() as conn:
+            conn.execute("DELETE FROM face_feedback WHERE reference_path = ? AND target_embedding_id = ?",
+                         (reference_path, target_embedding_id))
+
+    def clear_face_feedback(self, reference_path):
+        with self._transaction() as conn:
+            return conn.execute("DELETE FROM face_feedback WHERE reference_path = ?", (reference_path,)).rowcount
+
+    def get_answered_faces(self, reference_path):
+        """The faces the user answered about for this reference, with their encodings."""
+        with self._transaction() as conn:
+            rows = conn.execute("""
+                SELECT fe.embedding_id, fe.embedding_vector, mf.absolute_path, mf.file_name
+                FROM face_feedback ff
+                JOIN face_embeddings fe ON fe.embedding_id = ff.target_embedding_id
+                JOIN media_files mf ON mf.file_id = fe.file_id
+                WHERE ff.reference_path = ?
+            """, (reference_path,)).fetchall()
+        return [{"embedding_id": row["embedding_id"],
+                 "embedding": np.frombuffer(row["embedding_vector"], dtype=np.float64),
+                 "absolute_path": row["absolute_path"], "file_name": row["file_name"]} for row in rows]
 
     @staticmethod
     def person_reference(person_id):

@@ -90,7 +90,10 @@ def analyze_photo(path, on_preview=None):
         category = classify_image(image, len(locations), features, use_overrides=False)
     except (OSError, ValueError, RuntimeError, cv2.error) as exc:
         raise PhotoIssue("Analyze faces and category", str(exc)) from exc
-    return category, thumbnail, features, encodings
+    # face boxes as fractions of the analysed image, which is also what the thumbnail shows
+    height, width = image.shape[:2]
+    boxes = [(top / height, right / width, bottom / height, left / width) for top, right, bottom, left in locations]
+    return category, thumbnail, features, encodings, boxes
 
 
 def scan_library(directory, db, checkpoint, progress, *, workers=None, retry_issues=False):
@@ -147,7 +150,9 @@ def scan_library(directory, db, checkpoint, progress, *, workers=None, retry_iss
         nonlocal pool, previews
         if not batch:
             return True
-        if pool is None and workers > 1 and len(batch) >= workers * 2:
+        # Analyse in worker processes even for a few photos: dlib holds Python's global lock while it
+        # finds faces, so analysis in this process makes the window stutter. Workers start on demand.
+        if pool is None and workers > 1:
             context = mp.get_context("spawn")
             previews = context.Queue()
             pool = ProcessPoolExecutor(max_workers=workers, mp_context=context,
@@ -173,7 +178,7 @@ def scan_library(directory, db, checkpoint, progress, *, workers=None, retry_iss
         def commit_result(path, result):
             target, stat, _ = active[path]
             try:
-                category, thumbnail, features, encodings = result()
+                category, thumbnail, features, encodings, boxes = result()
                 if not same_file(path, stat):
                     raise OSError("The file changed during indexing. Retry after it stops changing.")
             except PhotoIssue as exc:
@@ -183,7 +188,7 @@ def scan_library(directory, db, checkpoint, progress, *, workers=None, retry_iss
             else:
                 category = CategoryClassifier.predict(features, category) or category
                 db.save_indexed_file(
-                    target, stat, ANALYSIS_VERSION, category, thumbnail, json.dumps(features), encodings
+                    target, stat, ANALYSIS_VERSION, category, thumbnail, json.dumps(features), encodings, boxes
                 )
                 resolve(path_key(path))
                 summary.updated += 1

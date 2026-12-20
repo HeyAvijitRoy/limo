@@ -1,6 +1,6 @@
 # Signing LIMO updates
 
-LIMO uses GitHub’s releases API to discover newer versions. The app verifies a detached Ed25519 signature against a public key bundled in the installed executable. The signature covers the repository, stable channel, version, installer filename, byte length, SHA-256 hash, and validity dates. GitHub’s asset digest alone cannot authorize an installation.
+LIMO uses GitHubâ€™s releases API to discover newer versions. The app verifies a detached Ed25519 signature against a public key bundled in the installed executable. The signature covers the repository, stable channel, version, installer filename, byte length, SHA-256 hash, and validity dates. GitHubâ€™s asset digest alone cannot authorize an installation.
 
 The app checks the installer against the signed hash and checks the staged file again under a Windows read lock that blocks writes and deletion until the installer is opened. Windows still handles downloaded-file checks and administrator approval. LIMO remembers the newest verified version and its hash to reject older releases and a different installer published under the same version.
 
@@ -16,7 +16,7 @@ Keep the private key and its backup offline. Keep the passphrase separate. Recor
 
 ## Build a Windows release candidate
 
-Push the release branch to trigger **Windows release candidate**, or run it from GitHub Actions. The workflow tests the source, builds both versioned executables and `SHA256SUMS.txt`, then upgrades the published 1.4.1 installer on a disposable Windows runner and checks that the library survives. Download the artifact from a successful run and record its source commit. GitHub Actions has read-only repository access and does not receive the private key.
+Push the release branch to trigger **Windows release candidate**, or run it from GitHub Actions. The workflow tests the source, builds both versioned executables and `SHA256SUMS.txt`, then tests upgrades from the published 1.4.1 and 1.5.0 installers on separate disposable Windows runners. Each job seeds a library with the corresponding release code, verifies that setup preserves it, and checks the migrated settings, photo, thumbnail and face embedding with the current code. Wait for both upgrade jobs to pass before signing. Download the artifact from a successful run and record its source commit. GitHub Actions has read-only repository access and does not receive the private key.
 
 ## Sign each release
 

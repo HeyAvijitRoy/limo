@@ -1,4 +1,7 @@
-param([string]$OutputDirectory = 'dist')
+param(
+    [Parameter(Mandatory)][ValidateSet('1.4.1', '1.5.0')][string]$PriorVersion,
+    [string]$OutputDirectory = 'dist'
+)
 
 $ErrorActionPreference = 'Stop'
 if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted') {
@@ -34,22 +37,20 @@ if ((Get-Installation) -or (Test-Path -LiteralPath $libraryDirectory)) { throw '
 $version = python -c 'from limo_project import __version__; print(__version__)'
 if ($LASTEXITCODE -ne 0 -or $version -notmatch '^\d+\.\d+\.\d+$') { throw 'Invalid LIMO version.' }
 
-$prior = Join-Path $env:RUNNER_TEMP 'LIMO_Setup-1.4.1.exe'
-Invoke-WebRequest -Uri 'https://github.com/HeyAvijitRoy/limo/releases/download/v1.4.1/LIMO_Setup-1.4.1.exe' -OutFile $prior
-if ((Get-FileHash -LiteralPath $prior -Algorithm SHA256).Hash -ne '66f14b3a95c61bd51c030edc2a56e0764a2a89812c7d04d3a78a5e856bde91ec') {
-    throw 'Published LIMO 1.4.1 installer hash mismatch.'
+$hashes = @{
+    '1.4.1' = '66f14b3a95c61bd51c030edc2a56e0764a2a89812c7d04d3a78a5e856bde91ec'
+    '1.5.0' = '49f4b88262b915bd215218f151e4eddab21aab47175f3a3e36c3cb3bd8762977'
 }
-$old = Install-Version $prior '1.4.1'
+$prior = Join-Path $env:RUNNER_TEMP "LIMO_Setup-$PriorVersion.exe"
+Invoke-WebRequest -Uri "https://github.com/HeyAvijitRoy/limo/releases/download/v$PriorVersion/LIMO_Setup-$PriorVersion.exe" -OutFile $prior
+if ((Get-FileHash -LiteralPath $prior -Algorithm SHA256).Hash -ne $hashes[$PriorVersion]) {
+    throw "Published LIMO $PriorVersion installer hash mismatch."
+}
+$old = Install-Version $prior $PriorVersion
 
 New-Item -ItemType Directory -Path $libraryDirectory -Force | Out-Null
 $env:LIMO_TEST_INDEX = Join-Path $libraryDirectory 'face_index.db'
-@'
-import os
-from limo_project.engine.database import DatabaseManager
-
-database = DatabaseManager(os.environ["LIMO_TEST_INDEX"])
-database.set_setting("release_upgrade_test", "keep this library")
-'@ | python -
+python scripts/check_library_upgrade.py seed prior $env:LIMO_TEST_INDEX $PriorVersion
 if ($LASTEXITCODE -ne 0) { throw 'Could not prepare the test library.' }
 $databaseHash = (Get-FileHash -LiteralPath $env:LIMO_TEST_INDEX -Algorithm SHA256).Hash
 
@@ -67,4 +68,6 @@ if ((Get-FileHash -LiteralPath $env:LIMO_TEST_INDEX -Algorithm SHA256).Hash -ne 
 
 $process = Start-Process -FilePath $installed -ArgumentList '--help' -PassThru -WindowStyle Hidden
 if (!$process.WaitForExit(90000) -or $process.ExitCode -ne 0) { throw 'Installed LIMO did not pass the startup check.' }
-Write-Output "Verified the upgrade from 1.4.1 to $version, the installed executable, and the preserved library."
+python scripts/check_library_upgrade.py verify . $env:LIMO_TEST_INDEX $version
+if ($LASTEXITCODE -ne 0) { throw 'Library migration failed.' }
+Write-Output "Verified the upgrade from $PriorVersion to $version, the installed executable, and the preserved library."

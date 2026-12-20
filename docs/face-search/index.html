@@ -44,7 +44,7 @@
       "about": {
         "@id": "https://avijitroy.com/limo/#software"
       },
-      "dateModified": "2026-12-12",
+      "dateModified": "2026-12-19",
       "mainEntity": {
         "@id": "https://avijitroy.com/limo/face-search/#article"
       },
@@ -62,7 +62,7 @@
       },
       "inLanguage": "en-US",
       "datePublished": "2026-12-12",
-      "dateModified": "2026-12-12",
+      "dateModified": "2026-12-19",
       "author": {
         "@type": "Person",
         "@id": "https://avijitroy.com/#person",
@@ -88,6 +88,94 @@
           "item": "https://avijitroy.com/limo/face-search/"
         }
       ]
+    },
+    {
+      "@type": "FAQPage",
+      "@id": "https://avijitroy.com/limo/face-search/#faq",
+      "url": "https://avijitroy.com/limo/face-search/",
+      "inLanguage": "en-US",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "LIMO marked the wrong face in a group photo. How do I fix it?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Choose Wrong face… under the photo. LIMO shows the faces it found in that photo; pick the right person, and LIMO remembers both: this face is them, the other one isn’t. If the person isn’t in the photo at all, choose They’re not in this photo."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "LIMO keeps showing my mom, dad or sibling in my results. How do I stop that?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Family members can look alike to LIMO too. Click thumbs down on one of their photos. LIMO then also hides their other photos that look more like them than like you. After a few answers, LIMO gets stricter about matching you."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Does LIMO get better the more I correct it?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Yes, for each person you search. Every thumbs up gives LIMO another example of that person, and every thumbs down teaches it who they aren’t. Review matches asks you about the photos LIMO is least sure of, which helps it the most."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Do I have to mark every photo one by one?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "No. Photos that clearly match are already right; you only need to answer the doubtful ones, and Review matches finds those for you. For a run of similar photos, such as burst shots, select them, right-click, and choose Same person or Not them to answer for all of them at once."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "I clicked thumbs up or thumbs down by mistake. Can I undo it?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Yes. A photo you confirmed says Confirmed by you: choose Undo, or Wrong face… if it marked the wrong person. Review matches also asks again about answers that look like mistakes. To start over for someone, open the person menu and choose Forget match answers."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Why doesn’t LIMO find me in some photos?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "LIMO finds faces best when they look toward the camera and aren’t too small. Faces turned to the side, far away or partly covered can be missed. Try moving Matching toward Relaxed, or use a reference photo taken from a similar angle."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Why is there a box on something that isn’t a face?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Now and then LIMO mistakes a pattern, like buttons on a shirt, for a face. Click thumbs down, or answer Not them in Review matches, and it won’t show up for that person again."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "A photo has several people. Why does LIMO mark only one face?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Each photo appears once in the results, with a box on the face that looks most like the person you’re searching for. If that’s the wrong face, choose Wrong face…."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Are my photos uploaded to find faces?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "No. LIMO finds and compares faces on your own computer, even without an internet connection. Your photos, and everything LIMO learns from your answers, stay on your PC."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Why do the face boxes show up a moment after the photos?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "If your library was scanned with an older version of LIMO, it didn’t save where each face is. LIMO finds it the first time a photo appears in your results, then remembers it. New scans save it right away."
+          }
+        }
+      ]
     }
   ]
 }
@@ -106,7 +194,7 @@
     <div class="wrap header-inner">
       <a class="brand" href="../" aria-label="LIMO home"><img src="../assets/limo-mark.webp" alt="LIMO logo" width="35" height="35">LIMO</a>
       <nav aria-label="Main navigation"><a href="./" aria-current="page">Face search</a><a href="../#features">Features</a><a href="../guide/">Guide</a><a href="../privacy/">Privacy</a><a href="../release-notes/">Release notes</a></nav>
-      <a class="button header-download" href="https://github.com/HeyAvijitRoy/limo/releases/download/v1.5.0/LIMO_Setup-1.5.0.exe">Download for Windows</a>
+      <a class="button header-download" href="https://github.com/HeyAvijitRoy/limo/releases/download/v1.7.0/LIMO_Setup-1.7.0.exe">Download for Windows</a>
     </div>
   </header>
   <main id="content" class="wrap inner-page face-guide">
@@ -115,7 +203,7 @@
 <h1>How to find photos by face on Windows</h1>
 <p class="lead">Use one clear reference photo to find likely matches in a folder you’ve indexed with LIMO. The search runs on your PC.</p>
 <nav class="contents" aria-label="On this page">
-  <a href="#reference">Choose a reference</a><a href="#matches">Review matches</a><a href="#tolerance">Refine results</a><a href="#missed-matches">Troubleshoot missing matches</a>
+  <a href="#reference">Choose a reference</a><a href="#matches">Review matches</a><a href="#tolerance">Refine results</a><a href="#learn">Teach LIMO</a><a href="#missed-matches">Troubleshoot missing matches</a><a href="#faq">Questions</a>
 </nav>
 
 <section id="reference">
@@ -123,7 +211,7 @@
   <ol>
     <li>Open LIMO and select the folder you want to search with <strong>Choose Folder</strong>. Let LIMO analyze the photos you want to search.</li>
     <li>Open <strong>Face Search</strong>. Drop a reference photo onto the panel or click the drop zone to select it.</li>
-    <li>Start with a sharp, well-lit photo where the person’s face is easy to see. If the photo includes several people, crop a copy around the face you want to use.</li>
+    <li>Start with a sharp, well-lit photo where the person’s face is easy to see. If the photo includes several people, LIMO asks which face to use.</li>
   </ol>
   <figure class="product-shot guide-shot">
     <a href="../assets/limo-face-reference.jpg" data-screenshot="Choosing a reference in LIMO" aria-label="Enlarge screenshot of the reference photo drop zone"><img src="../assets/limo-face-reference.jpg" width="1200" height="620" loading="lazy" decoding="async" alt="The Face Search panel shows an empty reference photo drop zone alongside six photos from the sample library"></a>
@@ -133,7 +221,7 @@
 
 <section id="matches">
   <h2>Review likely matches</h2>
-  <p>Results update when the reference loads. Double-click a result to see the full photo. In this six-photo sample library, LIMO returned four matches at the default tolerance of 0.55, including the reference photo because it was in the indexed folder.</p>
+  <p>Results update when the reference loads. Double-click a result to see the full photo. In this six-photo sample library, LIMO returned four matches at the default <strong>Balanced</strong> matching, including the reference photo because it was in the indexed folder.</p>
   <figure class="product-shot guide-shot">
     <a href="../assets/limo-face-matches.jpg" data-screenshot="Face-search results in LIMO" aria-label="Enlarge screenshot of the four face-search results"><img src="../assets/limo-face-matches.jpg" width="1200" height="620" loading="lazy" decoding="async" alt="LIMO shows the loaded reference photo on the left and four likely matches at 0.55 tolerance"></a>
     <figcaption>The default setting finds four photos in this sample. Select a screenshot to enlarge it.</figcaption>
@@ -142,12 +230,26 @@
 
 <section id="tolerance">
   <h2>Refine the results</h2>
-  <p>Move <strong>Match tolerance</strong> down to show closer matches or up to include more possibilities. In this example, lowering the value to 0.43 reduced the results from four to three. Adjust it based on what you see in your own library.</p>
-  <p>When feedback buttons appear, use thumbs up to confirm a match or thumbs down to remove it from this search. Confirmed faces become additional examples for that reference. LIMO keeps your scroll position as results refresh.</p>
+  <p>Move <strong>Matching</strong> to the left for fewer, closer matches, or to the right to include more possible matches. The setting is shown in words, from <strong>Very strict</strong> to <strong>Very relaxed</strong>. In this example, a very strict setting reduced the results from four to three. Adjust it based on what you see in your own library.</p>
+  <p>Each result marks the matched face with a box, so in a group photo you can see which person it is about. Use thumbs up to confirm a match or thumbs down to reject it, on any result: a confident match can still be someone who looks alike, such as a parent. If the person is in the photo but LIMO marked someone else, choose <strong>Wrong face…</strong> and pick the right face; LIMO confirms it and rejects the other. Each photo appears once, marking its best-matching face. LIMO keeps your scroll position as results refresh.</p>
   <figure class="product-shot guide-shot">
     <a href="../assets/limo-face-refine.jpg" data-screenshot="Refined face-search results in LIMO" aria-label="Enlarge screenshot of the refined face-search results"><img src="../assets/limo-face-refine.jpg" width="1200" height="620" loading="lazy" decoding="async" alt="Three photos remain after lowering the match tolerance to 0.43"></a>
-    <figcaption>Lowering the tolerance removes the least similar result in this example.</figcaption>
+    <figcaption>A stricter setting removes the least similar result in this example.</figcaption>
   </figure>
+</section>
+
+<section id="learn">
+  <h2>Teach LIMO with your answers</h2>
+  <p>Each answer improves the search for that person, on your computer:</p>
+  <ul>
+    <li><strong>Confirmed faces</strong> become extra examples of the person, so photos that look like them are found too.</li>
+    <li><strong>A rejected face</strong> also hides other photos that look more like it than like the person. One answer about a lookalike usually clears most of their photos.</li>
+    <li><strong>After a few answers, yes and no,</strong> LIMO tunes matching for that person itself. The note under the slider says when it has. If you move the slider, LIMO keeps your setting and offers <strong>Use it</strong> when your answers suggest another one.</li>
+  </ul>
+  <p>Choose <strong>Review matches</strong> to answer questions about the faces LIMO is least sure of. It shows the person beside one face at a time, with the whole photo and that face boxed, so you can see which face is meant: press <kbd>Y</kbd> for the same person, <kbd>N</kbd> for not them, <kbd>S</kbd> to skip, or <kbd>Ctrl</kbd>+<kbd>Z</kbd> to undo. These answers teach LIMO the most.</p>
+  <p>A face you confirmed reads <strong>Confirmed by you</strong>. If it was the wrong face, choose <strong>Wrong face…</strong>, or <strong>Undo</strong> to forget that answer. <strong>Review matches</strong> also asks again about earlier answers that look like mistakes, including faces you rejected, which no longer appear in results.</p>
+  <p>To answer for many photos at once, such as a run of burst shots, select them, right-click, and choose <strong>Same person</strong> or <strong>Not them</strong>.</p>
+  <p>Answers stay with a saved person. To start over, choose <strong>Forget match answers</strong> from the person menu.</p>
 </section>
 
 <section id="missed-matches">
@@ -155,9 +257,26 @@
   <ul>
     <li><strong>Check the scan.</strong> A photo can appear in Browse Disk before LIMO finishes analyzing its faces. Check the status bar and use <a href="../guide/#troubleshoot">Scan Report</a> if the file could not be read.</li>
     <li><strong>Clear filters.</strong> Switch to <strong>Library</strong>, choose <strong>All</strong>, and clear the filename filter to search the full indexed library.</li>
-    <li><strong>Try a different reference or raise the tolerance slightly.</strong> A sharper reference or a view of the face from a similar angle can help. Review the extra results after raising the tolerance.</li>
+    <li><strong>Try a different reference or relax matching slightly.</strong> A sharper reference or a view of the face from a similar angle can help. Review the extra results after moving <strong>Matching</strong> to the right.</li>
+    <li><strong>Check your answers.</strong> A face rejected by mistake can hide similar photos. Choose <strong>Forget match answers</strong> from the person menu to start over.</li>
   </ul>
   <p class="meta">Screenshots were captured in LIMO with AI-generated sample photos.</p>
+</section>
+
+<section id="faq">
+  <h2>Questions about face search</h2>
+  <div class="faq">
+    <details><summary>LIMO marked the wrong face in a group photo. How do I fix it?</summary><p>Choose <strong>Wrong face…</strong> under the photo. LIMO shows the faces it found in that photo; pick the right person, and LIMO remembers both: this face is them, the other one isn’t. If the person isn’t in the photo at all, choose <strong>They’re not in this photo</strong>.</p></details>
+    <details><summary>LIMO keeps showing my mom, dad or sibling in my results. How do I stop that?</summary><p>Family members can look alike to LIMO too. Click thumbs down on one of their photos. LIMO then also hides their other photos that look more like them than like you. After a few answers, LIMO gets stricter about matching you.</p></details>
+    <details><summary>Does LIMO get better the more I correct it?</summary><p>Yes, for each person you search. Every thumbs up gives LIMO another example of that person, and every thumbs down teaches it who they aren’t. <strong>Review matches</strong> asks you about the photos LIMO is least sure of, which helps it the most.</p></details>
+    <details><summary>Do I have to mark every photo one by one?</summary><p>No. Photos that clearly match are already right; you only need to answer the doubtful ones, and <strong>Review matches</strong> finds those for you. For a run of similar photos, such as burst shots, select them, right-click, and choose <strong>Same person</strong> or <strong>Not them</strong> to answer for all of them at once.</p></details>
+    <details><summary>I clicked thumbs up or thumbs down by mistake. Can I undo it?</summary><p>Yes. A photo you confirmed says <strong>Confirmed by you</strong>: choose <strong>Undo</strong>, or <strong>Wrong face…</strong> if it marked the wrong person. <strong>Review matches</strong> also asks again about answers that look like mistakes. To start over for someone, open the person menu and choose <strong>Forget match answers</strong>.</p></details>
+    <details><summary>Why doesn’t LIMO find me in some photos?</summary><p>LIMO finds faces best when they look toward the camera and aren’t too small. Faces turned to the side, far away or partly covered can be missed. Try moving <strong>Matching</strong> toward Relaxed, or use a reference photo taken from a similar angle.</p></details>
+    <details><summary>Why is there a box on something that isn’t a face?</summary><p>Now and then LIMO mistakes a pattern, like buttons on a shirt, for a face. Click thumbs down, or answer <strong>Not them</strong> in <strong>Review matches</strong>, and it won’t show up for that person again.</p></details>
+    <details><summary>A photo has several people. Why does LIMO mark only one face?</summary><p>Each photo appears once in the results, with a box on the face that looks most like the person you’re searching for. If that’s the wrong face, choose <strong>Wrong face…</strong>.</p></details>
+    <details><summary>Are my photos uploaded to find faces?</summary><p>No. LIMO finds and compares faces on your own computer, even without an internet connection. Your photos, and everything LIMO learns from your answers, stay on your PC.</p></details>
+    <details><summary>Why do the face boxes show up a moment after the photos?</summary><p>If your library was scanned with an older version of LIMO, it didn’t save where each face is. LIMO finds it the first time a photo appears in your results, then remembers it. New scans save it right away.</p></details>
+  </div>
 </section>
 
 <section class="download-box" aria-labelledby="face-download">
@@ -173,7 +292,7 @@
     <div class="wrap footer-inner">
       <p><strong>LIMO</strong> · Made by <a href="https://avijitroy.com/">Avijit Roy</a></p>
       <nav aria-label="Project links">
-        <a href="https://github.com/HeyAvijitRoy/limo">Source code</a><a href="https://github.com/HeyAvijitRoy/limo/issues">Report an issue</a>
+        <a href="https://github.com/HeyAvijitRoy/limo">Source code</a><a href="https://github.com/HeyAvijitRoy/limo/issues">Report an issue</a><a href="https://github.com/HeyAvijitRoy/limo/blob/main/CHANGELOG.md">Changelog</a>
         <a href="../privacy/">Privacy</a>
         <a href="../#support">Support LIMO</a>
       </nav>

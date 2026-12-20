@@ -65,3 +65,56 @@ def test_duplicate_review_opens_a_selected_pair(tmp_path, monkeypatch):
     finally:
         dialog.close()
         wait_for(app, lambda: not dialog.isVisible())
+
+
+def _old_signature(path):
+    """visual_signature as it was before formats without draft() were shrunk first."""
+    import numpy as np
+    from PIL import ImageOps
+    with Image.open(path) as original:
+        original.draft("RGB", (192, 192))
+        image = ImageOps.exif_transpose(original).convert("RGB")
+    square = image.resize((9, 9), Image.Resampling.LANCZOS)
+    gray = np.asarray(square.convert("L"), dtype=np.int16)
+    gradients = np.concatenate(((gray[:8, 1:] - gray[:8, :-1]).ravel(), (gray[1:, :8] - gray[:-1, :8]).ravel()))
+    bits = int.from_bytes(np.packbits(gradients > 0).tobytes(), "big")
+    color = np.asarray(square.resize((4, 4), Image.Resampling.BOX), dtype=np.float32)
+    return bits, color, image.width / image.height
+
+
+def _scene(width, height):
+    import numpy as np
+    y, x = np.mgrid[0:height, 0:width]
+    pixels = np.dstack([(x * 255 // width), (y * 255 // height), ((x * y) % 251)]).astype("uint8")
+    return Image.fromarray(pixels)
+
+
+def test_jpeg_signatures_are_unchanged_by_the_shrink_first_path(tmp_path):
+    import numpy as np
+    from limo_project.engine.duplicates import visual_signature
+
+    path = tmp_path / "large.jpg"
+    _scene(4000, 3000).save(path, quality=92)
+
+    with path.open("rb") as source:
+        bits, color, ratio = visual_signature(source)
+    old_bits, old_color, old_ratio = _old_signature(path)
+
+    assert bits == old_bits and ratio == old_ratio
+    assert np.array_equal(color, old_color)
+
+
+def test_large_photos_without_draft_are_shrunk_and_keep_their_signature(tmp_path):
+    import numpy as np
+    from limo_project.engine.duplicates import visual_signature
+
+    path = tmp_path / "large.png"
+    _scene(3000, 2000).save(path)
+
+    with path.open("rb") as source:
+        bits, color, ratio = visual_signature(source)
+    old_bits, old_color, old_ratio = _old_signature(path)
+
+    assert bin(bits ^ old_bits).count("1") <= 4, "at most 4 of 128 gradient bits may differ"
+    assert np.abs(color - old_color).max() < 3
+    assert ratio == old_ratio

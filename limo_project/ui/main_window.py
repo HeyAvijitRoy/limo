@@ -1,11 +1,14 @@
 import os
 import sys
 import logging
+import multiprocessing as mp
 import sqlite3
+from concurrent.futures import ProcessPoolExecutor, wait as wait_futures
 from collections import OrderedDict
 from datetime import datetime
 from threading import Condition
 from pathlib import Path
+import numpy as np
 from PIL import Image
 from PyQt6.QtWidgets import (
     QMainWindow, QWidget, QVBoxLayout, QHBoxLayout, QLabel, QLineEdit,
@@ -13,11 +16,14 @@ from PyQt6.QtWidgets import (
     QFrame, QSplitter, QMessageBox, QMenu, QSystemTrayIcon, QButtonGroup,
     QApplication, QDialog, QInputDialog, QSizePolicy, QStackedWidget
 )
-from PyQt6.QtCore import QByteArray, Qt, pyqtSignal, QThread, QSize, QTimer, QEvent, QPoint, QUrl, QSignalBlocker
-from PyQt6.QtGui import QPixmap, QIcon, QAction, QPainter, QColor, QBrush, QPen, QPolygon, QDesktopServices
+from PyQt6.QtCore import QByteArray, Qt, pyqtSignal, QThread, QSize, QTimer, QEvent, QPoint, QUrl, QSignalBlocker, QRectF
+from PyQt6.QtGui import QPixmap, QIcon, QAction, QPainter, QColor, QBrush, QPen, QPolygon, QDesktopServices, QGuiApplication
 from limo_project import __version__
+from limo_project.resources import get_resource_path
+from limo_project.ui.licenses import LicensesDialog
 from limo_project.engine.database import DatabaseManager
-from limo_project.engine.gallery import LibraryFilters, get_gallery_page, read_disk_thumbnail
+from limo_project.engine.gallery import LibraryFilters, disk_thumbnail, get_gallery_page
+from limo_project.engine.image_io import FILE_TYPES, file_dialog_filter
 from limo_project.engine.indexing import path_key, scan_library
 from limo_project.engine.updates import launch_installer
 from limo_project.engine.windows_startup import WindowsStartup
@@ -25,12 +31,16 @@ from limo_project.ui.library_dialogs import ScanReportDialog, SettingsDialog, re
 from limo_project.ui.duplicate_review import DuplicateReview
 from limo_project.ui.photo_viewer import PhotoViewer
 from limo_project.ui.people import choose_face, face_previews
+from limo_project.ui.face_review import NOT_IN_PHOTO, FaceReviewDialog, pick_right_face
+from limo_project.engine.face_learning import DEFAULT_TOLERANCE, doubtful_answers, learned_tolerance, review_candidates
 from limo_project.ui.photo_compare import PhotoCompare
 from limo_project.ui.photo_info_panel import PhotoInfoPanel
 from limo_project.ui.updates import UpdateController
 from limo_project.engine.vision_core import (
     load_and_downscale_image,
     extract_faces_and_embeddings,
+    find_face_box,
+    SAME_FACE_DISTANCE,
     CategoryClassifier
 )
 
@@ -46,12 +56,40 @@ def get_icon_path():
     return get_logo_path()
 
 
-def get_resource_path(*parts):
-    base_dir = getattr(sys, "_MEIPASS", os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
-    return os.path.join(base_dir, *parts)
 
 
 logger = logging.getLogger(__name__)
+
+
+def gallery_row_key(item):
+    """What a gallery row shows, so a reload can keep the tiles and thumbnails of unchanged rows."""
+    if item is None:
+        return ("up",)
+    if isinstance(item, dict):
+        return ("photo", item.get("file_id") or item.get("absolute_path"), item.get("embedding_id"))
+    return ("group", item)  # a folder or month and its count
+
+
+def same_gallery_row(old, new):
+    if isinstance(old, dict) and isinstance(new, dict):
+        return ({key: value for key, value in old.items() if key != "thumbnail_blob"}
+                == {key: value for key, value in new.items() if key != "thumbnail_blob"})
+    return old == new
+
+
+SUPPORT_URL = "https://avijitroy.com/limo/#support"
+
+
+def plural(count, word):
+    return f"{count} {word}{'' if count == 1 else 's'}"
+
+
+# The face-match cut-off in words, for people who don't think in distances
+MATCHING_WORDS = ((0.45, "Very strict"), (0.51, "Strict"), (0.60, "Balanced"), (0.68, "Relaxed"))
+
+
+def matching_word(tolerance):
+    return next((word for limit, word in MATCHING_WORDS if tolerance < limit), "Very relaxed")
 
 
 class IndexThread(QThread):
@@ -126,16 +164,59 @@ class ThumbnailThread(QThread):
 
     def run(self):
         try:
-            blobs = {} if self.disk_view else self.db.get_thumbnails(key for _, key in self.requests)
+            keys = [key for _, key in self.requests]
+            if self.disk_view:
+                indexed = self.db.get_indexed_thumbnails(keys)
+            else:
+                blobs = self.db.get_thumbnails(keys)
             for index, key in self.requests:
                 if self.isInterruptionRequested():
                     return
-                thumbnail = read_disk_thumbnail(key) if self.disk_view else blobs.get(key)
+                thumbnail = disk_thumbnail(key, indexed) if self.disk_view else blobs.get(key)
                 self.loaded.emit(self.generation, index, thumbnail)
         except Exception:
             logger.exception("Unable to load gallery thumbnails")
             for index, _ in self.requests:
                 self.loaded.emit(self.generation, index, None)
+
+
+class FaceBoxThread(QThread):
+    """Finds where faces indexed before LIMO 1.7 are in their photos, and saves it.
+
+    The search runs in a helper process: dlib holds Python's global lock while it finds faces,
+    so running it in this process would freeze the window for a fraction of a second per face.
+    """
+    found = pyqtSignal(int, int, object)  # generation, embedding_id, box or None
+
+    def __init__(self, db, generation, requests, helper, parent):
+        super().__init__(parent)
+        self.db = db
+        self.generation = generation
+        self.requests = requests  # [(embedding_id, path)]
+        self.helper = helper  # a one-worker ProcessPoolExecutor
+
+    def run(self):
+        try:
+            vectors = self.db.get_face_vectors(embedding_id for embedding_id, _ in self.requests)
+            jobs = [(embedding_id, self.helper.submit(find_face_box, path, vectors[embedding_id]))
+                    for embedding_id, path in self.requests if embedding_id in vectors]
+            for index, (embedding_id, job) in enumerate(jobs):
+                while not wait_futures([job], timeout=0.1).done:
+                    if self.isInterruptionRequested():
+                        for _, pending in jobs[index:]:
+                            pending.cancel()
+                        return
+                try:
+                    box = job.result()
+                except OSError:  # unreadable for now, such as an unplugged drive: try again another time
+                    self.found.emit(self.generation, embedding_id, None)
+                    continue
+                except (ValueError, Image.DecompressionBombError):
+                    box = None
+                self.db.set_face_boxes({embedding_id: box})
+                self.found.emit(self.generation, embedding_id, box)
+        except Exception:
+            logger.exception("Unable to find face boxes")
 
 
 class ImageDropZone(QLabel):
@@ -463,10 +544,16 @@ Use the filename filter and sort control to narrow the view. Scroll to load more
 <p>The bottom status bar shows how many photos have been checked after discovery. Pause holds the bar in place,
 and Stop keeps completed work. Open <b>Scan Report</b> to review paths and reasons or retry failed items.</p>
 <h3>Search faces and organize photos</h3>
-<p>Drop a reference photo into <b>Face search</b> or click the drop zone to choose it. Higher match tolerance
-includes more possible matches. Use the feedback controls on lower-confidence results to confirm or reject a match.</p>
+<p>Drop a reference photo into <b>Face search</b> or click the drop zone to choose it. Move <b>Matching</b>
+to the right to include more possible matches, or to the left for fewer, closer ones. Use 👍 and 👎 on a result to confirm or reject a match.
+A rejected face also hides other photos that look more like it than like the person, and after a few answers, yes and
+no, LIMO tunes matching for that person itself. <b>Review matches</b> asks about the faces LIMO
+is least sure of, which teaches it the most per answer. If LIMO marked someone else in a photo, choose
+<b>Wrong face…</b> and pick the right face. To answer for many photos at once, select them, right-click, and choose
+<b>Same person</b> or <b>Not them</b>.</p>
 <p>Click indexed photos to select them. Right-click a selected photo to change the category for the selection.
-Manual categories also help LIMO classify similar photos.</p>
+Manual categories also help LIMO classify similar photos. Use the file type list beside the filename filter to
+show only JPEG, HEIC, RAW, TIFF or another type.</p>
 <h3>Keep LIMO in the tray</h3>
 <p>The close button keeps LIMO running in the tray by default. Use <b>Quit LIMO</b> to exit.
 Open <b>Settings</b> to change this behavior, choose a scan interval, or enable launch at Windows sign-in.</p>
@@ -543,9 +630,9 @@ class AboutDialog(QDialog):
         
         # Description
         self.desc_label = QLabel(
-            "LIMO is a premium local photo organization utility. It features "
-            "completely offline face recognition, dynamic categorization indexing, "
-            "and on-the-fly reinforcement model refinement via feedback loops.",
+            "LIMO is a local photo organizer. It finds faces, sorts photos into "
+            "categories and finds duplicates entirely on your computer, and it learns "
+            "from your answers about face matches.",
             self
         )
         self.desc_label.setWordWrap(True)
@@ -564,31 +651,48 @@ class AboutDialog(QDialog):
         
         layout.addStretch()
         
-        # Button
+        # Buttons
+        buttons = QHBoxLayout()
+        self.btn_licenses = QPushButton("Third-party licenses", self)
+        self.btn_licenses.clicked.connect(lambda: LicensesDialog(self).exec())
         self.btn_close = QPushButton("Close", self)
         self.btn_close.clicked.connect(self.accept)
-        layout.addWidget(self.btn_close, alignment=Qt.AlignmentFlag.AlignCenter)
+        buttons.addStretch()
+        buttons.addWidget(self.btn_licenses)
+        buttons.addWidget(self.btn_close)
+        buttons.addStretch()
+        layout.addLayout(buttons)
 
 
 class ImageTile(QWidget):
     doubleClicked = pyqtSignal(str)
     feedbackClicked = pyqtSignal(str, int, int) # file_path, embedding_id, is_match
+    answerCleared = pyqtSignal(str, int)        # file_path, embedding_id
+    wrongFace = pyqtSignal(str, int)            # file_path, embedding_id: the marked face is not the person
+    selectionAnswered = pyqtSignal(str, int)    # file_path, is_match: answer for this photo, or the selection it is in
     categoryChanged = pyqtSignal(str, str)      # file_path, new_category
     selectionChanged = pyqtSignal(str, bool)     # file_path, is_selected
     rightClicked = pyqtSignal(str)              # file_path
     favoriteClicked = pyqtSignal(str, bool)
 
     def __init__(self, file_path, name, category, thumbnail_blob, distance=None, embedding_id=None,
-                 is_selected=False, parent=None, *, disk_only=False, width=160, favorite=False):
+                 is_selected=False, parent=None, *, disk_only=False, width=160, favorite=False, face_box=None,
+                 answer=None):
         super().__init__(parent)
         self.file_path = file_path
         self.embedding_id = embedding_id
+        self.face_box = face_box  # (top, right, bottom, left) fractions: marks which face a result is about
+        self.selection_count = lambda: 1  # how many photos a menu answer applies to; set by the window
+        self.thumbnail_pixmap = None
         self.is_selected = is_selected
         self.disk_only = disk_only
         self.favorite = favorite
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
         
-        self.has_feedback = (distance is not None and distance > 0.40 and embedding_id is not None)
+        self.answer = answer  # 1 when the user confirmed this face
+        # every face-search result can be answered: a confident match can still be the wrong person,
+        # such as a parent who looks like their child
+        self.has_feedback = distance is not None and embedding_id is not None
 
         self.setFixedWidth(width)
         extra = width - 160
@@ -628,7 +732,29 @@ class ImageTile(QWidget):
         layout.addWidget(self.name_label)
         layout.addWidget(self.cat_label)
 
-        if distance is not None:
+        if distance is not None and answer == 1:
+            # A confirmed face would read "Match: 100%"; say what it is, and let a wrong answer be fixed
+            self.dist_label = QLabel("✓ Confirmed by you", self)
+            self.dist_label.setToolTip("You said this face is the person. If that was the wrong face, "
+                                       "choose Wrong face, or Undo to forget the answer.")
+            self.dist_label.setStyleSheet("color: #00b894; font-size: 11px; font-weight: bold;")
+            layout.addWidget(self.dist_label)
+            answer_row = QHBoxLayout()
+            answer_row.setContentsMargins(0, 2, 0, 2)
+            answer_row.setSpacing(4)
+            for text, tip, action in (
+                    ("Wrong face…", "Choose the right face in this photo, or say the person is not in it",
+                     lambda: self.wrongFace.emit(self.file_path, self.embedding_id)),
+                    ("Undo", "Forget my answer about this face", lambda: self.answerCleared.emit(
+                        self.file_path, self.embedding_id))):
+                button = QPushButton(text, self)
+                button.setToolTip(tip)
+                button.setStyleSheet("QPushButton { font-size: 10px; padding: 0px 6px; min-height: 18px; max-height: 18px; }")
+                button.clicked.connect(action)
+                answer_row.addWidget(button)
+            answer_row.addStretch()
+            layout.addLayout(answer_row)
+        elif distance is not None:
             confidence = int((1.0 - distance) * 100)
             self.dist_label = QLabel(f"Match: {confidence}%", self)
             self.dist_label.setStyleSheet("color: #00b894; font-size: 11px; font-weight: bold;")
@@ -640,9 +766,12 @@ class ImageTile(QWidget):
                 feedback_layout.setContentsMargins(0, 2, 0, 2)
                 feedback_layout.setSpacing(4)
                 
-                lbl_ask = QLabel("Match?", self)
-                lbl_ask.setStyleSheet("font-size: 10px; color: #a0a0b0;")
-                feedback_layout.addWidget(lbl_ask)
+                wrong_face = QPushButton("Wrong face…", self)
+                wrong_face.setToolTip("The person is in this photo, but LIMO marked another face")
+                wrong_face.setStyleSheet("QPushButton { font-size: 10px; padding: 0px 4px; min-height: 18px; max-height: 18px; }")
+                wrong_face.clicked.connect(lambda: self.wrongFace.emit(self.file_path, self.embedding_id))
+                feedback_layout.addWidget(wrong_face)
+                feedback_layout.addStretch()
                 
                 btn_yes = QPushButton("👍", self)
                 btn_yes.setToolTip("Accept as correct match")
@@ -700,9 +829,29 @@ class ImageTile(QWidget):
     def set_thumbnail(self, thumbnail):
         pixmap = QPixmap()
         if pixmap.loadFromData(thumbnail):
-            self.img_label.setPixmap(pixmap.scaled(
+            self.thumbnail_pixmap = pixmap.scaled(
                 self.img_label.size(), Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation
-            ))
+            )
+            self.show_thumbnail()
+
+    def set_face_box(self, box):
+        self.face_box = box
+        if self.thumbnail_pixmap is not None:
+            self.show_thumbnail()
+
+    def show_thumbnail(self):
+        pixmap = self.thumbnail_pixmap
+        if self.face_box:
+            pixmap = QPixmap(pixmap)
+            top, right, bottom, left = self.face_box
+            width, height = pixmap.width(), pixmap.height()
+            painter = QPainter(pixmap)
+            painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+            painter.setPen(QPen(QColor("#a29bfe"), 2))
+            painter.drawRect(QRectF(left * width - 2, top * height - 2,
+                                    (right - left) * width + 4, (bottom - top) * height + 4))
+            painter.end()
+        self.img_label.setPixmap(pixmap)
 
     def update_style(self):
         if self.is_selected:
@@ -768,6 +917,14 @@ class ImageTile(QWidget):
         menu.addAction(original_action)
         menu.addAction("Remove from Favorites" if self.favorite else "Add to Favorites",
                        lambda: self.favoriteClicked.emit(self.file_path, not self.favorite))
+        if self.embedding_id is not None and not self.disk_only:
+            # a face-search result: answer for this photo, or for every selected photo at once
+            count = self.selection_count()
+            suffix = f" ({count} photos)" if count > 1 else ""
+            menu.addSeparator()
+            menu.addAction(f"Same person{suffix}", lambda: self.selectionAnswered.emit(self.file_path, 1))
+            menu.addAction(f"Not them{suffix}", lambda: self.selectionAnswered.emit(self.file_path, 0))
+            menu.addSeparator()
         if not self.disk_only:
             cat_menu = QMenu("Change Category", menu)
             cat_menu.setStyleSheet(menu.styleSheet())
@@ -796,6 +953,8 @@ class MainWindow(QMainWindow):
         self.ref_file_path = None
         self.ref_preview = None
         self.active_person_id = None
+        self.tolerance_is_learned = False  # the slider holds a value learned from answers
+        self.tolerance_is_manual = False  # the user moved the slider for the current person
         self.selected_directory = self.db.get_selected_directory()
         self.pending_folder_scan = False
         self.closing = False
@@ -808,6 +967,8 @@ class MainWindow(QMainWindow):
         self.gallery_thread = None
         self.thumbnail_thread = None
         self.thumbnail_generation = 0
+        self.face_box_thread = None
+        self.face_box_helper = None  # a helper process, started the first time a face box has to be found
         self.thumbnail_cache = OrderedDict()
         self.gallery_tiles = {}
         self.gallery_rows = []
@@ -1017,7 +1178,7 @@ class MainWindow(QMainWindow):
         self.scan_action.triggered.connect(lambda: self.start_indexing())
         self.report_action = library_menu.addAction("Scan Report...")
         self.report_action.triggered.connect(self.show_scan_report)
-        library_menu.addAction("Review Duplicates…", self.review_duplicates)
+        library_menu.addAction("Find Duplicates…", self.review_duplicates)
         library_menu.addSeparator()
         settings_action = library_menu.addAction("Settings...")
         settings_action.setShortcut("Ctrl+,")
@@ -1041,6 +1202,18 @@ class MainWindow(QMainWindow):
         about_action = QAction("About LIMO...", self)
         about_action.triggered.connect(self.show_about_dialog)
         help_menu.addAction(about_action)
+
+        # Support sits in the menu bar itself, apart from Help, which is for using LIMO
+        self.support_button = QPushButton("♥ Support LIMO", menubar)
+        self.support_button.setObjectName("SupportButton")
+        self.support_button.setFlat(True)
+        self.support_button.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.support_button.setToolTip("LIMO is free and ad-free. Opens the support page in your browser.")
+        self.support_button.setStyleSheet(
+            "QPushButton#SupportButton { color: #fd79a8; font-weight: bold; padding: 3px 12px; margin: 3px 6px; border: none; background: transparent; }"
+            "QPushButton#SupportButton:hover { color: #ffffff; background-color: #3a2a3a; border-radius: 4px; }")
+        self.support_button.clicked.connect(lambda: QDesktopServices.openUrl(QUrl(SUPPORT_URL)))
+        menubar.setCornerWidget(self.support_button, Qt.Corner.TopRightCorner)
 
     def init_ui(self):
         central_widget = QWidget(self)
@@ -1073,6 +1246,11 @@ class MainWindow(QMainWindow):
         self.scan_now_button.setObjectName("PrimaryButton")
         self.scan_now_button.clicked.connect(lambda: self.start_indexing())
         header.addWidget(self.scan_now_button)
+        self.find_duplicates_button = QPushButton("Find Duplicates")
+        self.find_duplicates_button.setToolTip("Find copies and look-alike photos in the current folder. "
+                                               "LIMO only lists them; it never changes or deletes your photos.")
+        self.find_duplicates_button.clicked.connect(self.review_duplicates)
+        header.addWidget(self.find_duplicates_button)
         settings = QPushButton("Settings")
         settings.clicked.connect(self.show_settings)
         header.addWidget(settings)
@@ -1104,6 +1282,7 @@ class MainWindow(QMainWindow):
         self.manage_person.setFixedWidth(36)
         person_menu = QMenu(self.manage_person)
         person_menu.addAction("Rename person…", self.rename_person)
+        person_menu.addAction("Forget match answers…", self.forget_match_answers)
         person_menu.addAction("Remove person…", self.remove_person)
         self.manage_person.setMenu(person_menu)
         self.manage_person.setEnabled(False)
@@ -1129,16 +1308,40 @@ class MainWindow(QMainWindow):
         self.btn_clear_face.clicked.connect(self.clear_reference_image)
         left_layout.addWidget(self.btn_clear_face)
 
-        self.lbl_tolerance = QLabel("Match tolerance (0.55)", self)
+        self.lbl_tolerance = QLabel(self)
         left_layout.addWidget(self.lbl_tolerance)
-        
+
         self.slider_tolerance = QSlider(Qt.Orientation.Horizontal, self)
-        self.slider_tolerance.setAccessibleName("Face match tolerance")
-        self.slider_tolerance.setToolTip("Higher tolerance includes more possible matches.")
+        self.slider_tolerance.setAccessibleName("Face matching, from strict to relaxed")
         self.slider_tolerance.setRange(5, 100)
         self.slider_tolerance.setValue(55)
         self.slider_tolerance.valueChanged.connect(self.on_tolerance_changed)
         left_layout.addWidget(self.slider_tolerance)
+        slider_ends = QHBoxLayout()
+        for text, alignment in (("Fewer, closer", Qt.AlignmentFlag.AlignLeft), ("More, looser", Qt.AlignmentFlag.AlignRight)):
+            end = QLabel(text, self)
+            end.setStyleSheet("color: #888; font-size: 10px;")
+            slider_ends.addWidget(end, 1, alignment)
+        left_layout.addLayout(slider_ends)
+        self.show_tolerance(DEFAULT_TOLERANCE)
+
+        self.lbl_tolerance_hint = QLabel("", self)
+        self.lbl_tolerance_hint.setWordWrap(True)
+        self.lbl_tolerance_hint.setStyleSheet("color: #888; font-size: 11px;")
+        left_layout.addWidget(self.lbl_tolerance_hint)
+        self.btn_use_suggested = QPushButton("Use it", self)
+        self.btn_use_suggested.setToolTip("Use the matching your answers suggest for this person")
+        self.btn_use_suggested.clicked.connect(self.use_suggested_tolerance)
+        self.btn_use_suggested.hide()
+        left_layout.addWidget(self.btn_use_suggested)
+        self.suggested_tolerance = None
+
+        self.btn_review_faces = QPushButton("Review matches…", self)
+        self.btn_review_faces.setToolTip("LIMO asks about the matches it is least sure of, one at a time. "
+                                         "Your answers teach it who this person is.")
+        self.btn_review_faces.setEnabled(False)
+        self.btn_review_faces.clicked.connect(self.review_uncertain_matches)
+        left_layout.addWidget(self.btn_review_faces)
 
         left_layout.addStretch()
         
@@ -1175,6 +1378,17 @@ class MainWindow(QMainWindow):
         self.filename_timer.timeout.connect(self.trigger_search)
         self.filename_filter.textChanged.connect(lambda: self.filename_timer.start(200))
         header_controls_layout.addWidget(self.filename_filter, 1)
+
+        self.combo_file_type = QComboBox(self)
+        self.combo_file_type.setAccessibleName("Show photos of one file type")
+        self.combo_file_type.setToolTip("Show only one kind of photo file, such as RAW or HEIC")
+        self.combo_file_type.addItem("All file types", ())
+        for name, extensions in FILE_TYPES.items():
+            self.combo_file_type.addItem(name, extensions)
+            self.combo_file_type.setItemData(self.combo_file_type.count() - 1, " ".join(extensions),
+                                             Qt.ItemDataRole.ToolTipRole)
+        self.combo_file_type.currentIndexChanged.connect(self.trigger_search)
+        header_controls_layout.addWidget(self.combo_file_type)
 
         self.lbl_grid_loading = QLabel(self)
         self.lbl_grid_loading.setStyleSheet("color: #8a7df0; font-weight: bold; font-size: 12px; margin-left: 10px;")
@@ -1495,6 +1709,7 @@ class MainWindow(QMainWindow):
                 "sort": self.combo_sort.currentIndex(), "folder_view": self.view_mode == "folder",
                 "folder": self.current_folder, "favorites": filters.favorites,
                 "by_month": filters.by_month, "month": filters.month,
+                "file_type": self.combo_file_type.currentText(),
             })
         except sqlite3.IntegrityError:
             QMessageBox.warning(self, "Library Views", "A view with that name already exists.")
@@ -1509,9 +1724,11 @@ class MainWindow(QMainWindow):
         self.selected_category = options["category"]
         self.setup_category_filters()
         self.filename_timer.stop()
-        with QSignalBlocker(self.filename_filter), QSignalBlocker(self.combo_sort):
+        with QSignalBlocker(self.filename_filter), QSignalBlocker(self.combo_sort), QSignalBlocker(self.combo_file_type):
             self.filename_filter.setText(options["filename"])
             self.combo_sort.setCurrentIndex(options["sort"])
+            # views saved before 1.7 have no file type: show every type
+            self.combo_file_type.setCurrentIndex(max(0, self.combo_file_type.findText(options.get("file_type", ""))))
         self.update_view_controls()
         self.clear_reference_image()
 
@@ -1605,11 +1822,16 @@ class MainWindow(QMainWindow):
             self.sync_status_label.setText("Saving scan progress before quitting...")
         if self.thumbnail_thread is not None:
             self.thumbnail_thread.requestInterruption()
+        if self.face_box_thread is not None:
+            self.face_box_thread.requestInterruption()
         self.updates.cancel()
         if (self.index_thread is not None or self.gallery_thread is not None
-                or self.thumbnail_thread is not None or self.updates.busy):
+                or self.thumbnail_thread is not None or self.face_box_thread is not None or self.updates.busy):
             event.ignore()
             return
+        if self.face_box_helper is not None:
+            self.face_box_helper.shutdown(wait=False, cancel_futures=True)
+            self.face_box_helper = None
         if self.update_installer is not None:
             installer = self.update_installer
             self.update_installer = None
@@ -1793,7 +2015,7 @@ class MainWindow(QMainWindow):
         if folder and os.path.isdir(folder):
             DuplicateReview(self, folder).exec()
         else:
-            QMessageBox.information(self, "Review Duplicates", "Choose an available library folder first.")
+            QMessageBox.information(self, "Find Duplicates", "Choose an available library folder first.")
 
     def show_about_dialog(self):
         dialog = AboutDialog(self)
@@ -1874,7 +2096,7 @@ class MainWindow(QMainWindow):
 
     def select_reference_image(self):
         file_path, _ = QFileDialog.getOpenFileName(
-            self, "Select Reference Face Photo", "", "Images (*.jpg *.jpeg *.png *.bmp *.webp)"
+            self, "Select Reference Face Photo", "", file_dialog_filter()
         )
         if file_path:
             self.load_reference_image(file_path)
@@ -1916,6 +2138,8 @@ class MainWindow(QMainWindow):
         self.save_person_button.setEnabled(person_id is None)
         self.face_panel_button.setChecked(True)
         self.btn_clear_face.setEnabled(True)
+        self.btn_review_faces.setEnabled(True)
+        self.apply_learned_tolerance(new_reference=True)
         pixmap = QPixmap()
         pixmap.loadFromData(preview)
         scaled = pixmap.scaled(
@@ -2019,16 +2243,121 @@ class MainWindow(QMainWindow):
         self.manage_person.setEnabled(False)
         self.save_person_button.setEnabled(False)
         self.btn_clear_face.setEnabled(False)
+        self.btn_review_faces.setEnabled(False)
+        self.apply_learned_tolerance(new_reference=True)
         self.drop_zone.setPixmap(QPixmap())
         self.drop_zone.setText("Drag & Drop Reference Face Image Here\nor Click to Browse")
         self.status_label.setText("Face search cleared.")
         self.trigger_search()
 
+    def show_tolerance(self, tolerance):
+        self.lbl_tolerance.setText(f"Matching: {matching_word(tolerance)}")
+        tip = (f"How alike a face must be to count as a match (setting {tolerance:.2f}). Move left for fewer, "
+               "closer matches, or right to include more possible matches.")
+        self.lbl_tolerance.setToolTip(tip)
+        self.slider_tolerance.setToolTip(tip)
+
     def on_tolerance_changed(self, value):
         tolerance = value / 100.0
-        self.lbl_tolerance.setText(f"Match tolerance ({tolerance:.2f})")
+        self.show_tolerance(tolerance)
+        self.tolerance_is_learned = False
+        self.tolerance_is_manual = True  # keep the user's value until the person changes
         if self.ref_embedding is not None:
             self.trigger_search()
+
+    def set_tolerance_quietly(self, tolerance):
+        with QSignalBlocker(self.slider_tolerance):
+            self.slider_tolerance.setValue(round(tolerance * 100))
+        self.show_tolerance(tolerance)
+
+    def use_suggested_tolerance(self):
+        if self.suggested_tolerance is None:
+            return
+        self.tolerance_is_manual = False
+        self.apply_learned_tolerance()
+        self.trigger_search()
+
+    def apply_learned_tolerance(self, *, new_reference=False):
+        """Use the tolerance learned from this person's answers, unless the user has set one for them."""
+        if new_reference:
+            self.tolerance_is_manual = False
+        self.suggested_tolerance = None
+        self.btn_use_suggested.hide()
+        if self.ref_embedding is None:
+            if self.tolerance_is_learned:
+                self.set_tolerance_quietly(DEFAULT_TOLERANCE)
+            self.tolerance_is_learned = False
+            self.lbl_tolerance_hint.setText("")
+            return
+        feedback = self.db.get_feedback_for_reference(self.ref_file_path)
+        learned = learned_tolerance(self.ref_embedding, self.db.get_answered_faces(self.ref_file_path), feedback)
+        if learned is None:
+            if self.tolerance_is_learned:
+                self.set_tolerance_quietly(DEFAULT_TOLERANCE)
+                self.tolerance_is_learned = False
+            self.lbl_tolerance_hint.setText(
+                "Answer a few matches, both yes and no, and LIMO will tune matching for this person.")
+            return
+        answers = plural(len(feedback), 'answer')
+        if self.tolerance_is_manual:
+            if round(learned * 100) == self.slider_tolerance.value():
+                self.lbl_tolerance_hint.setText(f"Your setting matches your {answers}.")
+            else:
+                self.suggested_tolerance = learned
+                self.lbl_tolerance_hint.setText(
+                    f"Your {answers} suggest {matching_word(learned).lower()} matching for this person.")
+                self.btn_use_suggested.show()
+            return
+        self.set_tolerance_quietly(learned)
+        self.tolerance_is_learned = True
+        self.lbl_tolerance_hint.setText(f"Tuned for this person from your {answers}.")
+
+    def record_face_answer(self, embedding_id, is_match):
+        self.db.add_face_feedback(self.ref_file_path, embedding_id, is_match)
+
+    def review_uncertain_matches(self):
+        if self.ref_embedding is None:
+            return
+        QGuiApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
+        try:
+            feedback = self.db.get_feedback_for_reference(self.ref_file_path)
+            tolerance = self.slider_tolerance.value() / 100.0
+            # earlier answers that look like mistakes come first, then the most uncertain matches
+            candidates = doubtful_answers(
+                self.ref_embedding, self.db.get_answered_faces(self.ref_file_path), feedback, tolerance)[:10]
+            candidates += review_candidates(
+                self.ref_embedding, self.db.get_all_embeddings(include_thumbnails=False), feedback, tolerance)
+        finally:
+            QGuiApplication.restoreOverrideCursor()
+        if not candidates:
+            QMessageBox.information(self, "Review matches",
+                                    "LIMO is fairly sure about every match at this setting. Nothing to ask right now.")
+            return
+        reference = self.ref_file_path
+        def take_back(embedding_id, previous):
+            if previous is None:
+                self.db.remove_face_feedback(reference, embedding_id)
+            else:
+                self.db.add_face_feedback(reference, embedding_id, previous)
+
+        dialog = FaceReviewDialog(self.ref_preview, candidates, self.record_face_answer, take_back, self)
+        dialog.exec()
+        if dialog.history:
+            self.apply_learned_tolerance()
+            self.status_label.setText(f"Saved {plural(dialog.answered, 'answer')}. The search now uses them.")
+            self.request_gallery(preserve_scroll=True)
+
+    def forget_match_answers(self):
+        if self.ref_file_path is None:
+            return
+        reply = QMessageBox.question(self, "Forget match answers",
+                                     "Forget every yes and no you gave about this person's matches?")
+        if reply != QMessageBox.StandardButton.Yes:
+            return
+        removed = self.db.clear_face_feedback(self.ref_file_path)
+        self.apply_learned_tolerance()
+        self.status_label.setText(f"Forgot {plural(removed, 'answer')}.")
+        self.request_gallery(preserve_scroll=True)
 
     def trigger_search(self):
         self.selected_files.clear()
@@ -2045,6 +2374,7 @@ class MainWindow(QMainWindow):
             self.ref_file_path, self.slider_tolerance.value() / 100.0, self.filename_filter.text().strip(),
             self.browse_folder if self.view_mode == "browse" else None,
             self.library_filters,
+            self.combo_file_type.currentData() or (),
         )
         self.pending_gallery = (request, preserve_scroll, background)
         if self.gallery_thread is None:
@@ -2111,7 +2441,7 @@ class MainWindow(QMainWindow):
                 message = "Choose a folder to start your photo library."
             elif reference:
                 message = "No matches yet. Try another reference photo or adjust the filters."
-            elif worker.request[8] or self.selected_category != "All" or self.library_filters.favorites:
+            elif worker.request[8] or worker.request[11] or self.selected_category != "All" or self.library_filters.favorites:
                 message = "No photos match these filters."
             elif self.index_thread is not None:
                 message = "Checking the folder. Previews will appear as photos are found."
@@ -2121,20 +2451,74 @@ class MainWindow(QMainWindow):
 
         scroll = self.scroll_area.verticalScrollBar().value() if self.gallery_query_preserve else 0
         self.gallery_row_height = (247 if reference and not page.folder_view else 222) + self.gallery_tile_width - 160
-        self.set_gallery_rows([None, *page.items] if show_up else page.items)
+        self.set_gallery_rows([None, *page.items] if show_up else page.items, keep=self.gallery_query_preserve)
         self.empty_label.setVisible(show_empty)
         self.scroll_area.setVisible(not show_empty)
         self.update_gallery_height()
         self.scroll_area.verticalScrollBar().setValue(scroll)
         self.schedule_viewport_update()
 
-    def set_gallery_rows(self, rows):
-        self.clear_grid()
+    def set_gallery_rows(self, rows, *, keep=False):
+        """Show new gallery rows. With keep, unchanged rows keep their tiles and thumbnails.
+
+        Keeping matters while a scan runs: the library reloads about once a second, and rebuilding
+        every tile and reloading every thumbnail each time made scrolling stutter.
+        """
+        old_rows, old_tiles, old_cache = self.gallery_rows, dict(self.gallery_tiles), list(self.thumbnail_cache.items())
+        self.gallery_tiles.clear()
+        self.thumbnail_cache.clear()
+        positions = {}
+        if keep:
+            for index, item in enumerate(rows):
+                positions.setdefault(gallery_row_key(item), index)
+
+        def new_index(old_index):
+            if not keep or old_index >= len(old_rows):
+                return None
+            index = positions.get(gallery_row_key(old_rows[old_index]))
+            return index if index is not None and same_gallery_row(old_rows[old_index], rows[index]) else None
+
+        def current(tile):  # state a tile shows that is not part of its row
+            return not isinstance(tile, ImageTile) or (
+                tile.favorite == (tile.file_path in self.favorite_paths)
+                and tile.is_selected == (tile.file_path in self.selected_files))
+
+        for old_index, tile in old_tiles.items():
+            index = new_index(old_index)
+            if index is not None and index not in self.gallery_tiles and current(tile):
+                self.gallery_tiles[index] = tile
+            else:
+                tile.hide()
+                tile.deleteLater()
+        for old_index, thumbnail in old_cache:
+            index = new_index(old_index)
+            if index is not None:
+                self.thumbnail_cache[index] = thumbnail
         self.gallery_rows = rows
         self.thumbnail_generation += 1
-        self.thumbnail_cache.clear()
         if self.thumbnail_thread is not None:
             self.thumbnail_thread.requestInterruption()
+        if self.face_box_thread is not None:
+            self.face_box_thread.requestInterruption()
+
+    def on_face_box_found(self, generation, embedding_id, box):
+        if self.closing or generation != self.thumbnail_generation:
+            return
+        for index, item in enumerate(self.gallery_rows):
+            if isinstance(item, dict) and item.get("embedding_id") == embedding_id:
+                item["face_box"] = box or False  # False: looked up, nothing to mark
+                tile = self.gallery_tiles.get(index)
+                if isinstance(tile, ImageTile) and box:
+                    tile.set_face_box(box)
+
+    def on_face_boxes_finished(self):
+        worker = self.face_box_thread
+        self.face_box_thread = None
+        worker.deleteLater()
+        if self.closing:
+            self.close()
+        else:
+            self.schedule_viewport_update()
 
     def on_thumbnail_loaded(self, generation, index, thumbnail):
         if self.closing or generation != self.thumbnail_generation:
@@ -2184,9 +2568,85 @@ class MainWindow(QMainWindow):
         if not self.ref_file_path:
             return
             
-        self.db.add_face_feedback(self.ref_file_path, embedding_id, is_match)
-        action = "confirmed as match 👍" if is_match == 1 else "rejected as match 👎"
-        self.status_label.setText(f"Feedback recorded: Face {action}. Reinforcing search model...")
+        self.record_face_answer(embedding_id, is_match)
+        self.apply_learned_tolerance()
+        action = "confirmed as a match 👍" if is_match == 1 else "rejected as a match 👎"
+        self.status_label.setText(f"Face {action}. The search now uses your answer.")
+        self.selected_files.clear()
+        self.update_gallery_selection()
+        self.request_gallery(preserve_scroll=True)
+
+    def on_wrong_face(self, file_path, embedding_id):
+        """The marked face is not the person: let the user pick the right face in the photo, if any."""
+        if not self.ref_file_path:
+            return
+        QGuiApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
+        try:
+            image, _, _ = load_and_downscale_image(file_path, max_edge=1024)
+            locations, encodings = extract_faces_and_embeddings(image) if image is not None else ([], [])
+            stored = self.db.get_faces_in_photo(file_path)
+        finally:
+            QGuiApplication.restoreOverrideCursor()
+        if image is None:
+            QMessageBox.warning(self, "Wrong face", "This photo could not be opened. Check that its drive is connected.")
+            return
+        # indexing analysed the same image, so each face found now matches a stored face almost exactly
+        ids = []
+        for encoding in encodings:
+            distances = [float(np.linalg.norm(np.asarray(encoding) - face["embedding"])) for face in stored]
+            nearest = int(np.argmin(distances)) if distances else -1
+            ids.append(stored[nearest]["embedding_id"] if nearest >= 0 and distances[nearest] < SAME_FACE_DISTANCE else None)
+        marked = ids.index(embedding_id) if embedding_id in ids else None
+        others = [index for index, face_id in enumerate(ids) if face_id is not None and index != marked]
+        if not others:
+            reply = QMessageBox.question(
+                self, "Wrong face",
+                "LIMO found no other face in this photo, so it can't be taught the right one here. "
+                "The person's face may be turned or too small for LIMO to find.\n\n"
+                "Mark the face shown as not the person?")
+            if reply == QMessageBox.StandardButton.Yes:
+                self.answer_faces({embedding_id: 0}, "Marked as not the person.")
+            return
+        choice = pick_right_face(self, face_previews(image, locations), marked)
+        if choice is None:
+            return
+        if choice == NOT_IN_PHOTO or ids[choice] is None:
+            self.answer_faces({embedding_id: 0}, "Marked as not the person.")
+        elif ids[choice] == embedding_id:
+            self.answer_faces({embedding_id: 1}, "Confirmed the marked face.")
+        else:
+            height, width = image.shape[:2]
+            top, right, bottom, left = locations[choice]
+            self.db.set_face_boxes({ids[choice]: (top / height, right / width, bottom / height, left / width)})
+            self.answer_faces({embedding_id: 0, ids[choice]: 1}, "Confirmed the right face and rejected the other.")
+
+    def on_selection_answered(self, file_path, is_match):
+        """Answer for every selected face-search result at once, or for this one if it isn't selected."""
+        if not self.ref_file_path:
+            return
+        targets = self.selected_files if file_path in self.selected_files else {file_path}
+        answers = {item["embedding_id"]: is_match for item in self.gallery_items
+                   if isinstance(item, dict) and item.get("embedding_id") is not None
+                   and item["absolute_path"] in targets}
+        if answers:
+            who = "the person" if is_match else "not the person"
+            self.answer_faces(answers, f"Marked {plural(len(answers), 'photo')} as {who}.")
+
+    def answer_faces(self, answers, message):
+        for face_id, is_match in answers.items():
+            self.record_face_answer(face_id, is_match)
+        self.apply_learned_tolerance()
+        self.status_label.setText(message)
+        self.selected_files.clear()
+        self.update_gallery_selection()
+        self.request_gallery(preserve_scroll=True)
+
+    def on_answer_cleared(self, file_path, embedding_id):
+        if not self.ref_file_path:
+            return
+        self.db.remove_face_feedback(self.ref_file_path, embedding_id)
+        self.apply_learned_tolerance()
+        self.status_label.setText("Answer forgotten. The search no longer uses it.")
         self.selected_files.clear()
         self.update_gallery_selection()
         self.request_gallery(preserve_scroll=True)
@@ -2202,7 +2662,8 @@ class MainWindow(QMainWindow):
         CategoryClassifier.train_model(self.db)
         self.selected_files.clear()
         self.update_gallery_selection()
-        self.status_label.setText(f"Category of {len(targets)} photo(s) modified to '{new_category}'. ML model reinforced.")
+        self.status_label.setText(f"Moved {plural(len(targets), 'photo')} to {new_category}. "
+                                  "LIMO will sort similar photos the same way.")
         self.request_gallery(preserve_scroll=True)
 
     def on_tile_selection_changed(self, file_path, is_selected):
@@ -2308,10 +2769,15 @@ class MainWindow(QMainWindow):
             tile.deleteLater()
 
         requests = []
+        box_requests = []
         for index in indices:
             if index not in self.gallery_tiles:
                 self.gallery_tiles[index] = self.create_gallery_tile(index)
             tile = self.gallery_tiles[index]
+            item = self.gallery_rows[index]
+            if (isinstance(tile, ImageTile) and isinstance(item, dict) and "face_box" in item
+                    and item["face_box"] is None and item.get("embedding_id") is not None):
+                box_requests.append((item["embedding_id"], item["absolute_path"]))
             row, column = divmod(index, columns)
             tile.move(5 + column * (self.gallery_tile_width + 12), 5 + row * self.gallery_row_height)
             tile.show()
@@ -2329,6 +2795,14 @@ class MainWindow(QMainWindow):
             self.thumbnail_thread.loaded.connect(self.on_thumbnail_loaded)
             self.thumbnail_thread.finished.connect(self.on_thumbnails_finished)
             self.thumbnail_thread.start()
+        if box_requests and self.face_box_thread is None and not self.closing:
+            if self.face_box_helper is None:
+                self.face_box_helper = ProcessPoolExecutor(max_workers=1, mp_context=mp.get_context("spawn"))
+            self.face_box_thread = FaceBoxThread(
+                self.db, self.thumbnail_generation, box_requests, self.face_box_helper, self)
+            self.face_box_thread.found.connect(self.on_face_box_found)
+            self.face_box_thread.finished.connect(self.on_face_boxes_finished)
+            self.face_box_thread.start()
 
     def create_gallery_tile(self, index):
         item = self.gallery_rows[index]
@@ -2361,6 +2835,7 @@ class MainWindow(QMainWindow):
             distance=item.get("distance"), embedding_id=item.get("embedding_id"),
             is_selected=path in self.selected_files, parent=self.grid_widget, disk_only=self.gallery_disk_view,
             width=self.gallery_tile_width, favorite=path in self.favorite_paths,
+            face_box=item.get("face_box") or None, answer=item.get("answer"),
         )
         if index not in self.thumbnail_cache:
             tile.img_label.setText("Loading preview...")
@@ -2370,5 +2845,9 @@ class MainWindow(QMainWindow):
         tile.favoriteClicked.connect(self.change_favorite)
         if not self.gallery_disk_view:
             tile.feedbackClicked.connect(self.on_feedback_received)
+            tile.answerCleared.connect(self.on_answer_cleared)
+            tile.wrongFace.connect(self.on_wrong_face)
+            tile.selectionAnswered.connect(self.on_selection_answered)
+            tile.selection_count = lambda path=path: len(self.selected_files) if path in self.selected_files else 1
             tile.categoryChanged.connect(self.on_category_changed_manually)
         return tile

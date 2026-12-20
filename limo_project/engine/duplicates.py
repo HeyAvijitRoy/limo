@@ -7,8 +7,9 @@ import os
 from pathlib import Path
 
 import numpy as np
-from PIL import Image, ImageOps
+from PIL import Image
 
+from limo_project.engine.image_io import WIDE_GRAYSCALE_MODES, is_raw_name, open_image, to_rgb
 from limo_project.engine.vision_core import scan_image_entries
 
 
@@ -100,10 +101,18 @@ def exact_groups(photos, report, cancelled, progress):
     return sorted((group for group in groups.values() if len(group) > 1), key=lambda group: group[0].path.casefold())
 
 
+_SIGNATURE_SOURCE_EDGE = 768
+
+
 def visual_signature(source):
-    with Image.open(source) as original:
-        original.draft("RGB", (192, 192))
-        image = ImageOps.exif_transpose(original).convert("RGB")
+    with open_image(source) as original:
+        # JPEG decodes at reduced size through draft(). Formats without it, such as HEIC and PNG,
+        # are shrunk first, so a full-size copy is never made just for a 9 x 9 signature.
+        if original.draft("RGB", (192, 192)) is None and max(original.size) > _SIGNATURE_SOURCE_EDGE:
+            if original.mode in WIDE_GRAYSCALE_MODES:
+                original = to_rgb(original)  # 16-bit scans: Pillow cannot BOX-shrink them, so scale to 8 bits first
+            original.thumbnail((_SIGNATURE_SOURCE_EDGE, _SIGNATURE_SOURCE_EDGE), Image.Resampling.BOX)
+        image = to_rgb(original)
     square = image.resize((9, 9), Image.Resampling.LANCZOS)
     gray = np.asarray(square.convert("L"), dtype=np.int16)
     gradients = np.concatenate(((gray[:8, 1:] - gray[:8, :-1]).ravel(),
@@ -140,7 +149,13 @@ def similar_groups(photos, report, cancelled, progress):
         report.checked = index
         if index % 25 == 0 or index == len(photos):
             progress(index, len(photos))
-    return [group for group in groups if len(group) > 1]
+    return [group for group in groups if len(group) > 1 and not is_raw_pair(group)]
+
+
+def is_raw_pair(group):
+    """A camera's RAW+JPEG of one shot: same folder and name, one of them RAW. Not a duplicate."""
+    shots = {os.path.splitext(os.path.normcase(photo.path))[0] for photo in group}
+    return len(shots) == 1 and any(is_raw_name(photo.path) for photo in group)
 
 
 def matches_signature(bits, color, ratio, reference):

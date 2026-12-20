@@ -3,9 +3,10 @@ import cv2
 import numpy as np
 from PIL import Image
 import io
-import face_recognition
 
-IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".bmp", ".webp"}
+from limo_project.engine import faces
+from limo_project.engine.face_learning import score_faces
+from limo_project.engine.image_io import IMAGE_EXTENSIONS, decode_bgr_downscaled, is_image_name  # noqa: F401
 
 
 def scan_directory_generator(directory):
@@ -24,7 +25,7 @@ def scan_image_entries(directory, on_error=None, on_directory=None):
                 for entry in entries:
                     if entry.is_dir(follow_symlinks=False) and not os.path.isjunction(entry.path):
                         stack.append(entry.path)
-                    elif entry.is_file() and os.path.splitext(entry.name)[1].lower() in IMAGE_EXTENSIONS:
+                    elif entry.is_file() and is_image_name(entry.name):
                         yield entry
         except OSError as exc:
             if on_error is not None:
@@ -37,24 +38,7 @@ def load_and_downscale_image(file_path, max_edge=1024, *, strict=False):
     Returns (img_bgr, original_w, original_h) or (None, 0, 0) on failure.
     """
     try:
-        # Read image bytes using Python's open() to support Windows Unicode/non-ASCII paths
-        with open(file_path, "rb") as f:
-            file_bytes = np.frombuffer(f.read(), dtype=np.uint8)
-        if not file_bytes.size:
-            raise ValueError("The image file is empty.")
-        img_bgr = cv2.imdecode(file_bytes, cv2.IMREAD_COLOR)
-        if img_bgr is None:
-            raise ValueError("The file is damaged or uses an unsupported image encoding.")
-        
-        h, w = img_bgr.shape[:2]
-        if max(h, w) <= max_edge:
-            return img_bgr, w, h
-        
-        scale = max_edge / max(h, w)
-        new_w = max(1, int(w * scale))
-        new_h = max(1, int(h * scale))
-        resized = cv2.resize(img_bgr, (new_w, new_h), interpolation=cv2.INTER_AREA)
-        return resized, w, h
+        return decode_bgr_downscaled(file_path, max_edge)
     except Exception:
         if strict:
             raise
@@ -336,12 +320,10 @@ def extract_faces_and_embeddings(img_bgr, *, strict=False):
     Extracts face bounding boxes and 128-d encodings.
     """
     try:
-        # face_recognition library needs RGB format
+        # dlib needs RGB; HOG detection is the fast choice on a CPU
         img_rgb = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2RGB)
-        
-        # HOG model is faster for CPU
-        face_locations = face_recognition.face_locations(img_rgb, model="hog")
-        face_encodings = face_recognition.face_encodings(img_rgb, face_locations)
+        face_locations = faces.face_locations(img_rgb)
+        face_encodings = faces.face_encodings(img_rgb, face_locations)
         return face_locations, face_encodings
     except Exception:
         if strict:
@@ -350,62 +332,59 @@ def extract_faces_and_embeddings(img_bgr, *, strict=False):
 
 def search_similar_faces(ref_embedding, db_embeddings, feedbacks=None, tolerance=0.55):
     """
-    Performs vectorized similarity search using Euclidean Distance with online feedback learning.
+    Finds the faces that match the reference, learning from the user's answers.
     ref_embedding: numpy array of shape (128,)
     db_embeddings: list of dicts with keys: 'embedding_id', 'file_id', 'embedding', 'absolute_path', 'file_name', 'category_label', 'thumbnail_blob'
     feedbacks: dict mapping target_embedding_id (int) -> is_match (1 for 👍, 0 for 👎)
     tolerance: maximum distance threshold
-    
+
+    Confirmed faces join the reference as examples of the person. Rejected faces are
+    never shown, and neither is any face closer to a rejected face than to the person
+    (see engine/face_learning.py).
+
     Returns: list of matched dict records sorted by confidence (closest distance first).
     """
     if not db_embeddings or ref_embedding is None:
         return []
-        
-    if feedbacks is None:
-        feedbacks = {}
-
-    # Multi-Reference Template Expansion:
-    # Include the original reference + any verified positive face embeddings
-    templates = [ref_embedding]
-    for item in db_embeddings:
-        emb_id = item.get("embedding_id")
-        if emb_id in feedbacks and feedbacks[emb_id] == 1:
-            templates.append(item["embedding"])
-
-    # Stack templates into (M, 128)
-    templates_matrix = np.vstack(templates)
-    
-    # Stack stored embeddings into (N, 128)
-    embeddings_matrix = np.vstack([item["embedding"] for item in db_embeddings])
-    
-    # Keep working memory bounded even with many saved positive templates.
-    min_distances = np.full(len(embeddings_matrix), np.inf)
-    for start in range(0, len(embeddings_matrix), 512):
-        stop = start + 512
-        batch = embeddings_matrix[start:stop]
-        nearest = min_distances[start:stop]
-        for offset in range(0, len(templates_matrix), 32):
-            templates_batch = templates_matrix[offset:offset + 32]
-            diff = batch[:, np.newaxis, :] - templates_batch[np.newaxis, :, :]
-            distances = np.linalg.norm(diff, axis=2)
-            np.minimum(nearest, np.min(distances, axis=1), out=nearest)
+    feedbacks = feedbacks or {}
+    distances, hidden = score_faces(ref_embedding, db_embeddings, feedbacks)
 
     matches = []
-    for i, distance in enumerate(min_distances):
-        item = db_embeddings[i].copy()
-        emb_id = item.get("embedding_id")
-        
-        # Blacklist exclusion: If user marked as not-a-match (👎), omit entirely
-        if emb_id in feedbacks and feedbacks[emb_id] == 0:
+    for i, distance in enumerate(distances):
+        answer = feedbacks.get(db_embeddings[i].get("embedding_id"))
+        if answer == 0 or (hidden[i] and answer != 1):
             continue
-            
-        is_explicit_positive = (emb_id in feedbacks and feedbacks[emb_id] == 1)
-        
-        if distance <= tolerance or is_explicit_positive:
+        if distance <= tolerance or answer == 1:
+            item = db_embeddings[i].copy()
             item["distance"] = float(distance)
             item["confidence"] = float(max(0.0, 1.0 - distance))
+            item["answer"] = answer  # 1 when the user confirmed this face
             item.pop("embedding", None)
             matches.append(item)
-            
+
     matches.sort(key=lambda x: x["distance"])
     return matches
+
+
+# A face found again in the same photo has a near-identical encoding; anything further is another face.
+SAME_FACE_DISTANCE = 0.15
+
+
+def find_face_box(file_path, embedding, max_edge=1024):
+    """Where a stored face is in its photo, for photos indexed before LIMO kept face boxes.
+
+    Analyses the photo as indexing does and picks the face whose encoding matches the stored one.
+    Returns (top, right, bottom, left) as fractions of the image, or None if the face is not found.
+    Raises OSError or ValueError if the photo cannot be read.
+    """
+    image, _, _ = load_and_downscale_image(file_path, max_edge, strict=True)
+    locations, encodings = extract_faces_and_embeddings(image)
+    if not encodings:
+        return None
+    distances = [float(np.linalg.norm(np.asarray(found) - embedding)) for found in encodings]
+    nearest = int(np.argmin(distances))
+    if distances[nearest] > SAME_FACE_DISTANCE:
+        return None
+    height, width = image.shape[:2]
+    top, right, bottom, left = locations[nearest]
+    return top / height, right / width, bottom / height, left / width

@@ -8,6 +8,8 @@ from struct import error as StructError
 from PIL import Image
 from PIL.ExifTags import Base, GPS, IFD
 
+from limo_project.engine.image_io import open_image
+
 METADATA_ERRORS = (OSError, ValueError, TypeError, SyntaxError, EOFError, StructError, Image.DecompressionBombError)
 
 
@@ -64,9 +66,11 @@ def _capture_time(value, offset):
 
 def read_capture_month(path):
     try:
-        with Image.open(path) as image:
+        with open_image(path) as image:
             exif = image.getexif()
             value = exif.get_ifd(IFD.Exif).get(Base.DateTimeOriginal) or exif.get(Base.DateTimeOriginal)
+            if not value and "raw" in image.info:
+                value = exif.get(Base.DateTime)  # LibRaw records the capture time here
     except OSError:
         return None
     except METADATA_ERRORS:
@@ -80,10 +84,12 @@ def read_capture_month(path):
 
 def read_photo_info(path):
     try:
-        with Image.open(path) as image:
+        with open_image(path) as image:
+            raw = image.info.get("raw")
+            width, height = (raw.width, raw.height) if raw else image.size
             fields = (
-                ("File type", image.format or ""),
-                ("Dimensions", f"{image.width:,} x {image.height:,} px"),
+                ("File type", f"{raw.format} (RAW)" if raw else image.format or ""),
+                ("Dimensions", f"{width:,} x {height:,} px"),
             )
             try:
                 exif = image.getexif()
@@ -94,7 +100,8 @@ def read_photo_info(path):
     except METADATA_ERRORS:
         return PhotoInfo(note="Photo information could not be read.")
 
-    capture = _capture_time(tags.get(Base.DateTimeOriginal), tags.get(Base.OffsetTimeOriginal))
+    taken = tags.get(Base.DateTimeOriginal) or (tags.get(Base.DateTime) if raw else None)
+    capture = _capture_time(taken, tags.get(Base.OffsetTimeOriginal))
     aperture = _positive(tags.get(Base.FNumber))
     focal_length = _positive(tags.get(Base.FocalLength))
     iso = _positive(tags.get(Base.ISOSpeedRatings) or tags.get(Base.ISOSpeed))
@@ -134,7 +141,7 @@ def _coordinate(values, reference, positive, negative, limit):
 def read_photo_location(path):
     """Read the GPS directory only when the location is explicitly requested."""
     try:
-        with Image.open(path) as image:
+        with open_image(path) as image:
             gps = image.getexif().get_ifd(IFD.GPSInfo)
     except METADATA_ERRORS:
         return None

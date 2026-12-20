@@ -1,0 +1,13 @@
+# Release environment for Windows x64, Python 3.12
+-r requirements.txt
+pyinstaller==6.21.0
+altgraph==0.17.5
+packaging==26.2
+pefile==2024.8.26
+pyinstaller-hooks-contrib==2026.6
+pywin32-ctypes==0.2.3
+pycparser==3.0
+colorama==0.4.6
+iniconfig==2.3.0
+pluggy==1.6.0
+Pygments==2.20.0
