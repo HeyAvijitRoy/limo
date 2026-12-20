@@ -1,6 +1,6 @@
 # Changelog
 
-Notable changes to LIMO are recorded here. Version dates follow the Git tags.
+Every notable change to LIMO, newest first. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/). Version dates follow the Git tags; downloads for each version are on [GitHub Releases](https://github.com/HeyAvijitRoy/limo/releases).
 
 ## [Unreleased]
 
@@ -10,20 +10,31 @@ There is no 1.6.0: its HEIC and TIFF work ships here together with RAW.
 
 ### Added
 
+#### Face search that learns from your answers
+
+Face search used to compare every face with the reference photo and a fixed cut-off. Now each answer you give teaches it about that person, on your PC.
+
+- **Rejected faces count.** A face you reject also hides other photos that look more like it than like the person, so one answer about a lookalike, such as a parent or sibling, clears most of their photos.
+- **Matching tunes itself.** After a few answers, yes and no, LIMO sets **Matching** for that person. A setting you choose is kept, and **Use it** applies the one your answers suggest.
+- **You can see which face a result is about.** Results mark the matched face with a box, so in a group photo it is clear who a 👍 or 👎 refers to. Each photo appears once, marking its best-matching face. Libraries indexed with earlier versions get their boxes in the background as you browse results.
+- **Every result can be answered.** 👍 and 👎 appear on every result, not only uncertain ones: a confident match can still be someone who looks alike.
+- **Wrong face…** When the person is in a photo but LIMO marked someone else, pick the right face from the faces LIMO found. LIMO confirms it and rejects the other in one step.
+- **Review matches** asks about the faces LIMO is least sure of, one at a time, showing each face close up and boxed in its photo, with undo. It first asks again about earlier answers that look like mistakes, such as a 👍 given to the wrong face in a group photo.
+- **Mistakes can be fixed.** A face you confirmed reads **Confirmed by you** instead of a 100% match, with **Wrong face…** and **Undo**. **Forget match answers** in the person menu starts over.
+- **Matching in plain words.** **Match tolerance** is now **Matching**, from Very strict to Very relaxed, with the number in its tooltip.
+
+#### RAW, HEIC and TIFF photos
+
 - Index and view camera RAW files: DNG, CR2, CR3, NEF, NRW, ARW, RAF, ORF, RW2, PEF and SRW. LIMO reads the JPEG preview the camera embeds in each RAW file, so a RAW photo indexes as fast as a JPEG; RAW files whose preview is too small to find faces in are developed at half size instead. Photo Info shows the RAW format, its full dimensions and the camera details.
 - Index and view iPhone HEIC and HEIF photos, Canon HIF photos, and TIFF scans, including 16-bit grayscale scans, which no longer show as plain white.
 - HEIC, TIFF and RAW photos work everywhere JPEGs do: the viewer, Compare, Photo Info, Browse Disk, duplicate review, and as the reference photo in Face search.
-- Face search learns from your answers. A rejected face also hides other photos that look more like it than like the person. After a few answers, yes and no, LIMO tunes matching for that person itself; a setting you choose is kept, and **Use it** applies the suggested one.
-- Face-search results mark the matched face with a box, so in a group photo it is clear which person a result, and your 👍 or 👎, is about. Libraries indexed with earlier versions get their boxes in the background as you browse results.
-- Every face-search result has 👍 and 👎, and **Wrong face…**: when the person is in a photo but LIMO marked someone else, pick the right face and LIMO learns both at once.
-- Each photo appears once in face-search results, marking its best-matching face.
-- A face you confirmed reads **Confirmed by you** instead of a 100% match, with **Wrong face…** and **Undo** to fix a wrong answer.
-- **Review matches** first asks again about earlier answers that look like mistakes, such as a 👍 given to the wrong face in a group photo, then about the faces LIMO is least sure of, one at a time, showing each face close up and boxed in its photo, with undo. **Forget match answers** in the person menu clears them.
+
+#### Licenses
+
 - **Help → About → Third-party licenses** lists the open-source components in LIMO, with their license texts.
 
 ### Changed
 
-- **Match tolerance** is now **Matching**, described in words from Very strict to Very relaxed, with the number in its tooltip.
 - About 77 MB less memory in the app and in each indexing process: LIMO now loads only the face models it uses. Face results are unchanged.
 - The Windows download is smaller: it no longer carries OpenCV's video library or unused face models.
 - Duplicate review uses less memory on large PNG, WebP, TIFF and HEIC photos: they are shrunk before they are compared, as JPEGs already were.
