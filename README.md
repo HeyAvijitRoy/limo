@@ -36,7 +36,11 @@
 - **Windows filename support.** Browse and index photos in paths with spaces, accented characters, and other Unicode text.
 - **Local processing.** Indexing, face comparisons, category suggestions, and metadata reads happen on your PC. [Privacy and local storage](https://avijitroy.com/limo/privacy/).
 
-## What's new in 1.7
+## Latest release 1.7.1
+
+**Review matches** now prevents you from saving feedback for a different face when an edited or replaced photo no longer contains the indexed face. If LIMO asks you to skip the photo, scan its folder again to refresh the index. [1.7.1 release notes](https://github.com/HeyAvijitRoy/limo/releases/tag/v1.7.1)
+
+### Highlights from 1.7.0
 
 - **Camera RAW, iPhone HEIC and TIFF.** Index, search and view DNG, CR2, CR3, NEF, ARW, RAF, ORF, RW2 and more, HEIC and HEIF, and TIFF scans.
 - **Face search that learns from your answers**, with the matched face marked on every result and **Wrong face…** to pick the right one.
@@ -52,7 +56,7 @@ Every change, version by version, is in the [changelog](CHANGELOG.md). Downloads
 3. Double-click a photo to open the viewer. Press **I** for Photo Info, or open **Face Search** and choose a reference photo to look for matches in the index.
 4. If you close the window with close-to-tray enabled, double-click the tray icon to return. Choose **Quit LIMO** from the tray or Library menu to exit.
 
-If LIMO 1.0.0 lost its index, quit the old app before upgrading and choose the folder again after installation. [Original restart issue](https://github.com/HeyAvijitRoy/limo/issues/1)
+If LIMO is already installed, choose **Help → Check for Updates** to upgrade in place. LIMO verifies the release signature and installer hash before installing an update you approve.
 
 ## Photo workflows
 
@@ -60,8 +64,6 @@ If LIMO 1.0.0 lost its index, quit the old app before upgrading and choose the f
 - **Inspect and compare.** Select a photo and use **Info** beside the gallery controls. Select two photos and choose **Compare** for side-by-side review with optional synchronized zoom and pan.
 - **Group and save views.** Use **Views** to group indexed photos by capture month, filter to favorites, or save the current category, folder, filename filter, and sort. Right-click a photo to mark it as a favorite.
 - **Find duplicates.** Click **Find Duplicates** for byte-identical copies or visually similar candidates in the current folder and its subfolders. Select two rows to compare them. The review leaves the photo files untouched.
-
-Installed copies can use **Help → Check for Updates**. LIMO verifies the release signature and installer hash before installing an approved update.
 
 ## Architecture and technical highlights
 
@@ -134,6 +136,8 @@ Compare fresh and cached scans on the same folder with the production scanner. T
 The [reproducibility guide](research/reproducibility/README.md) covers the benchmark datasets, analysis notebook, and historical run artifacts.
 
 ## Support and license
+
+LIMO's own source code is MIT-licensed. The Windows installer and standalone EXE are distributed under GPLv3 because they include PyQt6. See the [MIT License](LICENSE) and [third-party notices](THIRD-PARTY-NOTICES.md) for details.
 
 For a bug report, include the LIMO version, Windows version, and steps to reproduce it. If you include Scan Report details, remove personal paths first. [GitHub Issues](https://github.com/HeyAvijitRoy/limo/issues)
 
