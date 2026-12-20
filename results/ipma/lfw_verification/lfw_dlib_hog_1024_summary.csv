@@ -1,0 +1,2 @@
+backend,max_edge,mean_accuracy_all_pairs,sd_accuracy_all_pairs,mean_accuracy_detected_pairs,sd_accuracy_detected_pairs,mean_threshold,pairs_missing_detection,threshold_all_pairs,accuracy_detected_at_0.5,accuracy_detected_at_0.55,accuracy_detected_at_0.6
+dlib_hog,1024,0.9824999999999999,0.006678230711206271,0.9905841296017159,0.0033915989879081637,0.6230785012362341,49,0.623091904868252,0.8991766089732818,0.9621912283649807,0.9885733490169719

@@ -1,0 +1,2 @@
+backend,max_edge,mean_accuracy_all_pairs,sd_accuracy_all_pairs,mean_accuracy_detected_pairs,sd_accuracy_detected_pairs,mean_threshold,pairs_missing_detection,threshold_all_pairs,accuracy_detected_at_0.5,accuracy_detected_at_0.55,accuracy_detected_at_0.6
+dlib_cnn,1024,0.9908333333333333,0.0037060177955906587,0.9908333333333333,0.0037060177955906587,0.6198316708758982,0,0.6198310370733162,0.8971666666666667,0.9626666666666667,0.9873333333333333

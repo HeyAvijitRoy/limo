@@ -1,0 +1,7 @@
+{
+  "note": "different-person pairs with neither face from g01, g02 or g03 (the three most frequent people)",
+  "pairs": 24091,
+  "false_match_rate_at_0.55": 0.04063758249968868,
+  "pairs_among_top3": 125420,
+  "false_match_rate_among_top3": 0.8637777069047998
+}

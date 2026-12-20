@@ -1,0 +1,2 @@
+backend,max_edge,mean_accuracy_all_pairs,sd_accuracy_all_pairs,mean_accuracy_detected_pairs,sd_accuracy_detected_pairs,mean_threshold,pairs_missing_detection,threshold_all_pairs,accuracy_detected_at_0.5,accuracy_detected_at_0.55,accuracy_detected_at_0.6
+sface,1024,0.9695,0.01455195035929064,0.9941766895509998,0.0035705936026940036,1.1690709775536816,149,1.1749194969072785,0.506409160827209,0.5129037771321142,0.5276021192958469
