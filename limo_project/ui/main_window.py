@@ -77,6 +77,9 @@ def same_gallery_row(old, new):
     return old == new
 
 
+SUPPORT_URL = "https://avijitroy.com/limo/#support"
+
+
 def plural(count, word):
     return f"{count} {word}{'' if count == 1 else 's'}"
 
@@ -1162,7 +1165,7 @@ class MainWindow(QMainWindow):
         self.scan_action.triggered.connect(lambda: self.start_indexing())
         self.report_action = library_menu.addAction("Scan Report...")
         self.report_action.triggered.connect(self.show_scan_report)
-        library_menu.addAction("Review Duplicates…", self.review_duplicates)
+        library_menu.addAction("Find Duplicates…", self.review_duplicates)
         library_menu.addSeparator()
         settings_action = library_menu.addAction("Settings...")
         settings_action.setShortcut("Ctrl+,")
@@ -1186,6 +1189,18 @@ class MainWindow(QMainWindow):
         about_action = QAction("About LIMO...", self)
         about_action.triggered.connect(self.show_about_dialog)
         help_menu.addAction(about_action)
+
+        # Support sits in the menu bar itself, apart from Help, which is for using LIMO
+        self.support_button = QPushButton("♥ Support LIMO", menubar)
+        self.support_button.setObjectName("SupportButton")
+        self.support_button.setFlat(True)
+        self.support_button.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.support_button.setToolTip("LIMO is free and ad-free. Opens the support page in your browser.")
+        self.support_button.setStyleSheet(
+            "QPushButton#SupportButton { color: #fd79a8; font-weight: bold; padding: 3px 12px; margin: 3px 6px; border: none; background: transparent; }"
+            "QPushButton#SupportButton:hover { color: #ffffff; background-color: #3a2a3a; border-radius: 4px; }")
+        self.support_button.clicked.connect(lambda: QDesktopServices.openUrl(QUrl(SUPPORT_URL)))
+        menubar.setCornerWidget(self.support_button, Qt.Corner.TopRightCorner)
 
     def init_ui(self):
         central_widget = QWidget(self)
@@ -1218,6 +1233,11 @@ class MainWindow(QMainWindow):
         self.scan_now_button.setObjectName("PrimaryButton")
         self.scan_now_button.clicked.connect(lambda: self.start_indexing())
         header.addWidget(self.scan_now_button)
+        self.find_duplicates_button = QPushButton("Find Duplicates")
+        self.find_duplicates_button.setToolTip("Find copies and look-alike photos in the current folder. "
+                                               "LIMO only lists them; it never changes or deletes your photos.")
+        self.find_duplicates_button.clicked.connect(self.review_duplicates)
+        header.addWidget(self.find_duplicates_button)
         settings = QPushButton("Settings")
         settings.clicked.connect(self.show_settings)
         header.addWidget(settings)
@@ -1968,7 +1988,7 @@ class MainWindow(QMainWindow):
         if folder and os.path.isdir(folder):
             DuplicateReview(self, folder).exec()
         else:
-            QMessageBox.information(self, "Review Duplicates", "Choose an available library folder first.")
+            QMessageBox.information(self, "Find Duplicates", "Choose an available library folder first.")
 
     def show_about_dialog(self):
         dialog = AboutDialog(self)
