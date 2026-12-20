@@ -59,6 +59,22 @@ def get_icon_path():
 logger = logging.getLogger(__name__)
 
 
+def gallery_row_key(item):
+    """What a gallery row shows, so a reload can keep the tiles and thumbnails of unchanged rows."""
+    if item is None:
+        return ("up",)
+    if isinstance(item, dict):
+        return ("photo", item.get("file_id") or item.get("absolute_path"), item.get("embedding_id"))
+    return ("group", item)  # a folder or month and its count
+
+
+def same_gallery_row(old, new):
+    if isinstance(old, dict) and isinstance(new, dict):
+        return ({key: value for key, value in old.items() if key != "thumbnail_blob"}
+                == {key: value for key, value in new.items() if key != "thumbnail_blob"})
+    return old == new
+
+
 def plural(count, word):
     return f"{count} {word}{'' if count == 1 else 's'}"
 
@@ -2346,18 +2362,51 @@ class MainWindow(QMainWindow):
 
         scroll = self.scroll_area.verticalScrollBar().value() if self.gallery_query_preserve else 0
         self.gallery_row_height = (247 if reference and not page.folder_view else 222) + self.gallery_tile_width - 160
-        self.set_gallery_rows([None, *page.items] if show_up else page.items)
+        self.set_gallery_rows([None, *page.items] if show_up else page.items, keep=self.gallery_query_preserve)
         self.empty_label.setVisible(show_empty)
         self.scroll_area.setVisible(not show_empty)
         self.update_gallery_height()
         self.scroll_area.verticalScrollBar().setValue(scroll)
         self.schedule_viewport_update()
 
-    def set_gallery_rows(self, rows):
-        self.clear_grid()
+    def set_gallery_rows(self, rows, *, keep=False):
+        """Show new gallery rows. With keep, unchanged rows keep their tiles and thumbnails.
+
+        Keeping matters while a scan runs: the library reloads about once a second, and rebuilding
+        every tile and reloading every thumbnail each time made scrolling stutter.
+        """
+        old_rows, old_tiles, old_cache = self.gallery_rows, dict(self.gallery_tiles), list(self.thumbnail_cache.items())
+        self.gallery_tiles.clear()
+        self.thumbnail_cache.clear()
+        positions = {}
+        if keep:
+            for index, item in enumerate(rows):
+                positions.setdefault(gallery_row_key(item), index)
+
+        def new_index(old_index):
+            if not keep or old_index >= len(old_rows):
+                return None
+            index = positions.get(gallery_row_key(old_rows[old_index]))
+            return index if index is not None and same_gallery_row(old_rows[old_index], rows[index]) else None
+
+        def current(tile):  # state a tile shows that is not part of its row
+            return not isinstance(tile, ImageTile) or (
+                tile.favorite == (tile.file_path in self.favorite_paths)
+                and tile.is_selected == (tile.file_path in self.selected_files))
+
+        for old_index, tile in old_tiles.items():
+            index = new_index(old_index)
+            if index is not None and index not in self.gallery_tiles and current(tile):
+                self.gallery_tiles[index] = tile
+            else:
+                tile.hide()
+                tile.deleteLater()
+        for old_index, thumbnail in old_cache:
+            index = new_index(old_index)
+            if index is not None:
+                self.thumbnail_cache[index] = thumbnail
         self.gallery_rows = rows
         self.thumbnail_generation += 1
-        self.thumbnail_cache.clear()
         if self.thumbnail_thread is not None:
             self.thumbnail_thread.requestInterruption()
         if self.face_box_thread is not None:

@@ -208,3 +208,37 @@ def test_bottom_status_controls_and_window_layout_are_persistent(tmp_path, monke
     finally:
         reopened.close()
         wait_for(app, lambda: not reopened.isVisible())
+
+
+def test_a_background_reload_keeps_unchanged_tiles_and_thumbnails(tmp_path, monkeypatch):
+    # while a scan runs the library reloads about once a second; rebuilding every tile made scrolling stutter
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    app = QApplication.instance() or QApplication([])
+    window = MainWindow(tmp_path / "gallery.db")
+    window.show()
+    try:
+        rows = [{"file_id": n, "absolute_path": str(tmp_path / f"{n}.jpg"), "file_name": f"{n}.jpg",
+                 "category_label": "Portrait", "thumbnail_blob": None} for n in range(30)]
+        window.set_gallery_rows([dict(row) for row in rows])
+        window.update_gallery_height()
+        window.scroll_area.show()
+        window.schedule_viewport_update()
+        wait_for(app, lambda: bool(window.gallery_tiles))
+        tiles = dict(window.gallery_tiles)
+        window.thumbnail_cache[0] = b"zero"
+        window.thumbnail_cache[1] = b"one"
+
+        reloaded = [dict(row) for row in rows]
+        reloaded[1]["category_label"] = "Group"  # this photo changed
+        reloaded.insert(0, {"file_id": 99, "absolute_path": str(tmp_path / "new.jpg"), "file_name": "new.jpg",
+                            "category_label": "Portrait", "thumbnail_blob": None})  # a new photo moves the rest
+        window.set_gallery_rows(reloaded, keep=True)
+        assert window.gallery_tiles[1] is tiles[0]  # same photo, one place later
+        assert 2 not in window.gallery_tiles  # the changed photo gets a new tile
+        assert window.thumbnail_cache.get(1) == b"zero" and 2 not in window.thumbnail_cache
+
+        window.set_gallery_rows([dict(row) for row in reloaded])  # a new search starts fresh
+        assert not window.gallery_tiles and not window.thumbnail_cache
+    finally:
+        window.close()
+        wait_for(app, lambda: not window.isVisible())
