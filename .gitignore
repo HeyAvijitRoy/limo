@@ -67,3 +67,5 @@ research/**/*checklist*
 
 # Local benchmark metadata may contain machine-specific paths and hardware info.
 results/**/run_metadata*.json
+# Face encodings extracted from the evaluation datasets are biometric templates; they are not distributed.
+results/ipma/faces/
