@@ -1,7 +1,7 @@
 ; limo.iss
 ; Inno Setup Compiler Script for LIMO
 
-#define LimoVersion "1.7.1"
+#define LimoVersion "1.7.2"
 
 [Setup]
 AppId={{D1C083BE-2D12-4AB5-AA04-170BF1AE1CFD}
@@ -14,7 +14,7 @@ AppSupportURL=https://limo.avijitroy.com
 AppUpdatesURL=https://limo.avijitroy.com
 DefaultDirName={autopf}\LIMO
 DefaultGroupName=LIMO
-LicenseFile=license.txt
+InfoBeforeFile=setup-notice.txt
 OutputDir=.
 OutputBaseFilename=LIMO_Setup-{#LimoVersion}
 Compression=lzma
@@ -36,6 +36,7 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 Source: "LIMO-{#LimoVersion}.exe"; DestDir: "{app}"; DestName: "LIMO.exe"; Flags: ignoreversion
 Source: "logo.ico"; DestDir: "{app}"; Flags: ignoreversion
 ; build_windows.ps1 stages the notices and license texts next to this script
+Source: "LICENSE.txt"; DestDir: "{app}"; Flags: ignoreversion
 Source: "THIRD-PARTY-NOTICES.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "licenses\*"; DestDir: "{app}\licenses"; Flags: ignoreversion recursesubdirs createallsubdirs
 

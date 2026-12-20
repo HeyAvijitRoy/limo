@@ -32,10 +32,11 @@ try {
 
     $exeName = "LIMO-$version.exe"
     $setupName = "LIMO_Setup-$version.exe"
-    foreach ($asset in @('limo.iss', 'license.txt', 'logo.ico', 'wizard.bmp', 'wizard_small.bmp')) {
+    foreach ($asset in @('limo.iss', 'setup-notice.txt', 'logo.ico', 'wizard.bmp', 'wizard_small.bmp')) {
         Copy-Item -LiteralPath "installer/$asset" -Destination $stage.FullName -Force
     }
     Copy-Item -LiteralPath (Join-Path $dist $exeName) -Destination $stage.FullName -Force
+    Copy-Item -LiteralPath 'LICENSE' -Destination (Join-Path $stage.FullName 'LICENSE.txt') -Force
     Copy-Item -LiteralPath 'THIRD-PARTY-NOTICES.md' -Destination $stage.FullName -Force
     $stagedLicenses = Join-Path $stage.FullName 'licenses'
     if (Test-Path -LiteralPath $stagedLicenses) { Remove-Item -LiteralPath $stagedLicenses -Recurse -Force }
