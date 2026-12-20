@@ -33,6 +33,21 @@ class LibraryFilters:
     month: str | None = None
 
 
+def one_match_per_photo(matches):
+    """Keep each photo once, with its best face: a face the user confirmed, otherwise the closest.
+
+    Results are per face, so a photo with two faces like the person (a mother and her son) showed
+    twice, each tile marking a different face.
+    """
+    best = {}
+    for item in matches:
+        key = item.get("file_id", item.get("absolute_path"))
+        rank = (item.get("answer") != 1, item["distance"])
+        if key not in best or rank < best[key][0]:
+            best[key] = (rank, item)
+    return sorted((item for _, item in best.values()), key=lambda item: (item.get("answer") != 1, item["distance"]))
+
+
 def get_gallery_page(db, category, folder_view, folder, order, page, reference, reference_path, tolerance,
                      filename="", disk_directory=None, filters=LibraryFilters(), *, cancelled=lambda: False,
                      month_progress=lambda *_: None):
@@ -53,6 +68,7 @@ def get_gallery_page(db, category, folder_view, folder, order, page, reference, 
             embeddings = db.get_all_embeddings(include_thumbnails=False)
             feedback = db.get_feedback_for_reference(reference_path)
             matches = search_similar_faces(reference, embeddings, feedback, tolerance)
+            matches = one_match_per_photo(matches)
             if filename:
                 matches = [item for item in matches if filename.casefold() in item["file_name"].casefold()]
             if category.lower() != "all":
