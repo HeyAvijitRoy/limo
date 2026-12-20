@@ -7,8 +7,8 @@
 <p align="center">Free, open-source photo organizer and offline face search for Windows.</p>
 
 <p align="center">
-  <a href="https://github.com/HeyAvijitRoy/limo/releases/download/v1.5.0/LIMO_Setup-1.5.0.exe"><img alt="Windows installer, version 1.5.0" src="https://img.shields.io/badge/Windows%20installer-1.5.0-15599B?style=for-the-badge"></a>
-  <a href="https://github.com/HeyAvijitRoy/limo/releases/download/v1.5.0/LIMO-1.5.0.exe"><img alt="Standalone EXE" src="https://img.shields.io/badge/Standalone%20EXE-15599B?style=for-the-badge"></a>
+  <a href="https://github.com/HeyAvijitRoy/limo/releases/download/v1.7.0/LIMO_Setup-1.7.0.exe"><img alt="Windows installer, version 1.7.0" src="https://img.shields.io/badge/Windows%20installer-1.7.0-15599B?style=for-the-badge"></a>
+  <a href="https://github.com/HeyAvijitRoy/limo/releases/download/v1.7.0/LIMO-1.7.0.exe"><img alt="Standalone EXE" src="https://img.shields.io/badge/Standalone%20EXE-15599B?style=for-the-badge"></a>
 </p>
 
 <p align="center">
@@ -26,7 +26,7 @@
 
 - **Browse while indexing.** Open photos and subfolders immediately in **Browse Disk**. In the indexed views, use **Library** for a flat gallery or **Folders** for folder-by-folder navigation.
 - **Offline face search.** Drop in a reference photo and move **Matching** between strict and relaxed to control which likely matches appear. [Read the face-search guide](https://avijitroy.com/limo/face-search/).
-- **Refine matches with feedback.** Confirm a match to add another example for that reference, or reject it to remove it from those results. The gallery keeps your scroll position when feedback refreshes the results.
+- **Face search that learns from your answers.** Confirm or reject any result, or choose **Wrong face…** when LIMO marked someone else in a photo. Rejected faces hide their lookalikes, matching tunes itself for each person, and **Review matches** asks about the faces LIMO is least sure of. [How it works](https://avijitroy.com/limo/face-search/#faq).
 - **Automatic categories.** LIMO suggests Portrait, Couple, Group, Landscape, and Documents categories. Select multiple photos to change their category together, and LIMO can apply saved corrections to similar photos. Selected tiles stay highlighted while you work.
 - **Persistent library and resumable scans.** The selected folder, index, and feedback survive restarts. Scans reuse completed work, skip unchanged files, and preserve saved results if a drive is unavailable.
 - **Continuous scrolling.** Thumbnails load on demand as you move through folders and face-search results. New photos can appear in the gallery while face analysis is still running.
@@ -36,9 +36,17 @@
 - **Windows filename support.** Browse and index photos in paths with spaces, accented characters, and other Unicode text.
 - **Local processing.** Indexing, face comparisons, category suggestions, and metadata reads happen on your PC. [Privacy and local storage](https://avijitroy.com/limo/privacy/).
 
+## What's new in 1.7
+
+- **Camera RAW, iPhone HEIC and TIFF.** Index, search and view DNG, CR2, CR3, NEF, ARW, RAF, ORF, RW2 and more, HEIC and HEIF, and TIFF scans.
+- **Face search that learns from your answers**, with the matched face marked on every result and **Wrong face…** to pick the right one.
+- **Lighter and smoother.** About 77 MB less memory per process, a 40% smaller download, and smooth scrolling while LIMO scans.
+
+Every change, version by version, is in the [changelog](CHANGELOG.md). Downloads and notes for each release are on [GitHub Releases](https://github.com/HeyAvijitRoy/limo/releases).
+
 ## Getting started
 
-1. Run the Windows installer or open the standalone EXE on 64-bit Windows. [SHA-256 checksums](https://github.com/HeyAvijitRoy/limo/releases/download/v1.5.0/SHA256SUMS.txt)
+1. Run the Windows installer or open the standalone EXE on 64-bit Windows. [SHA-256 checksums](https://github.com/HeyAvijitRoy/limo/releases/download/v1.7.0/SHA256SUMS.txt)
 2. Select **Choose Folder**. LIMO opens **Browse Disk** and starts indexing JPEG, PNG, BMP, WebP, TIFF, HEIC and camera RAW photos (DNG, CR2, CR3, NEF, ARW, RAF, ORF, RW2 and more).
 3. Double-click a photo to open the viewer. Press **I** for Photo Info, or open **Face Search** and choose a reference photo to look for matches in the index.
 4. If you close the window with close-to-tray enabled, double-click the tray icon to return. Choose **Quit LIMO** from the tray or Library menu to exit.
