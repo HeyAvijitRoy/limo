@@ -31,7 +31,7 @@ from limo_project.ui.duplicate_review import DuplicateReview
 from limo_project.ui.photo_viewer import PhotoViewer
 from limo_project.ui.people import choose_face, face_previews
 from limo_project.ui.face_review import FaceReviewDialog
-from limo_project.engine.face_learning import DEFAULT_TOLERANCE, learned_tolerance, review_candidates
+from limo_project.engine.face_learning import DEFAULT_TOLERANCE, doubtful_answers, learned_tolerance, review_candidates
 from limo_project.ui.photo_compare import PhotoCompare
 from limo_project.ui.photo_info_panel import PhotoInfoPanel
 from limo_project.ui.updates import UpdateController
@@ -659,13 +659,15 @@ class AboutDialog(QDialog):
 class ImageTile(QWidget):
     doubleClicked = pyqtSignal(str)
     feedbackClicked = pyqtSignal(str, int, int) # file_path, embedding_id, is_match
+    answerCleared = pyqtSignal(str, int)        # file_path, embedding_id
     categoryChanged = pyqtSignal(str, str)      # file_path, new_category
     selectionChanged = pyqtSignal(str, bool)     # file_path, is_selected
     rightClicked = pyqtSignal(str)              # file_path
     favoriteClicked = pyqtSignal(str, bool)
 
     def __init__(self, file_path, name, category, thumbnail_blob, distance=None, embedding_id=None,
-                 is_selected=False, parent=None, *, disk_only=False, width=160, favorite=False, face_box=None):
+                 is_selected=False, parent=None, *, disk_only=False, width=160, favorite=False, face_box=None,
+                 answer=None):
         super().__init__(parent)
         self.file_path = file_path
         self.embedding_id = embedding_id
@@ -676,7 +678,8 @@ class ImageTile(QWidget):
         self.favorite = favorite
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
         
-        self.has_feedback = (distance is not None and distance > 0.40 and embedding_id is not None)
+        self.answer = answer  # 1 when the user confirmed this face
+        self.has_feedback = (distance is not None and embedding_id is not None and (answer == 1 or distance > 0.40))
 
         self.setFixedWidth(width)
         extra = width - 160
@@ -716,7 +719,29 @@ class ImageTile(QWidget):
         layout.addWidget(self.name_label)
         layout.addWidget(self.cat_label)
 
-        if distance is not None:
+        if distance is not None and answer == 1:
+            # A confirmed face would read "Match: 100%"; say what it is, and let a wrong answer be fixed
+            self.dist_label = QLabel("✓ Confirmed by you", self)
+            self.dist_label.setToolTip("You said this face is the person. If that was the wrong face, "
+                                       "choose Not them, or Undo to forget the answer.")
+            self.dist_label.setStyleSheet("color: #00b894; font-size: 11px; font-weight: bold;")
+            layout.addWidget(self.dist_label)
+            answer_row = QHBoxLayout()
+            answer_row.setContentsMargins(0, 2, 0, 2)
+            answer_row.setSpacing(4)
+            for text, tip, action in (
+                    ("Not them", "This face is not the person", lambda: self.feedbackClicked.emit(
+                        self.file_path, self.embedding_id, 0)),
+                    ("Undo", "Forget my answer about this face", lambda: self.answerCleared.emit(
+                        self.file_path, self.embedding_id))):
+                button = QPushButton(text, self)
+                button.setToolTip(tip)
+                button.setStyleSheet("QPushButton { font-size: 10px; padding: 0px 6px; min-height: 18px; max-height: 18px; }")
+                button.clicked.connect(action)
+                answer_row.addWidget(button)
+            answer_row.addStretch()
+            layout.addLayout(answer_row)
+        elif distance is not None:
             confidence = int((1.0 - distance) * 100)
             self.dist_label = QLabel(f"Match: {confidence}%", self)
             self.dist_label.setStyleSheet("color: #00b894; font-size: 11px; font-weight: bold;")
@@ -2240,9 +2265,13 @@ class MainWindow(QMainWindow):
             return
         QGuiApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
         try:
-            candidates = review_candidates(
-                self.ref_embedding, self.db.get_all_embeddings(include_thumbnails=False),
-                self.db.get_feedback_for_reference(self.ref_file_path), self.slider_tolerance.value() / 100.0)
+            feedback = self.db.get_feedback_for_reference(self.ref_file_path)
+            tolerance = self.slider_tolerance.value() / 100.0
+            # earlier answers that look like mistakes come first, then the most uncertain matches
+            candidates = doubtful_answers(
+                self.ref_embedding, self.db.get_answered_faces(self.ref_file_path), feedback, tolerance)[:10]
+            candidates += review_candidates(
+                self.ref_embedding, self.db.get_all_embeddings(include_thumbnails=False), feedback, tolerance)
         finally:
             QGuiApplication.restoreOverrideCursor()
         if not candidates:
@@ -2250,9 +2279,13 @@ class MainWindow(QMainWindow):
                                     "LIMO is fairly sure about every match at this setting. Nothing to ask right now.")
             return
         reference = self.ref_file_path
-        dialog = FaceReviewDialog(
-            self.ref_preview, candidates, self.record_face_answer,
-            lambda embedding_id: self.db.remove_face_feedback(reference, embedding_id), self)
+        def take_back(embedding_id, previous):
+            if previous is None:
+                self.db.remove_face_feedback(reference, embedding_id)
+            else:
+                self.db.add_face_feedback(reference, embedding_id, previous)
+
+        dialog = FaceReviewDialog(self.ref_preview, candidates, self.record_face_answer, take_back, self)
         dialog.exec()
         if dialog.history:
             self.apply_learned_tolerance()
@@ -2487,6 +2520,16 @@ class MainWindow(QMainWindow):
         self.update_gallery_selection()
         self.request_gallery(preserve_scroll=True)
 
+    def on_answer_cleared(self, file_path, embedding_id):
+        if not self.ref_file_path:
+            return
+        self.db.remove_face_feedback(self.ref_file_path, embedding_id)
+        self.apply_learned_tolerance()
+        self.status_label.setText("Answer forgotten. The search no longer uses it.")
+        self.selected_files.clear()
+        self.update_gallery_selection()
+        self.request_gallery(preserve_scroll=True)
+
     def on_category_changed_manually(self, file_path, new_category):
         targets = list(self.selected_files)
         if not targets or file_path not in self.selected_files:
@@ -2670,7 +2713,7 @@ class MainWindow(QMainWindow):
             distance=item.get("distance"), embedding_id=item.get("embedding_id"),
             is_selected=path in self.selected_files, parent=self.grid_widget, disk_only=self.gallery_disk_view,
             width=self.gallery_tile_width, favorite=path in self.favorite_paths,
-            face_box=item.get("face_box") or None,
+            face_box=item.get("face_box") or None, answer=item.get("answer"),
         )
         if index not in self.thumbnail_cache:
             tile.img_label.setText("Loading preview...")
@@ -2680,5 +2723,6 @@ class MainWindow(QMainWindow):
         tile.favoriteClicked.connect(self.change_favorite)
         if not self.gallery_disk_view:
             tile.feedbackClicked.connect(self.on_feedback_received)
+            tile.answerCleared.connect(self.on_answer_cleared)
             tile.categoryChanged.connect(self.on_category_changed_manually)
         return tile

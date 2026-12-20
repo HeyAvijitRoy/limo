@@ -73,12 +73,16 @@ def show_face(label, preview, missing="Face not found\nin this photo"):
 
 
 class FaceReviewDialog(QDialog):
-    """on_answer(embedding_id, is_match) records an answer; on_undo(embedding_id) takes one back."""
+    """on_answer(embedding_id, is_match) records an answer.
+
+    on_undo(embedding_id, previous) takes one back: previous is the earlier answer to restore
+    (for candidates with "earlier", which re-ask about past answers), or None to remove it.
+    """
 
     def __init__(self, reference_preview, candidates, on_answer, on_undo, parent=None,
                  locate=locate_face_preview):
         super().__init__(parent)
-        self.setWindowTitle("Review uncertain matches")
+        self.setWindowTitle("Review matches")
         self.candidates = candidates
         self.on_answer = on_answer
         self.on_undo = on_undo
@@ -126,7 +130,7 @@ class FaceReviewDialog(QDialog):
 
     @property
     def answered(self):
-        return sum(1 for _, embedding_id in self.history if embedding_id is not None)
+        return sum(1 for _, embedding_id, _ in self.history if embedding_id is not None)
 
     def show_current(self):
         self.undo.setEnabled(bool(self.history))
@@ -141,7 +145,13 @@ class FaceReviewDialog(QDialog):
             self.details.setText(f"You answered {self.answered}. LIMO has updated this search with your answers.")
             return
         item = self.candidates[self.index]
-        self.question.setText("Is this the same person?")
+        earlier = item.get("earlier")
+        if earlier == 1:
+            self.question.setText("Earlier you said this is the same person. Is that right?")
+        elif earlier == 0:
+            self.question.setText("Earlier you said this is not them. Is that right?")
+        else:
+            self.question.setText("Is this the same person?")
         QGuiApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
         try:
             preview = self.locate(item["absolute_path"], item["embedding"])
@@ -156,17 +166,18 @@ class FaceReviewDialog(QDialog):
         if self.index >= len(self.candidates):
             return
         embedding_id = None
+        item = self.candidates[self.index]
         if is_match is not None:
-            embedding_id = self.candidates[self.index]["embedding_id"]
+            embedding_id = item["embedding_id"]
             self.on_answer(embedding_id, is_match)
-        self.history.append((self.index, embedding_id))
+        self.history.append((self.index, embedding_id, item.get("earlier")))
         self.index += 1
         self.show_current()
 
     def take_back(self):
         if not self.history:
             return
-        self.index, embedding_id = self.history.pop()
+        self.index, embedding_id, previous = self.history.pop()
         if embedding_id is not None:
-            self.on_undo(embedding_id)
+            self.on_undo(embedding_id, previous)
         self.show_current()

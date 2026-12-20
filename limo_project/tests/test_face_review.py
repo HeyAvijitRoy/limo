@@ -63,7 +63,8 @@ def test_the_review_records_answers_skips_and_undo(app):
     answers, undone, located = [], [], []
     dialog = FaceReviewDialog(None, [candidate(1), candidate(2), candidate(3)],
                               lambda embedding_id, is_match: answers.append((embedding_id, is_match)),
-                              undone.append, locate=lambda path, embedding: located.append(path) or MatchPreview(None, None))
+                              lambda embedding_id, previous: undone.append((embedding_id, previous)),
+                              locate=lambda path, embedding: located.append(path) or MatchPreview(None, None))
     assert located == ["C:/p/1.jpg"]
     assert "1 of 3" in dialog.details.text()
 
@@ -76,10 +77,10 @@ def test_the_review_records_answers_skips_and_undo(app):
     assert "answered 2" in dialog.details.text()
 
     dialog.undo.click()
-    assert undone == [3]
+    assert undone == [(3, None)]  # a new answer is removed
     assert "3 of 3" in dialog.details.text()
     dialog.undo.click()  # the skip: nothing to take back in the library
-    assert undone == [3]
+    assert undone == [(3, None)]
     assert "2 of 3" in dialog.details.text()
 
 
@@ -163,6 +164,7 @@ def test_review_asks_about_borderline_faces_and_saves_the_answers(app, tmp_path,
     class Review:
         def __init__(self, preview, candidates, on_answer, on_undo, parent):
             shown["ids"] = [item["embedding_id"] for item in candidates]
+            shown["undo"] = on_undo
             on_answer(candidates[0]["embedding_id"], 0)
             self.history, self.answered = [(0, candidates[0]["embedding_id"])], 1
 
@@ -192,3 +194,80 @@ def test_matching_is_described_in_words():
 
     assert [matching_word(value) for value in (0.35, 0.48, 0.55, 0.64, 0.70)] == [
         "Very strict", "Strict", "Balanced", "Relaxed", "Very relaxed"]
+
+
+
+def test_the_review_re_asks_earlier_answers_and_undo_restores_them(app):
+    answers, undone = [], []
+    recheck = {**candidate(7), "earlier": 1}
+    dialog = FaceReviewDialog(None, [recheck, candidate(8)], lambda i, m: answers.append((i, m)),
+                              lambda i, previous: undone.append((i, previous)),
+                              locate=lambda path, embedding: MatchPreview(None, None))
+    assert dialog.question.text() == "Earlier you said this is the same person. Is that right?"
+    dialog.no.click()
+    assert answers == [(7, 0)]
+    assert dialog.question.text() == "Is this the same person?"
+    dialog.undo.click()
+    assert undone == [(7, 1)]  # the earlier yes comes back
+
+
+def test_a_confirmed_face_says_so_and_can_be_corrected(app):
+    from limo_project.ui.main_window import ImageTile
+
+    tile = ImageTile("C:/p/a.jpg", "a.jpg", "Couple", None, distance=0.0, embedding_id=5, answer=1)
+    assert tile.dist_label.text() == "✓ Confirmed by you"
+    events = []
+    tile.feedbackClicked.connect(lambda path, embedding_id, is_match: events.append(("answer", embedding_id, is_match)))
+    tile.answerCleared.connect(lambda path, embedding_id: events.append(("undo", embedding_id)))
+    buttons = {button.text(): button for button in tile.findChildren(__import__("PyQt6.QtWidgets", fromlist=["QPushButton"]).QPushButton)}
+    buttons["Not them"].click()
+    buttons["Undo"].click()
+    assert events == [("answer", 5, 0), ("undo", 5)]
+
+    plain = ImageTile("C:/p/b.jpg", "b.jpg", "Couple", None, distance=0.2, embedding_id=6)
+    assert plain.dist_label.text() == "Match: 80%"
+
+
+def test_undo_on_a_tile_forgets_that_answer(app, tmp_path):
+    from limo_project.ui.main_window import MainWindow
+
+    window = MainWindow(tmp_path / "library.db")
+    try:
+        [face] = add_faces(window.db.db_path, tmp_path, [unit(1, 0.7)])
+        window.set_face_reference("reference.jpg", np.zeros(128), b"")
+        window.on_feedback_received("", face, 1)
+        assert window.db.get_feedback_for_reference("reference.jpg") == {face: 1}
+        window.on_answer_cleared("", face)
+        assert window.db.get_feedback_for_reference("reference.jpg") == {}
+    finally:
+        window.close()
+
+
+def test_review_asks_about_a_doubtful_earlier_answer_first(app, tmp_path, monkeypatch):
+    from limo_project.ui import main_window
+
+    shown = {}
+
+    class Review:
+        def __init__(self, preview, candidates, on_answer, on_undo, parent):
+            shown["candidates"] = candidates
+            on_answer(candidates[0]["embedding_id"], 0)  # the earlier yes was the wrong face
+            on_undo(candidates[0]["embedding_id"], candidates[0]["earlier"])  # and undo puts it back
+            self.history, self.answered = [], 0
+
+        def exec(self):
+            return 1
+
+    monkeypatch.setattr(main_window, "FaceReviewDialog", Review)
+    window = main_window.MainWindow(tmp_path / "library.db")
+    try:
+        wrong, borderline = add_faces(window.db.db_path, tmp_path, [unit(1, 0.9), unit(2, 0.57)])
+        window.set_face_reference("reference.jpg", np.zeros(128), b"")
+        window.on_feedback_received("", wrong, 1)  # a yes about a face far from the person
+        window.review_uncertain_matches()
+        first = shown["candidates"][0]
+        assert first["embedding_id"] == wrong and first["earlier"] == 1
+        assert [item["embedding_id"] for item in shown["candidates"][1:]] == [borderline]
+        assert window.db.get_feedback_for_reference("reference.jpg") == {wrong: 1}
+    finally:
+        window.close()
