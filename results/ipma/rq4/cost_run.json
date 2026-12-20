@@ -1,0 +1,13 @@
+{
+  "commit": "d1c82c76c80a1356f822e68ace65f4ea20c637eb",
+  "engine_dirty": false,
+  "python": "3.12.10 (tags/v3.12.10:0cc8128, Apr  8 2025, 12:21:36) [MSC v.1943 64 bit (AMD64)]",
+  "platform": "Windows-11-10.0.26320-SP0",
+  "cpu": "Intel64 Family 6 Model 154 Stepping 3, GenuineIntel",
+  "logical_cpus": 20,
+  "ram_gb": 31.7,
+  "numpy": "2.5.0",
+  "opencv": "4.13.0",
+  "dlib": "20.0.1",
+  "seed": 20261220
+}

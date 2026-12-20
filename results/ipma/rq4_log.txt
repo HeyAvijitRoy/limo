@@ -1,0 +1,49 @@
+== cost 16:01:52
+{"backend": "dlib_hog", "dataset": "gallagher", "photos": 100, "median_wall_ms": 882.4792499945033, "mean_wall_ms": 978.9304200006882, "p90_wall_ms": 1366.2079300149344, "mean_cpu_ms": 949.0625, "peak_wset_mb": 137.99609375, "faces": 168}
+{"backend": "dlib_hog", "dataset": "lfw", "photos": 100, "median_wall_ms": 363.2211499789264, "mean_wall_ms": 398.0233249993762, "p90_wall_ms": 603.8502999639604, "mean_cpu_ms": 374.6875, "peak_wset_mb": 91.69921875, "faces": 112}
+{"backend": "dlib_cnn", "dataset": "gallagher", "photos": 100, "median_wall_ms": 45379.63080001646, "mean_wall_ms": 46270.057368996786, "p90_wall_ms": 48835.90466001771, "mean_cpu_ms": 45768.4375, "peak_wset_mb": 3081.27734375, "faces": 201}
+{"backend": "dlib_cnn", "dataset": "lfw", "photos": 100, "median_wall_ms": 4542.512849991908, "mean_wall_ms": 4585.572106000618, "p90_wall_ms": 4887.904460041319, "mean_cpu_ms": 4548.125, "peak_wset_mb": 326.86328125, "faces": 126}
+{"backend": "sface", "dataset": "gallagher", "photos": 100, "median_wall_ms": 129.2099499842152, "mean_wall_ms": 138.37499499961268, "p90_wall_ms": 185.48700000392276, "mean_cpu_ms": 137.5, "peak_wset_mb": 202.3125, "faces": 169}
+{"backend": "sface", "dataset": "lfw", "photos": 100, "median_wall_ms": 34.823549969587475, "mean_wall_ms": 39.5473340008175, "p90_wall_ms": 54.54831004026346, "mean_cpu_ms": 38.75, "peak_wset_mb": 139.58984375, "faces": 110}
+== latency 17:31:53
+14089 done
+50000 done
+100000 done
+                       load_ms  search_ms  total_ms
+gallery_faces answers                              
+14089         0           82.6       23.4     106.5
+              10          75.4      111.1     189.9
+              30          71.2      279.2     350.7
+50000         0          266.7       71.9     346.6
+              10         240.8      398.0     662.1
+              30         258.0      993.3    1251.8
+100000        0          580.0      138.1     721.2
+              10         539.9      789.9    1341.5
+              30         526.6     1980.6    2511.8
+== immich warmup 17:34:44
+    startup = wait_ping()
+              ^^^^^^^^^^^
+  File "research\ipma\rq4_immich.py", line 58, in wait_ping
+    raise TimeoutError("Immich did not start")
+TimeoutError: Immich did not start
+== immich default 17:44:53
+Traceback (most recent call last):
+  File "research\ipma\rq4_immich.py", line 253, in <module>
+    main()
+  File "research\ipma\rq4_immich.py", line 210, in main
+    startup = wait_ping()
+              ^^^^^^^^^^^
+  File "research\ipma\rq4_immich.py", line 58, in wait_ping
+    raise TimeoutError("Immich did not start")
+TimeoutError: Immich did not start
+== immich faces-only 17:55:02
+Traceback (most recent call last):
+  File "research\ipma\rq4_immich.py", line 253, in <module>
+    main()
+  File "research\ipma\rq4_immich.py", line 210, in main
+    startup = wait_ping()
+              ^^^^^^^^^^^
+  File "research\ipma\rq4_immich.py", line 58, in wait_ping
+    raise TimeoutError("Immich did not start")
+TimeoutError: Immich did not start
+== end 18:05:11

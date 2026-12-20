@@ -1,0 +1,87 @@
+== immich default 18:13:43
+{
+  "config": "default",
+  "immich_version": {
+    "major": 4,
+    "minor": 0,
+    "patch": 0,
+    "prerelease": null,
+    "featureLevel": 5
+  },
+  "photos": 589,
+  "startup_s": 4.054717540740967,
+  "upload_s": 30.452781915664673,
+  "upload_to_idle_s": 179.31849884986877,
+  "extra_clustering_pass_s": 6.074375867843628,
+  "first_pass": {
+    "faces_in_a_cluster": 1095,
+    "clusters": 40,
+    "mean_best_f1": 0.7774786679795725,
+    "mean_best_precision": 0.7998833447065,
+    "mean_best_recall": 0.8781296116485354
+  },
+  "detections": 1195,
+  "detection_recall": 0.9924812030075187,
+  "faces_in_a_cluster": 1095,
+  "clusters": 40,
+  "people_scored": 29,
+  "mean_best_f1": 0.7774786679795725,
+  "mean_best_precision": 0.7998833447065,
+  "mean_best_recall": 0.8781296116485354,
+  "mean_best_recall_e2e": 0.8751349932421488,
+  "peak_mem_total_mb": 2623.758,
+  "peak_mem_by_container_mb": {
+    "immich_machine_learning": 622.2,
+    "immich_postgres": 638.5,
+    "immich_redis": 10.7,
+    "immich_server": 1415.2
+  },
+  "mean_cpu_percent_total": 1013.7848387096773,
+  "samples": 93
+}
+== immich faces-only 18:17:15
+{
+  "config": "faces-only",
+  "immich_version": {
+    "major": 4,
+    "minor": 0,
+    "patch": 0,
+    "prerelease": null,
+    "featureLevel": 5
+  },
+  "photos": 589,
+  "startup_s": 4.058295726776123,
+  "upload_s": 26.434966325759888,
+  "upload_to_idle_s": 132.89091324806213,
+  "extra_clustering_pass_s": 6.079469919204712,
+  "first_pass": {
+    "faces_in_a_cluster": 1095,
+    "clusters": 42,
+    "mean_best_f1": 0.7760892527970538,
+    "mean_best_precision": 0.8028999359583854,
+    "mean_best_recall": 0.8666353587749721
+  },
+  "detections": 1195,
+  "detection_recall": 0.9924812030075187,
+  "faces_in_a_cluster": 1095,
+  "clusters": 42,
+  "people_scored": 29,
+  "mean_best_f1": 0.7760892527970538,
+  "mean_best_precision": 0.8028999359583854,
+  "mean_best_recall": 0.8666353587749721,
+  "mean_best_recall_e2e": 0.8636407403685856,
+  "peak_mem_total_mb": 2268.91,
+  "peak_mem_by_container_mb": {
+    "immich_machine_learning": 391.6,
+    "immich_postgres": 624.1,
+    "immich_redis": 10.2,
+    "immich_server": 1338.4
+  },
+  "mean_cpu_percent_total": 537.8870000000001,
+  "samples": 70
+}
+== limo index 18:19:59
+{'trial': 0, 'photos': 589, 'workers': 4, 'updated': 589, 'unchanged': 0, 'failed': 0, 'missing': 0, 'restored': 0, 'previews': 589, 'discovered': 589, 'cancelled': False, 'incomplete': False, 'seconds': 203.28100000001723, 'wall_s': 203.2892708000145, 'peak_rss_total_mb': 599.015625, 'peak_rss_single_mb': 137.11328125, 'cpu_s': 690.125, 'db_mb': 6.765625, 'processes_seen': 6}
+{'trial': 1, 'photos': 589, 'workers': 4, 'updated': 589, 'unchanged': 0, 'failed': 0, 'missing': 0, 'restored': 0, 'previews': 589, 'discovered': 589, 'cancelled': False, 'incomplete': False, 'seconds': 200.875, 'wall_s': 200.8854471000377, 'peak_rss_total_mb': 586.49609375, 'peak_rss_single_mb': 137.41796875, 'cpu_s': 689.078125, 'db_mb': 6.74609375, 'processes_seen': 6}
+{'trial': 2, 'photos': 589, 'workers': 4, 'updated': 589, 'unchanged': 0, 'failed': 0, 'missing': 0, 'restored': 0, 'previews': 589, 'discovered': 589, 'cancelled': False, 'incomplete': False, 'seconds': 206.78100000001723, 'wall_s': 206.79481410002336, 'peak_rss_total_mb': 592.29296875, 'peak_rss_single_mb': 136.828125, 'cpu_s': 707.375, 'db_mb': 6.7578125, 'processes_seen': 6}
+== end 18:30:13

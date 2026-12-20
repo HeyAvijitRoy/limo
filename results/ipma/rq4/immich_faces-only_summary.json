@@ -1,0 +1,86 @@
+{
+  "config": "faces-only",
+  "immich_version": {
+    "major": 4,
+    "minor": 0,
+    "patch": 0,
+    "prerelease": null,
+    "featureLevel": 5
+  },
+  "photos": 589,
+  "startup_s": 4.058295726776123,
+  "upload_s": 26.434966325759888,
+  "upload_to_idle_s": 132.89091324806213,
+  "extra_clustering_pass_s": 6.079469919204712,
+  "first_pass": {
+    "faces_in_a_cluster": 1095,
+    "clusters": 42,
+    "mean_best_f1": 0.7760892527970538,
+    "mean_best_precision": 0.8028999359583854,
+    "mean_best_recall": 0.8666353587749721
+  },
+  "detections": 1195,
+  "detection_recall": 0.9924812030075187,
+  "faces_in_a_cluster": 1095,
+  "clusters": 42,
+  "people_scored": 29,
+  "mean_best_f1": 0.7760892527970538,
+  "mean_best_precision": 0.8028999359583854,
+  "mean_best_recall": 0.8666353587749721,
+  "mean_best_recall_e2e": 0.8636407403685856,
+  "peak_mem_total_mb": 2268.91,
+  "peak_mem_by_container_mb": {
+    "immich_machine_learning": 391.6,
+    "immich_postgres": 624.1,
+    "immich_redis": 10.2,
+    "immich_server": 1338.4
+  },
+  "mean_cpu_percent_total": 537.8870000000001,
+  "samples": 70,
+  "ml_config": {
+    "enabled": true,
+    "urls": [
+      "http://immich-machine-learning:3003"
+    ],
+    "availabilityChecks": {
+      "enabled": true,
+      "timeout": 2000,
+      "interval": 30000
+    },
+    "clip": {
+      "enabled": false,
+      "modelName": "ViT-B-16-SigLIP2__webli"
+    },
+    "duplicateDetection": {
+      "enabled": false,
+      "maxDistance": 0.01
+    },
+    "facialRecognition": {
+      "enabled": true,
+      "modelName": "buffalo_l",
+      "minScore": 0.7,
+      "maxDistance": 0.5,
+      "minFaces": 3
+    },
+    "ocr": {
+      "enabled": false,
+      "modelName": "PP-OCRv5_mobile",
+      "maxResolution": 736,
+      "minDetectionScore": 0.5,
+      "minRecognitionScore": 0.8
+    }
+  },
+  "meta": {
+    "commit": "d1c82c76c80a1356f822e68ace65f4ea20c637eb",
+    "engine_dirty": false,
+    "python": "3.12.10 (tags/v3.12.10:0cc8128, Apr  8 2025, 12:21:36) [MSC v.1943 64 bit (AMD64)]",
+    "platform": "Windows-11-10.0.26320-SP0",
+    "cpu": "Intel64 Family 6 Model 154 Stepping 3, GenuineIntel",
+    "logical_cpus": 20,
+    "ram_gb": 31.7,
+    "numpy": "2.5.0",
+    "opencv": "4.13.0",
+    "dlib": "20.0.1",
+    "seed": 20261220
+  }
+}

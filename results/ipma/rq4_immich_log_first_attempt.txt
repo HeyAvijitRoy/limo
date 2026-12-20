@@ -1,0 +1,23 @@
+== immich warmup 18:06:00
+warm-up done in 44 s; models cached
+== immich default 18:07:11
+Traceback (most recent call last):
+  File "research\ipma\rq4_immich.py", line 253, in <module>
+    main()
+  File "research\ipma\rq4_immich.py", line 246, in main
+    "ml_config": config.get("machineLearning"), "meta": common.run_metadata()}
+                                                        ^^^^^^^^^^^^^^^^^^^^^
+  File "research\ipma\common.py", line 243, in run_metadata
+    import cv2
+ModuleNotFoundError: No module named 'cv2'
+== immich faces-only 18:10:44
+Traceback (most recent call last):
+  File "research\ipma\rq4_immich.py", line 253, in <module>
+    main()
+  File "research\ipma\rq4_immich.py", line 246, in main
+    "ml_config": config.get("machineLearning"), "meta": common.run_metadata()}
+                                                        ^^^^^^^^^^^^^^^^^^^^^
+  File "research\ipma\common.py", line 243, in run_metadata
+    import cv2
+ModuleNotFoundError: No module named 'cv2'
+== end 18:13:33
