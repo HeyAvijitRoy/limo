@@ -15,7 +15,9 @@ There is no 1.6.0: its HEIC and TIFF work ships here together with RAW.
 - HEIC, TIFF and RAW photos work everywhere JPEGs do: the viewer, Compare, Photo Info, Browse Disk, duplicate review, and as the reference photo in Face search.
 - Face search learns from your answers. A rejected face also hides other photos that look more like it than like the person. After a few answers, yes and no, LIMO tunes matching for that person itself; a setting you choose is kept, and **Use it** applies the suggested one.
 - Face-search results mark the matched face with a box, so in a group photo it is clear which person a result, and your 👍 or 👎, is about. Libraries indexed with earlier versions get their boxes in the background as you browse results.
-- A face you confirmed reads **Confirmed by you** instead of a 100% match, with **Not them** and **Undo** to fix a wrong answer.
+- Every face-search result has 👍 and 👎, and **Wrong face…**: when the person is in a photo but LIMO marked someone else, pick the right face and LIMO learns both at once.
+- Each photo appears once in face-search results, marking its best-matching face.
+- A face you confirmed reads **Confirmed by you** instead of a 100% match, with **Wrong face…** and **Undo** to fix a wrong answer.
 - **Review matches** first asks again about earlier answers that look like mistakes, such as a 👍 given to the wrong face in a group photo, then about the faces LIMO is least sure of, one at a time, showing each face close up and boxed in its photo, with undo. **Forget match answers** in the person menu clears them.
 - **Help → About → Third-party licenses** lists the open-source components in LIMO, with their license texts.
 
