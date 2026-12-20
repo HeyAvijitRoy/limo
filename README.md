@@ -5,6 +5,7 @@
 <h1 align="center">LIMO</h1>
 <p align="center"><strong>Local Intelligent Media Organizer</strong></p>
 <p align="center">Free, open-source photo organizer and offline face search for Windows.</p>
+<p align="center">Picasa’s local browsing and face search inspired LIMO. This independent project is unaffiliated with Google.</p>
 
 <p align="center">
   <a href="https://github.com/HeyAvijitRoy/limo/releases/download/v1.7.2/LIMO_Setup-1.7.2.exe"><img alt="Windows installer, version 1.7.2" src="https://img.shields.io/badge/Windows%20installer-1.7.2-15599B?style=for-the-badge"></a>
@@ -46,7 +47,7 @@ Windows Setup now introduces LIMO and explains its licenses, warranty, and priva
 
 ### Highlights from 1.7.0
 
-- **Camera RAW, iPhone HEIC and TIFF.** Index, search and view DNG, CR2, CR3, NEF, ARW, RAF, ORF, RW2 and more, HEIC and HEIF, and TIFF scans.
+- **Camera RAW, iPhone HEIC and TIFF.** Index, search and view DNG, CR2, CR3, NEF, NRW, ARW, RAF, ORF, RW2, PEF, and SRW, HEIC and HEIF (including Canon HIF), and TIFF scans.
 - **Face search that learns from your answers**, with the matched face marked on every result and **Wrong face…** to pick the right one.
 - **Filter by file type.** Show only JPEG, HEIC, RAW, TIFF or another type of photo.
 - **Lighter and smoother.** About 77 MB less memory per process, a 40% smaller download, and smooth scrolling while LIMO scans.
@@ -56,7 +57,7 @@ Every change, version by version, is in the [changelog](CHANGELOG.md). Downloads
 ## Getting started
 
 1. Run the Windows installer or open the standalone EXE on 64-bit Windows. [SHA-256 checksums](https://github.com/HeyAvijitRoy/limo/releases/download/v1.7.2/SHA256SUMS.txt)
-2. Select **Choose Folder**. LIMO opens **Browse Disk** and starts indexing JPEG, PNG, BMP, WebP, TIFF, HEIC and camera RAW photos (DNG, CR2, CR3, NEF, ARW, RAF, ORF, RW2 and more).
+2. Select **Choose Folder**. LIMO opens **Browse Disk** and starts indexing JPEG, PNG, BMP, WebP, TIFF, HEIC, HEIF (including Canon HIF), and camera RAW photos (DNG, CR2, CR3, NEF, NRW, ARW, RAF, ORF, RW2, PEF, and SRW).
 3. Double-click a photo to open the viewer. Press **I** for Photo Info, or open **Face Search** and choose a reference photo to look for matches in the index.
 4. If you close the window with close-to-tray enabled, double-click the tray icon to return. Choose **Quit LIMO** from the tray or Library menu to exit.
 
@@ -142,6 +143,8 @@ The [reproducibility guide](research/reproducibility/README.md) covers the bench
 ## Support and license
 
 LIMO's own source code is MIT-licensed. The Windows installer and standalone EXE are distributed under GPLv3 because they include PyQt6. See the [MIT License](LICENSE) and [third-party notices](THIRD-PARTY-NOTICES.md) for details.
+
+[Report security vulnerabilities privately](SECURITY.md).
 
 For a bug report, include the LIMO version, Windows version, and steps to reproduce it. If you include Scan Report details, remove personal paths first. [GitHub Issues](https://github.com/HeyAvijitRoy/limo/issues)
 

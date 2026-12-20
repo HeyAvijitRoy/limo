@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>LIMO: Free, Open-Source Photo Organizer with Face Search for Windows</title>
-  <meta name="description" content="LIMO is a free, open-source photo organizer for Windows. It sorts your photos automatically and finds anyone by their face. 100% offline, no account, no cloud. Inspired by the Picasa you miss.">
+  <meta name="description" content="LIMO is a free, open-source photo organizer for Windows. It sorts your photos automatically and finds anyone by their face. Works offline, no account, no cloud. Inspired by the Picasa you miss.">
   <meta name="robots" content="index, follow, max-image-preview:large">
   <meta name="theme-color" content="#10151d">
   <link rel="canonical" href="https://avijitroy.com/limo/">
@@ -18,7 +18,7 @@
   <meta property="og:site_name" content="LIMO (Local Intelligent Media Organizer)">
   <meta property="og:locale" content="en_US">
   <meta property="og:title" content="LIMO: Free, Open-Source Photo Organizer with Face Search">
-  <meta property="og:description" content="Sort your photos automatically and find anyone by their face, 100% offline. Free and open source, inspired by the Picasa you miss.">
+  <meta property="og:description" content="Sort your photos automatically and find anyone by their face offline. Free and open source, inspired by the Picasa you miss.">
   <meta property="og:url" content="https://avijitroy.com/limo/">
   <meta property="og:image" content="https://avijitroy.com/limo/assets/limo-social-card.jpg?v=1.7.2">
   <meta property="og:image:alt" content="LIMO 1.7 showing four face matches with highlighted faces and review controls on Windows">
@@ -26,7 +26,7 @@
   <meta property="og:image:height" content="630">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="LIMO: Free, Open-Source Photo Organizer with Face Search">
-  <meta name="twitter:description" content="Sort your photos automatically and find anyone by their face, 100% offline. Free and open source, inspired by the Picasa you miss.">
+  <meta name="twitter:description" content="Sort your photos automatically and find anyone by their face offline. Free and open source, inspired by the Picasa you miss.">
   <meta name="twitter:image" content="https://avijitroy.com/limo/assets/limo-social-card.jpg?v=1.7.2">
   <meta name="twitter:image:alt" content="LIMO 1.7 showing four face matches with highlighted faces and review controls on Windows">
   <script type="application/ld+json">
@@ -38,7 +38,7 @@
       "@id": "https://avijitroy.com/limo/#page",
       "url": "https://avijitroy.com/limo/",
       "name": "LIMO: Free, Open-Source Photo Organizer with Face Search for Windows",
-      "description": "LIMO is a free, open-source photo organizer for Windows. It sorts your photos automatically and finds anyone by their face. 100% offline, no account, no cloud. Inspired by the Picasa you miss.",
+      "description": "LIMO is a free, open-source photo organizer for Windows. It sorts your photos automatically and finds anyone by their face. Works offline, no account, no cloud. Inspired by the Picasa you miss.",
       "inLanguage": "en-US",
       "isPartOf": {
         "@id": "https://avijitroy.com/limo/#website"
@@ -87,7 +87,7 @@
         "https://avijitroy.com/limo/assets/limo-face-matches.jpg",
         "https://avijitroy.com/limo/assets/limo-photo-info.jpg"
       ],
-      "license": "https://github.com/HeyAvijitRoy/limo/blob/main/LICENSE",
+      "license": "https://github.com/HeyAvijitRoy/limo/blob/main/THIRD-PARTY-NOTICES.md",
       "isAccessibleForFree": true,
       "offers": {
         "@type": "Offer",
@@ -167,7 +167,7 @@
           "name": "Which photos can LIMO open?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Browse and index JPEG, PNG, BMP, WebP, TIFF, and HEIC or HEIF photos on Windows, and camera RAW files: DNG, CR2, CR3, NEF, NRW, ARW, RAF, ORF, RW2, PEF, and SRW. For RAW files, LIMO uses the preview your camera embeds; if needed, it generates a half-size preview. The viewer shows camera metadata when the file contains supported EXIF fields."
+            "text": "Browse and index JPEG, PNG, BMP, WebP, TIFF, HEIC, HEIF (including Canon HIF), and camera RAW files: DNG, CR2, CR3, NEF, NRW, ARW, RAF, ORF, RW2, PEF, and SRW. LIMO uses the camera’s embedded RAW preview. If it’s missing, unsupported, or too small, LIMO generates a half-size preview. The original file stays unchanged. The viewer shows camera metadata when the file contains supported EXIF fields."
           }
         },
         {
@@ -199,7 +199,7 @@
           "name": "Is LIMO free to use?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Yes. LIMO is free and open source under the MIT license, with no subscriptions, ads, or paid tiers."
+            "text": "Yes. There are no subscriptions, ads, or paid tiers. LIMO’s source code is MIT-licensed. The Windows installer and standalone EXE include PyQt6 and are distributed under GPLv3."
           }
         },
         {
@@ -207,7 +207,7 @@
           "name": "Does LIMO need an internet connection?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Download the installer once. After that, indexing, auto-categorization, face search, and photo metadata viewing work offline."
+            "text": "No. Once you download LIMO, indexing, automatic categorization, face search, and metadata viewing work offline. LIMO only contacts GitHub if you run Help → Check for Updates. If you choose to install an update, LIMO downloads it from GitHub."
           }
         },
         {
@@ -223,7 +223,7 @@
           "name": "Will LIMO remember my library after I quit?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Yes. Current releases save the folder and completed index in your Windows profile. If LIMO 1.0.0 already lost its temporary index, select the folder again once after upgrading."
+            "text": "Yes. LIMO saves your selected folder and completed index in your Windows profile."
           }
         },
         {
@@ -239,7 +239,7 @@
           "name": "Can a photo studio use LIMO to find a customer’s past photos?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Yes, in a JPEG or RAW archive. Snap a new photo of the customer or scan an old print, and LIMO’s face search finds their past shoots in your order archive, even without the receipt or token number. RAW files aren’t supported yet; RAW support is planned."
+            "text": "Yes, in a JPEG or RAW archive. Snap a new photo of the customer or scan an old print, and LIMO’s face search finds their past shoots in your order archive, even without the receipt or token number."
           }
         },
         {
@@ -285,7 +285,7 @@
         <a class="button primary" href="https://github.com/HeyAvijitRoy/limo/releases/download/v1.7.2/LIMO_Setup-1.7.2.exe">Download LIMO 1.7.2</a>
         <a class="button secondary" href="#face-search">See face search in action</a>
       </div>
-      <p class="meta">64-bit Windows · MIT-licensed source · <a href="https://github.com/HeyAvijitRoy/limo/releases/download/v1.7.2/LIMO-1.7.2.exe">Standalone executable</a></p>
+      <p class="meta">64-bit Windows · MIT-licensed source · GPLv3 Windows downloads · <a href="https://github.com/HeyAvijitRoy/limo/releases/download/v1.7.2/LIMO-1.7.2.exe">Standalone executable</a></p>
     </div>
     <figure class="product-shot">
       <a href="assets/limo-library.jpg" data-screenshot="LIMO photo library" aria-label="Enlarge screenshot: LIMO photo library"><img src="assets/limo-library.jpg" width="1200" height="740" fetchpriority="high" alt="LIMO photo library with a sample collection of Denali photographs, filename filter, face-search panel, and bottom status bar"></a>
@@ -408,22 +408,22 @@
     <article><h3>Photographers’ RAW and JPEG shoots</h3><p>Find every photo of one person across RAW and JPEG shoots, review duplicates without RAW+JPEG pairs getting in the way, and check camera settings. Client photos stay on your computer.</p></article>
     <article><h3>Photo studios: “I lost my photo token”</h3><p>A customer comes back years later for reprints, but the receipt or order token is long gone. Snap one new photo of the customer, or scan an old print, and face search finds every past shoot that face appears in, across your JPEG and RAW order archive. Customer photos stay on your computer.</p></article>
   </div>
-  <p class="measure" style="margin-top: 1.2rem;">LIMO reads JPEG, PNG, BMP, WebP, TIFF, iPhone HEIC, and camera RAW files: DNG, CR2, CR3, NEF, ARW, RAF, ORF, RW2 and more.</p>
+  <p class="measure" style="margin-top: 1.2rem;">LIMO reads JPEG, PNG, BMP, WebP, TIFF, HEIC, HEIF (including Canon HIF), and camera RAW files: DNG, CR2, CR3, NEF, NRW, ARW, RAF, ORF, RW2, PEF, and SRW.</p>
 </section>
 
 <section class="wrap section" id="faq">
   <h2>Frequently asked questions</h2>
   <div class="faq">
-    <details><summary>Which photos can LIMO open?</summary><p>Browse and index JPEG, PNG, BMP, WebP, TIFF, and HEIC or HEIF photos on Windows, and camera RAW files: DNG, CR2, CR3, NEF, NRW, ARW, RAF, ORF, RW2, PEF, and SRW. For RAW files, LIMO uses the preview your camera embeds; if needed, it generates a half-size preview. The viewer shows camera metadata when the file contains supported EXIF fields.</p></details>
+    <details><summary>Which photos can LIMO open?</summary><p>Browse and index JPEG, PNG, BMP, WebP, TIFF, HEIC, HEIF (including Canon HIF), and camera RAW files: DNG, CR2, CR3, NEF, NRW, ARW, RAF, ORF, RW2, PEF, and SRW. LIMO uses the camera’s embedded RAW preview. If it’s missing, unsupported, or too small, LIMO generates a half-size preview. The original file stays unchanged. The viewer shows camera metadata when the file contains supported EXIF fields.</p></details>
     <details><summary>Can I show only my RAW or HEIC photos?</summary><p>Yes. Use the file type list beside the filename filter to show only JPEG, HEIC, RAW, TIFF, PNG, WebP or BMP photos. It works in the library, in folders, in face search results and in Browse Disk, and saved views remember it.</p></details>
     <details><summary>Are my photos uploaded to find faces?</summary><p>No. LIMO finds and compares faces on your own computer, even without an internet connection. <a href="face-search/#faq">More face search questions</a>.</p></details>
     <details><summary>LIMO marked the wrong face in a group photo. How do I fix it?</summary><p>Choose <strong>Wrong face…</strong> under the photo and pick the right person. LIMO learns from it, and every thumbs up or down helps it get better at finding that person. <a href="face-search/#faq">More face search questions</a>.</p></details>
-    <details><summary>Is LIMO free to use?</summary><p>Yes. LIMO is free and open source under the MIT license, with no subscriptions, ads, or paid tiers.</p></details>
-    <details><summary>Does LIMO need an internet connection?</summary><p>Download the installer once. After that, indexing, auto-categorization, face search, and photo metadata viewing work offline.</p></details>
+    <details><summary>Is LIMO free to use?</summary><p>Yes. There are no subscriptions, ads, or paid tiers. LIMO’s source code is MIT-licensed. The Windows installer and standalone EXE include PyQt6 and are distributed under GPLv3.</p></details>
+    <details><summary>Does LIMO need an internet connection?</summary><p>No. Once you download LIMO, indexing, automatic categorization, face search, and metadata viewing work offline. LIMO only contacts GitHub if you run Help → Check for Updates. If you choose to install an update, LIMO downloads it from GitHub.</p></details>
     <details><summary>Can LIMO find photos of a specific person by their face?</summary><p>Yes. Choose a reference photo of the person, pick their face if the photo shows several people, and LIMO searches your indexed folders on your PC for matching faces. Adjust match tolerance, and confirm or reject results to refine them.</p></details>
-    <details><summary>Will LIMO remember my library after I quit?</summary><p>Yes. Current releases save the folder and completed index in your Windows profile. If LIMO 1.0.0 already lost its temporary index, select the folder again once after upgrading.</p></details>
+    <details><summary>Will LIMO remember my library after I quit?</summary><p>Yes. LIMO saves your selected folder and completed index in your Windows profile.</p></details>
     <details><summary>Is LIMO a replacement for Google Picasa?</summary><p>For local photo browsing and face search, yes. Picasa inspired LIMO, and it offers those workflows on Windows along with resumable scans and an EXIF viewer. It doesn’t edit photos, build albums, or sync to the web. LIMO is not affiliated with Google.</p></details>
-    <details><summary>Can a photo studio use LIMO to find a customer’s past photos?</summary><p>Yes, in a JPEG or RAW archive. Snap a new photo of the customer or scan an old print, and LIMO’s face search finds their past shoots in your order archive, even without the receipt or token number. RAW files aren’t supported yet; RAW support is planned.</p></details>
+    <details><summary>Can a photo studio use LIMO to find a customer’s past photos?</summary><p>Yes, in a JPEG or RAW archive. Snap a new photo of the customer or scan an old print, and LIMO’s face search finds their past shoots in your order archive, even without the receipt or token number.</p></details>
     <details><summary>Can I run LIMO without an installer?</summary><p>Yes. Download the standalone executable from the same release. The installer is the option that adds a Start menu shortcut.</p></details>
   </div>
 </section>
@@ -433,6 +433,8 @@
     <div><h2>Download LIMO for Windows</h2><p>Version 1.7.2 · <time datetime="2026-12-20">December 20, 2026</time></p></div>
     <div class="actions"><a class="button primary" href="https://github.com/HeyAvijitRoy/limo/releases/download/v1.7.2/LIMO_Setup-1.7.2.exe">Download installer</a><a class="button secondary" href="https://github.com/HeyAvijitRoy/limo/releases/download/v1.7.2/LIMO-1.7.2.exe">Standalone EXE</a></div>
     <p class="meta"><a href="https://github.com/HeyAvijitRoy/limo/releases/download/v1.7.2/SHA256SUMS.txt">SHA-256 checksums</a> · <a href="release-notes/">Release notes</a> · <a href="https://github.com/HeyAvijitRoy/limo/releases/tag/v1.7.2">GitHub release</a></p>
+    <p><strong>LIMO_Setup-1.7.2.exe</strong> (SHA-256)<br><code>c662cd13c7091acbe6b574dbd3d83f7e2f8841b7c3a5450b36957219274ba4ac</code></p>
+    <p><strong>LIMO-1.7.2.exe</strong> (SHA-256)<br><code>f9170e78548f9d6defc99521245ad483ce520bb86931d7c922583c448e9ceabc</code></p>
   </div>
 </section>
 <section class="wrap section support-section" id="support" aria-labelledby="support-title">

@@ -4,7 +4,7 @@
 
 LIMO opens photo folders while indexing runs. It provides reference-photo face search that learns from the user's answers (thumbs up or down on any result, answering many selected photos at once, and Wrong face to pick the right person in a group photo), filtering by file type, automatic categories, continuous thumbnail scrolling, saved people, side-by-side comparison, EXIF, favorites, duplicate review, and a persistent local index. The current public version is 1.7.2, released December 20, 2026.
 
-LIMO was inspired by Picasa's local photo browsing and face search, and is an independent project not affiliated with Google. It reads JPEG, PNG, BMP, WebP, TIFF, HEIC and HEIF, and camera RAW files (DNG, CR2, CR3, NEF, NRW, ARW, RAF, ORF, RW2, PEF, SRW), using the preview the camera embeds in each RAW file. It does not edit photos, build albums, or sync to the web.
+LIMO was inspired by Picasa's local photo browsing and face search, and is an independent project not affiliated with Google. It reads JPEG, PNG, BMP, WebP, TIFF, HEIC and HEIF (including Canon HIF), and camera RAW files (DNG, CR2, CR3, NEF, NRW, ARW, RAF, ORF, RW2, PEF, SRW). LIMO uses the camera’s embedded RAW preview. If it’s missing, unsupported, or too small, LIMO generates a half-size preview. The original file stays unchanged. It does not edit photos, build albums, or sync to the web.
 
 A common real-world use case: a photo studio can find a customer's past photo orders from a new snapshot or a scanned print, even when the customer has lost the order token or receipt number. The studio searches its JPEG order archive by face instead of by file name or order number.
 
@@ -30,4 +30,4 @@ A common real-world use case: a photo studio can find a customer's past photo or
 - [Source code](https://github.com/HeyAvijitRoy/limo): Desktop application, tests, installer, and website.
 - [Resolved restart issue](https://github.com/HeyAvijitRoy/limo/issues/1): Reported against 1.0.0. The fix is in the current Windows release.
 - [Issue tracker](https://github.com/HeyAvijitRoy/limo/issues): Report bugs and request features.
-- [MIT license](https://github.com/HeyAvijitRoy/limo/blob/main/LICENSE): License for the LIMO project.
+- [MIT license](https://github.com/HeyAvijitRoy/limo/blob/main/LICENSE): LIMO’s source code is MIT-licensed. The Windows installer and standalone EXE include PyQt6 and are distributed under GPLv3.

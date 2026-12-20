@@ -95,15 +95,17 @@
 <div class="actions"><a class="button primary" href="https://github.com/HeyAvijitRoy/limo/releases/download/v1.7.2/LIMO_Setup-1.7.2.exe">Download installer</a><a class="button secondary" href="https://github.com/HeyAvijitRoy/limo/releases/download/v1.7.2/LIMO-1.7.2.exe">Standalone EXE</a></div>
 <p class="meta"><a href="https://github.com/HeyAvijitRoy/limo/releases/download/v1.7.2/SHA256SUMS.txt">SHA-256 checksums</a> · <a href="https://github.com/HeyAvijitRoy/limo/releases/tag/v1.7.2">GitHub release</a></p>
 <section><h2>What changed in 1.7.2</h2>
-<p>Windows Setup introduces LIMO and explains its open-source licenses, warranty, and privacy. Setup installs the full MIT and GPLv3 license texts and third-party notices alongside the app.</p>
+<p>Windows Setup introduces LIMO and explains its open-source licenses, warranty, and privacy. LIMO’s source code is MIT-licensed. The Windows installer and standalone EXE include PyQt6 and are distributed under GPLv3. Setup installs the full MIT and GPLv3 license texts and third-party notices alongside the app.</p>
 <p>Photo processing stays on your PC. LIMO contacts GitHub when you check for or download an update.</p>
 <p>To upgrade from 1.7.1, use <strong>Help &rarr; Check for Updates</strong> or quit LIMO and run the installer.</p></section>
 <section><h2>What changed in 1.7.1</h2>
+<p class="meta">Published <time datetime="2026-12-19">December 19, 2026</time></p>
 <p>If you edit or replace a photo, <strong>Review matches</strong> now checks that the original face is still there before accepting an answer. If LIMO cannot find it, choose <strong>Skip</strong> and run <strong>Scan Now</strong> to refresh your library.</p>
 <p>To upgrade from 1.7.0, use <strong>Help &rarr; Check for Updates</strong> or quit LIMO and run the installer. Your library stays in place.</p></section>
 <section><h2>What changed in 1.7.0</h2>
+<p class="meta">Published <time datetime="2026-12-19">December 19, 2026</time></p>
 <ul>
-  <li><strong>Camera RAW files.</strong> Index, search and view DNG, CR2, CR3, NEF, NRW, ARW, RAF, ORF, RW2, PEF and SRW. LIMO reads the preview your camera embeds in each RAW file, so RAW photos index about as fast as JPEGs. Photo Info shows the RAW format, its full size and the camera details.</li>
+  <li><strong>Camera RAW files.</strong> Index, search and view DNG, CR2, CR3, NEF, NRW, ARW, RAF, ORF, RW2, PEF and SRW. LIMO uses the camera’s embedded RAW preview. If it’s missing, unsupported, or too small, LIMO generates a half-size preview. The original file stays unchanged. Photo Info shows the RAW format, its full size and the camera details.</li>
   <li><strong>iPhone HEIC, HEIF and TIFF.</strong> HEIC and HEIF photos, including Canon HIF, and TIFF scans now work everywhere JPEGs do: the viewer, Compare, Photo Info, duplicate review, and as a face-search reference. 16-bit grayscale scans no longer show as plain white.</li>
   <li><strong>Face search learns from your answers.</strong> Rejecting a lookalike also hides their other photos. After a few answers, yes and no, LIMO tunes matching for that person itself. <strong>Review matches</strong> asks only about the faces LIMO is least sure of, showing each one boxed in its photo. Results mark the matched face, so in a group photo you can see who a result is about, and <strong>Wrong face…</strong> lets you pick the right face in the photo. Select several photos to answer for all of them at once. Each photo appears once, and a wrong answer can be corrected from the photo or found again by Review matches. The match setting is now described in words, from Very strict to Very relaxed. <a href="../face-search/#learn">How it works</a>.</li>
   <li><strong>Less memory, smaller download.</strong> LIMO now loads only the face models it uses: about 77 MB less in the app and in each indexing process, with the same face results. The download is about 40% smaller.</li>
