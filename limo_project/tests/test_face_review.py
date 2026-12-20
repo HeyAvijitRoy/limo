@@ -271,3 +271,15 @@ def test_review_asks_about_a_doubtful_earlier_answer_first(app, tmp_path, monkey
         assert window.db.get_feedback_for_reference("reference.jpg") == {wrong: 1}
     finally:
         window.close()
+
+
+def test_every_face_search_result_can_be_answered(app):
+    from PyQt6.QtWidgets import QPushButton
+    from limo_project.ui.main_window import ImageTile
+
+    # a close match can still be the wrong person, such as a parent who looks like their child
+    confident = ImageTile("C:/p/a.jpg", "a.jpg", "Couple", None, distance=0.40, embedding_id=3)
+    assert confident.has_feedback
+    assert {button.text() for button in confident.findChildren(QPushButton)} >= {"👍", "👎"}
+    library = ImageTile("C:/p/b.jpg", "b.jpg", "Couple", None)  # not a face-search result
+    assert not library.has_feedback

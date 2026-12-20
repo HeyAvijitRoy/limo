@@ -540,7 +540,7 @@ Use the filename filter and sort control to narrow the view. Scroll to load more
 and Stop keeps completed work. Open <b>Scan Report</b> to review paths and reasons or retry failed items.</p>
 <h3>Search faces and organize photos</h3>
 <p>Drop a reference photo into <b>Face search</b> or click the drop zone to choose it. Move <b>Matching</b>
-to the right to include more possible matches, or to the left for fewer, closer ones. Use the feedback controls on lower-confidence results to confirm or reject a match.
+to the right to include more possible matches, or to the left for fewer, closer ones. Use 👍 and 👎 on a result to confirm or reject a match.
 A rejected face also hides other photos that look more like it than like the person, and after a few answers, yes and
 no, LIMO tunes matching for that person itself. <b>Review matches</b> asks about the faces LIMO
 is least sure of, which teaches it the most per answer.</p>
@@ -679,7 +679,9 @@ class ImageTile(QWidget):
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
         
         self.answer = answer  # 1 when the user confirmed this face
-        self.has_feedback = (distance is not None and embedding_id is not None and (answer == 1 or distance > 0.40))
+        # every face-search result can be answered: a confident match can still be the wrong person,
+        # such as a parent who looks like their child
+        self.has_feedback = distance is not None and embedding_id is not None
 
         self.setFixedWidth(width)
         extra = width - 160
