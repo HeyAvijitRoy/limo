@@ -7,8 +7,8 @@
 <p align="center">Free, open-source photo organizer and offline face search for Windows.</p>
 
 <p align="center">
-  <a href="https://github.com/HeyAvijitRoy/limo/releases/download/v1.7.0/LIMO_Setup-1.7.0.exe"><img alt="Windows installer, version 1.7.0" src="https://img.shields.io/badge/Windows%20installer-1.7.0-15599B?style=for-the-badge"></a>
-  <a href="https://github.com/HeyAvijitRoy/limo/releases/download/v1.7.0/LIMO-1.7.0.exe"><img alt="Standalone EXE" src="https://img.shields.io/badge/Standalone%20EXE-15599B?style=for-the-badge"></a>
+  <a href="https://github.com/HeyAvijitRoy/limo/releases/download/v1.7.1/LIMO_Setup-1.7.1.exe"><img alt="Windows installer, version 1.7.1" src="https://img.shields.io/badge/Windows%20installer-1.7.1-15599B?style=for-the-badge"></a>
+  <a href="https://github.com/HeyAvijitRoy/limo/releases/download/v1.7.1/LIMO-1.7.1.exe"><img alt="Standalone EXE" src="https://img.shields.io/badge/Standalone%20EXE-15599B?style=for-the-badge"></a>
 </p>
 
 <p align="center">
@@ -47,7 +47,7 @@ Every change, version by version, is in the [changelog](CHANGELOG.md). Downloads
 
 ## Getting started
 
-1. Run the Windows installer or open the standalone EXE on 64-bit Windows. [SHA-256 checksums](https://github.com/HeyAvijitRoy/limo/releases/download/v1.7.0/SHA256SUMS.txt)
+1. Run the Windows installer or open the standalone EXE on 64-bit Windows. [SHA-256 checksums](https://github.com/HeyAvijitRoy/limo/releases/download/v1.7.1/SHA256SUMS.txt)
 2. Select **Choose Folder**. LIMO opens **Browse Disk** and starts indexing JPEG, PNG, BMP, WebP, TIFF, HEIC and camera RAW photos (DNG, CR2, CR3, NEF, ARW, RAF, ORF, RW2 and more).
 3. Double-click a photo to open the viewer. Press **I** for Photo Info, or open **Face Search** and choose a reference photo to look for matches in the index.
 4. If you close the window with close-to-tray enabled, double-click the tray icon to return. Choose **Quit LIMO** from the tray or Library menu to exit.

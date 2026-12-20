@@ -3,13 +3,12 @@
 from dataclasses import dataclass
 from io import BytesIO
 
-import numpy as np
 from PIL import Image, ImageDraw
 from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QGuiApplication, QKeySequence, QPixmap
 from PyQt6.QtWidgets import QDialog, QHBoxLayout, QLabel, QPushButton, QVBoxLayout
 
-from limo_project.engine.vision_core import extract_faces_and_embeddings, load_and_downscale_image
+from limo_project.engine.vision_core import extract_faces_and_embeddings, load_and_downscale_image, stored_face_location
 from limo_project.ui.people import face_previews
 
 FACE_SIZE = 200
@@ -24,19 +23,14 @@ class MatchPreview:
 
 
 def locate_face_preview(path, embedding):
-    """Previews of the face in the photo whose encoding is nearest the stored one.
-
-    Indexing analyses the same downscaled image, so the nearest face is the one that was stored.
-    Returns a MatchPreview; its fields are None if the photo can't be read or has no faces now.
-    """
+    """Show the unmarked photo without a crop if the indexed face is missing."""
     image, _, _ = load_and_downscale_image(path, max_edge=1024)
     if image is None:
         return MatchPreview(None, None)
     locations, encodings = extract_faces_and_embeddings(image)
-    if not encodings:
-        return MatchPreview(None, photo_with_box(image, None))
-    nearest = int(np.argmin([np.linalg.norm(np.asarray(found) - embedding) for found in encodings]))
-    return MatchPreview(face_previews(image, [locations[nearest]])[0], photo_with_box(image, locations[nearest]))
+    location = stored_face_location(locations, encodings, embedding)
+    crop = face_previews(image, [location])[0] if location is not None else None
+    return MatchPreview(crop, photo_with_box(image, location))
 
 
 def photo_with_box(image_bgr, location):
@@ -135,8 +129,10 @@ class FaceReviewDialog(QDialog):
     def show_current(self):
         self.undo.setEnabled(bool(self.history))
         finished = self.index >= len(self.candidates)
-        for widget in (self.yes, self.no, self.skip):
-            widget.setEnabled(not finished)
+        self.can_answer = False
+        self.yes.setEnabled(False)
+        self.no.setEnabled(False)
+        self.skip.setEnabled(not finished)
         if finished:
             self.question.setText("That's all for now.")
             show_face(self.candidate, None)
@@ -159,11 +155,16 @@ class FaceReviewDialog(QDialog):
             show_face(self.photo, preview.photo, "This photo could not be read")
         finally:
             QGuiApplication.restoreOverrideCursor()
+        self.can_answer = not self.candidate.pixmap().isNull()
+        self.yes.setEnabled(self.can_answer)
+        self.no.setEnabled(self.can_answer)
+        if not self.can_answer:
+            self.question.setText("The indexed face could not be found. Skip this photo and scan the folder again.")
         self.details.setText(f"{self.index + 1} of {len(self.candidates)} · {item['file_name']}")
         self.details.setToolTip(item["absolute_path"])
 
     def answer(self, is_match):
-        if self.index >= len(self.candidates):
+        if self.index >= len(self.candidates) or (is_match is not None and not self.can_answer):
             return
         embedding_id = None
         item = self.candidates[self.index]

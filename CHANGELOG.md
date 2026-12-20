@@ -4,6 +4,12 @@ Every notable change to LIMO, newest first. The format follows [Keep a Changelog
 
 ## [Unreleased]
 
+## [1.7.1] - 2026-12-19
+
+### Fixed
+
+- **Review matches** no longer asks you to confirm a different face if an edited or replaced photo no longer contains the indexed face. Skip the photo and scan the folder again to refresh the index.
+
 ## [1.7.0] - 2026-12-19
 
 There is no 1.6.0: its HEIC and TIFF work ships here together with RAW.

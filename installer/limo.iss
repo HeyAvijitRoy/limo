@@ -1,7 +1,7 @@
 ; limo.iss
 ; Inno Setup Compiler Script for LIMO
 
-#define LimoVersion "1.7.0"
+#define LimoVersion "1.7.1"
 
 [Setup]
 AppId={{D1C083BE-2D12-4AB5-AA04-170BF1AE1CFD}
