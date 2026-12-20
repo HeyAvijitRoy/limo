@@ -130,18 +130,18 @@
         },
         {
           "@type": "Question",
-          "name": "What AI does LIMO use for face search?",
+          "name": "Are my photos uploaded to find faces?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "LIMO uses face models from the open-source dlib library: a detector that finds faces and a neural network that describes each face so photos of the same person can be matched. They run entirely on your PC. More about how face search works."
+            "text": "No. LIMO finds and compares faces on your own computer, even without an internet connection. More face search questions."
           }
         },
         {
           "@type": "Question",
-          "name": "Does LIMO learn from my corrections?",
+          "name": "LIMO marked the wrong face in a group photo. How do I fix it?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Yes, for each person you search. Confirmed faces become extra examples, rejected faces hide their lookalikes, and after a few answers LIMO tunes matching for that person. If LIMO marked the wrong face in a photo, choose Wrong face… and pick the right one. Questions about face search."
+            "text": "Choose Wrong face… under the photo and pick the right person. LIMO learns from it, and every thumbs up or down helps it get better at finding that person. More face search questions."
           }
         },
         {
@@ -340,8 +340,8 @@
   <h2>Frequently asked questions</h2>
   <div class="faq">
     <details><summary>Which photos can LIMO open?</summary><p>Browse and index JPEG, PNG, BMP, WebP, TIFF, and HEIC or HEIF photos on Windows, and camera RAW files: DNG, CR2, CR3, NEF, NRW, ARW, RAF, ORF, RW2, PEF, and SRW. For RAW files, LIMO uses the preview your camera embeds; it doesn’t develop RAW files. The viewer shows camera metadata when the file contains supported EXIF fields.</p></details>
-    <details><summary>What AI does LIMO use for face search?</summary><p>LIMO uses face models from the open-source dlib library: a detector that finds faces and a neural network that describes each face so photos of the same person can be matched. They run entirely on your PC. <a href="face-search/#faq">More about how face search works</a>.</p></details>
-    <details><summary>Does LIMO learn from my corrections?</summary><p>Yes, for each person you search. Confirmed faces become extra examples, rejected faces hide their lookalikes, and after a few answers LIMO tunes matching for that person. If LIMO marked the wrong face in a photo, choose <strong>Wrong face…</strong> and pick the right one. <a href="face-search/#faq">Questions about face search</a>.</p></details>
+    <details><summary>Are my photos uploaded to find faces?</summary><p>No. LIMO finds and compares faces on your own computer, even without an internet connection. <a href="face-search/#faq">More face search questions</a>.</p></details>
+    <details><summary>LIMO marked the wrong face in a group photo. How do I fix it?</summary><p>Choose <strong>Wrong face…</strong> under the photo and pick the right person. LIMO learns from it, and every thumbs up or down helps it get better at finding that person. <a href="face-search/#faq">More face search questions</a>.</p></details>
     <details><summary>Does LIMO need an internet connection?</summary><p>Download the installer once. After that, indexing, auto-categorization, face search, and photo metadata viewing work offline.</p></details>
     <details><summary>Will LIMO remember my library after I quit?</summary><p>Yes. Current releases save the folder and completed index in your Windows profile. If LIMO 1.0.0 already lost its temporary index, select the folder again once after upgrading.</p></details>
     <details><summary>Is LIMO a Picasa alternative?</summary><p>For local photo browsing and face search, yes: Picasa inspired LIMO, and it offers those workflows on Windows along with resumable scans and an EXIF viewer. It doesn’t edit photos, build albums, or sync to the web. <a href="#why">Why I built LIMO</a>. LIMO is not affiliated with Google.</p></details>

@@ -17,7 +17,7 @@ LIMO was inspired by Picasa's local photo browsing and face search, and is an in
 
 - [Project homepage](https://avijitroy.com/limo/): Features, screenshots, and frequently asked questions.
 - [Face Search Guide](https://avijitroy.com/limo/face-search/): Reference photos, the Matching setting, learning from answers, and missing results.
-- [Face search questions](https://avijitroy.com/limo/face-search/#faq): Which face models LIMO uses, how it learns from answers, lookalike relatives, Wrong face, and why it does not use perceptual hashing for people.
+- [Face search questions](https://avijitroy.com/limo/face-search/#faq): Fixing the wrong face in a group photo, relatives who look alike, undoing an answer, faces LIMO misses, and whether photos are uploaded.
 - [Face-search walkthrough](https://avijitroy.com/limo/#face-search)
 - [User guide](https://avijitroy.com/limo/guide.md): Installation, face search, EXIF, and scan troubleshooting in Markdown.
 - [Privacy and local storage](https://avijitroy.com/limo/privacy/): Local app data and project website analytics.

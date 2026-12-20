@@ -23,6 +23,13 @@ Face search used to compare every face with the reference photo and a fixed cut-
 - **Mistakes can be fixed.** A face you confirmed reads **Confirmed by you** instead of a 100% match, with **Wrong face…** and **Undo**. **Forget match answers** in the person menu starts over.
 - **Matching in plain words.** **Match tolerance** is now **Matching**, from Very strict to Very relaxed, with the number in its tooltip.
 
+Under the hood:
+
+- Faces are found and described by dlib, called directly: the HOG detector (upsampled once), the 5-point landmark model, and the ResNet encoder, which gives each face a 128-dimensional descriptor compared by Euclidean distance. face_recognition is no longer a dependency, and its 68-point model and CNN detector are no longer loaded or shipped.
+- Learning is relevance feedback on those descriptors, not reinforcement learning or model training. Confirmed faces are extra positive examples. Rejected faces are negative examples: a face nearer a rejected face than to any positive example is hidden. The per-person cut-off is the one that misclassifies the fewest answered faces, measuring confirmed faces leave-one-out, clamped to 0.35-0.70, after at least three answers of both kinds. Review matches picks unanswered faces within 0.08 of the cut-off (uncertainty sampling), and re-asks confirmed faces farther than the cut-off from every other example, and rejected faces closer than 0.42. See `engine/face_learning.py`.
+- Face boxes are stored as fractions of the analysed image in a new nullable `face_box` column (database version 3). Faces indexed before 1.7 get theirs in a helper process that re-detects the photo and takes the face whose descriptor is within 0.15 of the stored one.
+- Perceptual hashing is not used for faces: it matches copies of a picture, not people. Similar-photo review uses a 64-bit gradient hash plus a 4 x 4 colour signature.
+
 #### RAW, HEIC and TIFF photos
 
 - Index and view camera RAW files: DNG, CR2, CR3, NEF, NRW, ARW, RAF, ORF, RW2, PEF and SRW. LIMO reads the JPEG preview the camera embeds in each RAW file, so a RAW photo indexes as fast as a JPEG; RAW files whose preview is too small to find faces in are developed at half size instead. Photo Info shows the RAW format, its full dimensions and the camera details.
