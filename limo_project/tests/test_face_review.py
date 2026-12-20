@@ -351,3 +351,30 @@ def test_wrong_face_with_no_other_face_offers_to_reject_it(photo_with_two_faces)
     window.on_wrong_face(path, mother_id)
     assert "no other face" in asked[0]
     assert window.db.get_feedback_for_reference("reference.jpg") == {mother_id: 0}
+
+
+def test_selected_photos_can_be_answered_together(app, tmp_path):
+    import time
+    from limo_project.ui.main_window import MainWindow
+
+    window = MainWindow(tmp_path / "library.db")
+    try:
+        ids = add_faces(window.db.db_path, tmp_path, [unit(1, 0.30), unit(2, 0.32), unit(3, 0.34)])
+        window.set_face_reference("reference.jpg", np.zeros(128), b"")
+        deadline = time.monotonic() + 10
+        while time.monotonic() < deadline and (window.gallery_thread is not None or len(window.gallery_items) < 3):
+            app.processEvents()
+            time.sleep(0.01)
+        paths = {item["embedding_id"]: item["absolute_path"] for item in window.gallery_items}
+        window.selected_files = {paths[ids[0]], paths[ids[1]]}
+        window.on_selection_answered(paths[ids[0]], 1)  # right-click inside the selection: both photos
+        assert window.db.get_feedback_for_reference("reference.jpg") == {ids[0]: 1, ids[1]: 1}
+        assert "2 photos" in window.status_label.text()
+        window.on_selection_answered(paths[ids[2]], 0)  # a photo outside the selection: just that one
+        assert window.db.get_feedback_for_reference("reference.jpg")[ids[2]] == 0
+        deadline = time.monotonic() + 20  # let background work end before the window goes
+        while time.monotonic() < deadline and (window.gallery_thread is not None or window.face_box_thread is not None):
+            app.processEvents()
+            time.sleep(0.01)
+    finally:
+        window.close()

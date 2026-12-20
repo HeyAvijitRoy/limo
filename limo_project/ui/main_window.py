@@ -666,6 +666,7 @@ class ImageTile(QWidget):
     feedbackClicked = pyqtSignal(str, int, int) # file_path, embedding_id, is_match
     answerCleared = pyqtSignal(str, int)        # file_path, embedding_id
     wrongFace = pyqtSignal(str, int)            # file_path, embedding_id: the marked face is not the person
+    selectionAnswered = pyqtSignal(str, int)    # file_path, is_match: answer for this photo, or the selection it is in
     categoryChanged = pyqtSignal(str, str)      # file_path, new_category
     selectionChanged = pyqtSignal(str, bool)     # file_path, is_selected
     rightClicked = pyqtSignal(str)              # file_path
@@ -678,6 +679,7 @@ class ImageTile(QWidget):
         self.file_path = file_path
         self.embedding_id = embedding_id
         self.face_box = face_box  # (top, right, bottom, left) fractions: marks which face a result is about
+        self.selection_count = lambda: 1  # how many photos a menu answer applies to; set by the window
         self.thumbnail_pixmap = None
         self.is_selected = is_selected
         self.disk_only = disk_only
@@ -912,6 +914,14 @@ class ImageTile(QWidget):
         menu.addAction(original_action)
         menu.addAction("Remove from Favorites" if self.favorite else "Add to Favorites",
                        lambda: self.favoriteClicked.emit(self.file_path, not self.favorite))
+        if self.embedding_id is not None and not self.disk_only:
+            # a face-search result: answer for this photo, or for every selected photo at once
+            count = self.selection_count()
+            suffix = f" ({count} photos)" if count > 1 else ""
+            menu.addSeparator()
+            menu.addAction(f"Same person{suffix}", lambda: self.selectionAnswered.emit(self.file_path, 1))
+            menu.addAction(f"Not them{suffix}", lambda: self.selectionAnswered.emit(self.file_path, 0))
+            menu.addSeparator()
         if not self.disk_only:
             cat_menu = QMenu("Change Category", menu)
             cat_menu.setStyleSheet(menu.styleSheet())
@@ -2592,6 +2602,18 @@ class MainWindow(QMainWindow):
             self.db.set_face_boxes({ids[choice]: (top / height, right / width, bottom / height, left / width)})
             self.answer_faces({embedding_id: 0, ids[choice]: 1}, "Confirmed the right face and rejected the other.")
 
+    def on_selection_answered(self, file_path, is_match):
+        """Answer for every selected face-search result at once, or for this one if it isn't selected."""
+        if not self.ref_file_path:
+            return
+        targets = self.selected_files if file_path in self.selected_files else {file_path}
+        answers = {item["embedding_id"]: is_match for item in self.gallery_items
+                   if isinstance(item, dict) and item.get("embedding_id") is not None
+                   and item["absolute_path"] in targets}
+        if answers:
+            who = "the person" if is_match else "not the person"
+            self.answer_faces(answers, f"Marked {plural(len(answers), 'photo')} as {who}.")
+
     def answer_faces(self, answers, message):
         for face_id, is_match in answers.items():
             self.record_face_answer(face_id, is_match)
@@ -2622,7 +2644,8 @@ class MainWindow(QMainWindow):
         CategoryClassifier.train_model(self.db)
         self.selected_files.clear()
         self.update_gallery_selection()
-        self.status_label.setText(f"Category of {len(targets)} photo(s) modified to '{new_category}'. ML model reinforced.")
+        self.status_label.setText(f"Moved {plural(len(targets), 'photo')} to {new_category}. "
+                                  "LIMO will sort similar photos the same way.")
         self.request_gallery(preserve_scroll=True)
 
     def on_tile_selection_changed(self, file_path, is_selected):
@@ -2806,5 +2829,7 @@ class MainWindow(QMainWindow):
             tile.feedbackClicked.connect(self.on_feedback_received)
             tile.answerCleared.connect(self.on_answer_cleared)
             tile.wrongFace.connect(self.on_wrong_face)
+            tile.selectionAnswered.connect(self.on_selection_answered)
+            tile.selection_count = lambda path=path: len(self.selected_files) if path in self.selected_files else 1
             tile.categoryChanged.connect(self.on_category_changed_manually)
         return tile
