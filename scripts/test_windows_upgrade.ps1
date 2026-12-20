@@ -1,5 +1,5 @@
 param(
-    [Parameter(Mandatory)][ValidateSet('1.4.1', '1.5.0')][string]$PriorVersion,
+    [Parameter(Mandatory)][ValidateSet('1.4.1', '1.5.0', '1.7.0')][string]$PriorVersion,
     [string]$OutputDirectory = 'dist'
 )
 
@@ -39,6 +39,7 @@ if ($LASTEXITCODE -ne 0 -or $version -notmatch '^\d+\.\d+\.\d+$') { throw 'Inval
 
 $hashes = @{
     '1.4.1' = '66f14b3a95c61bd51c030edc2a56e0764a2a89812c7d04d3a78a5e856bde91ec'
+    '1.7.0' = '18d992975dfea34ec3225411afd2888b4622c6bdf93b9e777432fd187a970849'
     '1.5.0' = '49f4b88262b915bd215218f151e4eddab21aab47175f3a3e36c3cb3bd8762977'
 }
 $prior = Join-Path $env:RUNNER_TEMP "LIMO_Setup-$PriorVersion.exe"

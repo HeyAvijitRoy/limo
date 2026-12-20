@@ -16,7 +16,7 @@ Keep the private key and its backup offline. Keep the passphrase separate. Recor
 
 ## Build a Windows release candidate
 
-Push the release branch to trigger **Windows release candidate**, or run it from GitHub Actions. The workflow tests the source, builds both versioned executables and `SHA256SUMS.txt`, then tests upgrades from the published 1.4.1 and 1.5.0 installers on separate disposable Windows runners. Each job seeds a library with the corresponding release code, verifies that setup preserves it, and checks the migrated settings, photo, thumbnail and face embedding with the current code. Wait for both upgrade jobs to pass before signing. Download the artifact from a successful run and record its source commit. GitHub Actions has read-only repository access and does not receive the private key.
+Push the release branch to trigger **Windows release candidate**, or run it from GitHub Actions. The workflow tests the source, builds both versioned executables and `SHA256SUMS.txt`, then tests upgrades from the published 1.4.1, 1.5.0 and 1.7.0 installers on separate disposable Windows runners. Each job seeds a library with the corresponding release code, verifies that setup preserves it, and checks the migrated settings, photo, thumbnail and face embedding with the current code. Wait for all upgrade jobs to pass before signing. Download the artifact from a successful run and record its source commit. GitHub Actions has read-only repository access and does not receive the private key.
 
 ## Sign each release
 
