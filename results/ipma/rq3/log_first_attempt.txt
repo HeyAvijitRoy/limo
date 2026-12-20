@@ -1,0 +1,46 @@
+== prepare 13:55:51
+library 4500, pool 500
+== scaling 13:56:01
+{"photos": 1000, "config": "4", "trial": 1, "wall_s": 85.38616279995767, "updated": 1000, "failed": 0, "peak_rss_total_mb": 498.1875, "cpu_s": 244.375}
+{"photos": 1000, "config": "4", "trial": 2, "wall_s": 82.77094070002204, "updated": 1000, "failed": 0, "peak_rss_total_mb": 504.5, "cpu_s": 242.546875}
+{"photos": 1000, "config": "4", "trial": 3, "wall_s": 82.42122829996515, "updated": 1000, "failed": 0, "peak_rss_total_mb": 498.51953125, "cpu_s": 242.0}
+{"photos": 4500, "config": "4", "trial": 1, "wall_s": 356.6815715999692, "updated": 4500, "failed": 0, "peak_rss_total_mb": 516.06640625, "cpu_s": 1038.578125}
+{"photos": 4500, "config": "4", "trial": 2, "wall_s": 353.4112194000045, "updated": 4500, "failed": 0, "peak_rss_total_mb": 512.0859375, "cpu_s": 1050.4375}
+{"photos": 4500, "config": "4", "trial": 3, "wall_s": 356.7027605000185, "updated": 4500, "failed": 0, "peak_rss_total_mb": 514.265625, "cpu_s": 1054.546875}
+{"photos": 1000, "config": "2", "trial": 1, "wall_s": 121.69359480001731, "updated": 1000, "failed": 0, "peak_rss_total_mb": 278.6953125, "cpu_s": 211.25}
+{"photos": 4500, "config": "2", "trial": 1, "wall_s": 530.1444502999657, "updated": 4500, "failed": 0, "peak_rss_total_mb": 290.70703125, "cpu_s": 917.265625}
+{"photos": 1000, "config": "1", "trial": 1, "wall_s": 211.14443600003142, "updated": 1000, "failed": 0, "peak_rss_total_mb": 140.15234375, "cpu_s": 211.390625}
+{"photos": 4500, "config": "1", "trial": 1, "wall_s": 930.9161902999622, "updated": 4500, "failed": 0, "peak_rss_total_mb": 151.97265625, "cpu_s": 931.59375}
+{"photos": 1000, "config": "c2", "trial": 1, "wall_s": 183.40129969996633, "updated": 1000, "failed": 0, "peak_rss_total_mb": 282.0703125, "cpu_s": 285.3125}
+{"photos": 4500, "config": "c2", "trial": 1, "wall_s": 756.9438579999842, "updated": 4500, "failed": 0, "peak_rss_total_mb": 290.03125, "cpu_s": 1195.3125}
+== scenarios 15:03:42
+{"scenario": "unchanged", "fraction": 0.0, "trial": 2, "wall_s": 0.123380700009875, "updated": 0, "unchanged": 4500, "missing": 0, "peak_rss_total_mb": 53.625}
+{"scenario": "unchanged", "fraction": 0.0, "trial": 3, "wall_s": 0.11040039994986728, "updated": 0, "unchanged": 4500, "missing": 0, "peak_rss_total_mb": 58.8515625}
+{"scenario": "add", "fraction": 0.01, "trial": 1, "wall_s": 3.9994278000085615, "updated": 45, "unchanged": 4500, "missing": 0, "peak_rss_total_mb": 492.203125}
+{"scenario": "add", "fraction": 0.01, "trial": 2, "wall_s": 4.027807999984361, "updated": 45, "unchanged": 4500, "missing": 0, "peak_rss_total_mb": 484.171875}
+{"scenario": "add", "fraction": 0.01, "trial": 3, "wall_s": 3.78661920002196, "updated": 45, "unchanged": 4500, "missing": 0, "peak_rss_total_mb": 486.94140625}
+{"scenario": "add", "fraction": 0.1, "trial": 1, "wall_s": 32.850010800000746, "updated": 450, "unchanged": 4500, "missing": 0, "peak_rss_total_mb": 498.05859375}
+{"scenario": "add", "fraction": 0.1, "fresh_wall_s": 366.7717678999761, "files_incremental": 4950, "files_fresh": 4950, "same_file_set": true, "files_with_identical_encodings": 4950, "faces_incremental": 897, "faces_fresh": 897, "rows_marked_unavailable": 0}
+{"scenario": "add", "fraction": 0.1, "trial": 2, "wall_s": 33.055210900027305, "updated": 450, "unchanged": 4500, "missing": 0, "peak_rss_total_mb": 498.7734375}
+{"scenario": "add", "fraction": 0.1, "trial": 3, "wall_s": 33.987506000034045, "updated": 450, "unchanged": 4500, "missing": 0, "peak_rss_total_mb": 499.5546875}
+{"scenario": "touch", "fraction": 0.01, "trial": 1, "wall_s": 4.704271399998106, "updated": 45, "unchanged": 4455, "missing": 0, "peak_rss_total_mb": 480.71875}
+{"scenario": "touch", "fraction": 0.01, "trial": 2, "wall_s": 4.409023899992462, "updated": 45, "unchanged": 4455, "missing": 0, "peak_rss_total_mb": 485.0234375}
+{"scenario": "touch", "fraction": 0.01, "trial": 3, "wall_s": 3.6910931000020355, "updated": 45, "unchanged": 4455, "missing": 0, "peak_rss_total_mb": 472.44921875}
+{"scenario": "touch", "fraction": 0.1, "trial": 1, "wall_s": 36.497760300000664, "updated": 450, "unchanged": 4050, "missing": 0, "peak_rss_total_mb": 501.703125}
+{"scenario": "touch", "fraction": 0.1, "fresh_wall_s": 335.9892083000159, "files_incremental": 4500, "files_fresh": 4500, "same_file_set": true, "files_with_identical_encodings": 4500, "faces_incremental": 825, "faces_fresh": 825, "rows_marked_unavailable": 0}
+{"scenario": "touch", "fraction": 0.1, "trial": 2, "wall_s": 32.54343250003876, "updated": 450, "unchanged": 4050, "missing": 0, "peak_rss_total_mb": 501.60546875}
+{"scenario": "touch", "fraction": 0.1, "trial": 3, "wall_s": 31.29307430004701, "updated": 450, "unchanged": 4050, "missing": 0, "peak_rss_total_mb": 504.26953125}
+{"scenario": "move", "fraction": 0.1, "trial": 1, "wall_s": 36.65191719995346, "updated": 450, "unchanged": 4050, "missing": 450, "peak_rss_total_mb": 503.08984375}
+{"scenario": "move", "fraction": 0.1, "fresh_wall_s": 334.33314619999146, "files_incremental": 4500, "files_fresh": 4500, "same_file_set": true, "files_with_identical_encodings": 4500, "faces_incremental": 825, "faces_fresh": 825, "rows_marked_unavailable": 450}
+Traceback (most recent call last):
+  File "research\ipma\rq3_incremental.py", line 288, in <module>
+    main()
+  File "research\ipma\rq3_incremental.py", line 284, in main
+    {"prepare": prepare, "scaling": scaling, "scenarios": scenarios}[args.step](args)
+  File "research\ipma\rq3_incremental.py", line 272, in scenarios
+    mutation.revert()
+  File "research\ipma\rq3_incremental.py", line 176, in revert
+    step[1].rmdir()
+  File "<python>\Lib\pathlib.py", line 1351, in rmdir
+    os.rmdir(self)
+OSError: [WinError 145] The directory is not empty: 'research\\datasets\\rq3_work\\library\\moved'

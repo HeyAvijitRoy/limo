@@ -1,0 +1,26 @@
+== scenarios rerun 15:26:03
+{"scenario": "unchanged", "fraction": 0.0, "trial": 1, "wall_s": 0.12915009999414906, "updated": 0, "unchanged": 4500, "missing": 0, "peak_rss_total_mb": 53.49609375}
+{"scenario": "unchanged", "fraction": 0.0, "trial": 2, "wall_s": 0.10623239999404177, "updated": 0, "unchanged": 4500, "missing": 0, "peak_rss_total_mb": 52.71875}
+{"scenario": "unchanged", "fraction": 0.0, "trial": 3, "wall_s": 0.10898550000274554, "updated": 0, "unchanged": 4500, "missing": 0, "peak_rss_total_mb": 53.68359375}
+{"scenario": "add", "fraction": 0.01, "trial": 1, "wall_s": 4.3289436000050046, "updated": 45, "unchanged": 4500, "missing": 0, "peak_rss_total_mb": 477.9140625}
+{"scenario": "add", "fraction": 0.01, "trial": 2, "wall_s": 4.275474799971562, "updated": 45, "unchanged": 4500, "missing": 0, "peak_rss_total_mb": 475.3515625}
+{"scenario": "add", "fraction": 0.01, "trial": 3, "wall_s": 4.3403341000084765, "updated": 45, "unchanged": 4500, "missing": 0, "peak_rss_total_mb": 483.890625}
+{"scenario": "add", "fraction": 0.1, "trial": 1, "wall_s": 33.49510159995407, "updated": 450, "unchanged": 4500, "missing": 0, "peak_rss_total_mb": 498.359375}
+{"scenario": "add", "fraction": 0.1, "fresh_wall_s": 363.71245999995153, "files_incremental": 4950, "files_fresh": 4950, "same_file_set": true, "files_with_identical_encodings": 4950, "faces_incremental": 897, "faces_fresh": 897, "rows_marked_unavailable": 0}
+{"scenario": "add", "fraction": 0.1, "trial": 2, "wall_s": 33.400025799986906, "updated": 450, "unchanged": 4500, "missing": 0, "peak_rss_total_mb": 504.6484375}
+{"scenario": "add", "fraction": 0.1, "trial": 3, "wall_s": 32.66985679999925, "updated": 450, "unchanged": 4500, "missing": 0, "peak_rss_total_mb": 496.9921875}
+{"scenario": "touch", "fraction": 0.01, "trial": 1, "wall_s": 4.568913600000087, "updated": 45, "unchanged": 4455, "missing": 0, "peak_rss_total_mb": 493.73046875}
+{"scenario": "touch", "fraction": 0.01, "trial": 2, "wall_s": 4.461856300011277, "updated": 45, "unchanged": 4455, "missing": 0, "peak_rss_total_mb": 482.55078125}
+{"scenario": "touch", "fraction": 0.01, "trial": 3, "wall_s": 3.7722704999614507, "updated": 45, "unchanged": 4455, "missing": 0, "peak_rss_total_mb": 484.0390625}
+{"scenario": "touch", "fraction": 0.1, "trial": 1, "wall_s": 36.43436660000589, "updated": 450, "unchanged": 4050, "missing": 0, "peak_rss_total_mb": 506.19140625}
+{"scenario": "touch", "fraction": 0.1, "fresh_wall_s": 449.60438509995583, "files_incremental": 4500, "files_fresh": 4500, "same_file_set": true, "files_with_identical_encodings": 4500, "faces_incremental": 825, "faces_fresh": 825, "rows_marked_unavailable": 0}
+{"scenario": "touch", "fraction": 0.1, "trial": 2, "wall_s": 45.69452439999441, "updated": 450, "unchanged": 4050, "missing": 0, "peak_rss_total_mb": 505.16796875}
+{"scenario": "touch", "fraction": 0.1, "trial": 3, "wall_s": 44.02501179999672, "updated": 450, "unchanged": 4050, "missing": 0, "peak_rss_total_mb": 502.55078125}
+{"scenario": "move", "fraction": 0.1, "trial": 1, "wall_s": 51.52604090003297, "updated": 450, "unchanged": 4050, "missing": 450, "peak_rss_total_mb": 499.21875}
+{"scenario": "move", "fraction": 0.1, "fresh_wall_s": 459.4852546000038, "files_incremental": 4500, "files_fresh": 4500, "same_file_set": true, "files_with_identical_encodings": 4500, "faces_incremental": 825, "faces_fresh": 825, "rows_marked_unavailable": 450}
+{"scenario": "move", "fraction": 0.1, "trial": 2, "wall_s": 43.157369300024584, "updated": 450, "unchanged": 4050, "missing": 450, "peak_rss_total_mb": 503.5859375}
+{"scenario": "move", "fraction": 0.1, "trial": 3, "wall_s": 39.840814399998635, "updated": 450, "unchanged": 4050, "missing": 450, "peak_rss_total_mb": 506.1484375}
+{"scenario": "delete", "fraction": 0.1, "trial": 1, "wall_s": 0.2187745999544859, "updated": 0, "unchanged": 4050, "missing": 450, "peak_rss_total_mb": 58.86328125}
+{"scenario": "delete", "fraction": 0.1, "fresh_wall_s": 396.0131124999607, "files_incremental": 4050, "files_fresh": 4050, "same_file_set": true, "files_with_identical_encodings": 4050, "faces_incremental": 727, "faces_fresh": 727, "rows_marked_unavailable": 450}
+{"scenario": "delete", "fraction": 0.1, "trial": 2, "wall_s": 0.2375076999887824, "updated": 0, "unchanged": 4050, "missing": 450, "peak_rss_total_mb": 60.625}
+{"scenario": "delete", "fraction": 0.1, "trial": 3, "wall_s": 0.17774839996127412, "updated": 0, "unchanged": 4050, "missing": 450, "peak_rss_total_mb": 59.28125}

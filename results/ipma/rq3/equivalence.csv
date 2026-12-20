@@ -1,0 +1,5 @@
+scenario,fraction,fresh_wall_s,files_incremental,files_fresh,same_file_set,files_with_identical_encodings,faces_incremental,faces_fresh,rows_marked_unavailable
+add,0.1,363.71245999995153,4950,4950,True,4950,897,897,0
+touch,0.1,449.60438509995583,4500,4500,True,4500,825,825,0
+move,0.1,459.4852546000038,4500,4500,True,4500,825,825,450
+delete,0.1,396.0131124999607,4050,4050,True,4050,727,727,450
