@@ -42,6 +42,7 @@ Under the hood:
 
 ### Changed
 
+- **Find Duplicates** is a button beside **Scan Now** instead of an item buried in the Library menu, and **Support LIMO** sits in the menu bar, apart from Help.
 - About 77 MB less memory in the app and in each indexing process: LIMO now loads only the face models it uses. Face results are unchanged.
 - The Windows download is smaller: it no longer carries OpenCV's video library or unused face models.
 - Duplicate review uses less memory on large PNG, WebP, TIFF and HEIC photos: they are shrunk before they are compared, as JPEGs already were.
