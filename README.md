@@ -8,8 +8,8 @@
 <p align="center">Picasa’s local browsing and face search inspired LIMO. This independent project is unaffiliated with Google.</p>
 
 <p align="center">
-  <a href="https://github.com/HeyAvijitRoy/limo/releases/download/v1.7.2/LIMO_Setup-1.7.2.exe"><img alt="Windows installer, version 1.7.2" src="https://img.shields.io/badge/Windows%20installer-1.7.2-15599B?style=for-the-badge"></a>
-  <a href="https://github.com/HeyAvijitRoy/limo/releases/download/v1.7.2/LIMO-1.7.2.exe"><img alt="Standalone EXE" src="https://img.shields.io/badge/Standalone%20EXE-15599B?style=for-the-badge"></a>
+  <a href="https://github.com/HeyAvijitRoy/limo/releases/download/v1.7.3/LIMO_Setup-1.7.3.exe"><img alt="Windows installer, version 1.7.3" src="https://img.shields.io/badge/Windows%20installer-1.7.3-15599B?style=for-the-badge"></a>
+  <a href="https://github.com/HeyAvijitRoy/limo/releases/download/v1.7.3/LIMO-1.7.3.exe"><img alt="Standalone EXE" src="https://img.shields.io/badge/Standalone%20EXE-15599B?style=for-the-badge"></a>
 </p>
 
 <p align="center">
@@ -41,7 +41,11 @@
 - **Windows filename support.** Browse and index photos in paths with spaces, accented characters, and other Unicode text.
 - **Local processing.** Indexing, face comparisons, category suggestions, and metadata reads happen on your PC. [Privacy and local storage](https://avijitroy.com/limo/privacy/).
 
-## Latest release 1.7.2
+## Latest release 1.7.3
+
+**Library → Reset Library Index** now erases face data from the library database file. Earlier versions deleted the index entries but left face encodings and thumbnails readable in the file until the space was reused. LIMO now overwrites everything it deletes from the index and compacts the database when you reset it. [1.7.3 release notes](https://github.com/HeyAvijitRoy/limo/releases/tag/v1.7.3)
+
+### Setup notice in 1.7.2
 
 Windows Setup now introduces LIMO and explains its licenses, warranty, and privacy. It installs the license texts and third-party notices alongside the app. [1.7.2 release notes](https://github.com/HeyAvijitRoy/limo/releases/tag/v1.7.2)
 
@@ -60,7 +64,7 @@ Every change, version by version, is in the [changelog](CHANGELOG.md). Downloads
 
 ## Getting started
 
-1. Run the Windows installer or open the standalone EXE on 64-bit Windows. [SHA-256 checksums](https://github.com/HeyAvijitRoy/limo/releases/download/v1.7.2/SHA256SUMS.txt)
+1. Run the Windows installer or open the standalone EXE on 64-bit Windows. [SHA-256 checksums](https://github.com/HeyAvijitRoy/limo/releases/download/v1.7.3/SHA256SUMS.txt)
 2. Select **Choose Folder**. LIMO opens **Browse Disk** and starts indexing JPEG, PNG, BMP, WebP, TIFF, HEIC, HEIF (including Canon HIF), and camera RAW photos (DNG, CR2, CR3, NEF, NRW, ARW, RAF, ORF, RW2, PEF, and SRW).
 3. Double-click a photo to open the viewer. Press **I** for Photo Info, or open **Face Search** and choose a reference photo to look for matches in the index.
 4. If you close the window with close-to-tray enabled, double-click the tray icon to return. Choose **Quit LIMO** from the tray or Library menu to exit.

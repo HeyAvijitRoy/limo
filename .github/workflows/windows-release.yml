@@ -71,6 +71,8 @@ jobs:
             revision: 5378bae929d3ff549c155f5b423de47a6dfb89c3
           - version: '1.7.1'
             revision: 281886613e50819d007711349b09619840d05b9e
+          - version: '1.7.2'
+            revision: 432208c260c7c6f62714b7c19778b35301730a18
           - version: '1.5.0'
             revision: 187299528a38befe6419029baaf1d09d170b1303
     steps:
