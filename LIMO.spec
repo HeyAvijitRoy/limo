@@ -6,6 +6,28 @@ from importlib.metadata import distribution
 
 version = run_path(str(Path(SPECPATH) / "limo_project" / "__init__.py"))["__version__"]
 
+# Windows version resource: the same product and publisher names as the installer, so that Windows
+# and code-signing services see consistent product metadata on both downloads.
+from PyInstaller.utils.win32.versioninfo import (FixedFileInfo, StringFileInfo, StringStruct, StringTable,
+                                                 VarFileInfo, VarStruct, VSVersionInfo)
+_numbers = tuple(int(part) for part in version.split(".")) + (0,)
+version_info = VSVersionInfo(
+    ffi=FixedFileInfo(filevers=_numbers, prodvers=_numbers),
+    kids=[
+        StringFileInfo([StringTable("040904B0", [
+            StringStruct("CompanyName", "Avijit Roy"),
+            StringStruct("FileDescription", "Local Intelligent Media Organizer (LIMO)"),
+            StringStruct("FileVersion", version),
+            StringStruct("InternalName", "LIMO"),
+            StringStruct("LegalCopyright", "Copyright (c) 2026 Avijit Roy. MIT License; Windows build GPLv3."),
+            StringStruct("OriginalFilename", f"LIMO-{version}.exe"),
+            StringStruct("ProductName", "Local Intelligent Media Organizer (LIMO)"),
+            StringStruct("ProductVersion", version),
+        ])]),
+        VarFileInfo([VarStruct("Translation", [0x0409, 1200])]),
+    ],
+)
+
 datas = [
     # only the face models LIMO loads (see limo_project/engine/faces.py), not the 100 MB 68-point model
     (str(distribution('face_recognition_models').locate_file('face_recognition_models/models') / name), 'models')
@@ -59,4 +81,5 @@ exe = EXE(
     codesign_identity=None,
     entitlements_file=None,
     icon='installer\\logo.ico',
+    version=version_info,
 )

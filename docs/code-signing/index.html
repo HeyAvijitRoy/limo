@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en-US">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>LIMO Code Signing Policy | Windows Release Signing</title>
+  <meta name="description" content="How LIMO's Windows downloads are built and signed, who approves each release, and what the app sends over the network.">
+  <meta name="robots" content="index, follow, max-image-preview:large">
+  <meta name="theme-color" content="#10151d">
+  <link rel="canonical" href="https://avijitroy.com/limo/code-signing/">
+  <link rel="describedby" type="text/plain" href="https://avijitroy.com/limo/llms.txt">
+
+  <link rel="icon" href="../assets/favicon.ico">
+  <link rel="stylesheet" href="../styles.css">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="LIMO (Local Intelligent Media Organizer)">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:title" content="LIMO Code Signing Policy | Windows Release Signing">
+  <meta property="og:description" content="How LIMO's Windows downloads are built and signed, who approves each release, and what the app sends over the network.">
+  <meta property="og:url" content="https://avijitroy.com/limo/code-signing/">
+  <meta property="og:image" content="https://avijitroy.com/limo/assets/limo-social-card.jpg?v=1.7.3">
+  <meta property="og:image:alt" content="LIMO 1.7 showing four face matches with highlighted faces and review controls on Windows">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="LIMO Code Signing Policy | Windows Release Signing">
+  <meta name="twitter:description" content="How LIMO's Windows downloads are built and signed, who approves each release, and what the app sends over the network.">
+  <meta name="twitter:image" content="https://avijitroy.com/limo/assets/limo-social-card.jpg?v=1.7.3">
+  <meta name="twitter:image:alt" content="LIMO 1.7 showing four face matches with highlighted faces and review controls on Windows">
+  <script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebPage",
+      "@id": "https://avijitroy.com/limo/code-signing/#page",
+      "url": "https://avijitroy.com/limo/code-signing/",
+      "name": "LIMO Code Signing Policy | Windows Release Signing",
+      "description": "How LIMO's Windows downloads are built and signed, who approves each release, and what the app sends over the network.",
+      "inLanguage": "en-US",
+      "isPartOf": {
+        "@id": "https://avijitroy.com/limo/#website"
+      },
+      "about": {
+        "@id": "https://avijitroy.com/limo/#software"
+      },
+      "dateModified": "2026-12-20",
+      "breadcrumb": {
+        "@id": "https://avijitroy.com/limo/code-signing/#breadcrumb"
+      }
+    },
+    {
+      "@type": "BreadcrumbList",
+      "@id": "https://avijitroy.com/limo/code-signing/#breadcrumb",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "LIMO",
+          "item": "https://avijitroy.com/limo/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "Code signing policy",
+          "item": "https://avijitroy.com/limo/code-signing/"
+        }
+      ]
+    }
+  ]
+}
+  </script>
+  <script async src="https://www.googletagmanager.com/gtag/js?id=G-Y4VM6347X4"></script>
+  <script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag() { dataLayer.push(arguments); }
+    gtag('js', new Date());
+    gtag('config', 'G-Y4VM6347X4');
+  </script>
+</head>
+<body>
+  <a class="skip" href="#content">Skip to content</a>
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="../" aria-label="LIMO home"><img src="../assets/limo-mark.webp" alt="LIMO logo" width="35" height="35">LIMO</a>
+      <nav aria-label="Main navigation"><a href="../#features">Features</a><a href="../guide/">Guide</a><a href="../privacy/">Privacy</a><a href="../release-notes/">Release notes</a></nav>
+      <a class="button header-download" href="https://github.com/HeyAvijitRoy/limo/releases/download/v1.7.3/LIMO_Setup-1.7.3.exe">Download for Windows</a>
+    </div>
+  </header>
+  <main id="content" class="wrap inner-page">
+    <nav class="breadcrumbs" aria-label="Breadcrumb"><a href="../">LIMO</a> <span aria-hidden="true">/</span> <span aria-current="page">Code signing policy</span></nav>
+
+<h1>Code signing policy</h1>
+<p class="lead">How LIMO&rsquo;s Windows downloads are built, signed and approved.</p>
+<p><strong>Status:</strong> LIMO is applying to SignPath Foundation for free code signing. Until the application is approved, releases are not Authenticode-signed; releases up to and including 1.7.3 are unsigned, and their SHA-256 checksums are published with each release.</p>
+<section><h2>Signing service</h2><p>Free code signing provided by <a href="https://signpath.io/">SignPath.io</a>, certificate by <a href="https://signpath.org/">SignPath Foundation</a>.</p></section>
+<section><h2>What is signed</h2><p>Only the two Windows downloads of each LIMO release are signed: the installer <code>LIMO_Setup-&lt;version&gt;.exe</code> and the standalone <code>LIMO-&lt;version&gt;.exe</code>. Both are built by the <a href="https://github.com/HeyAvijitRoy/limo/blob/main/.github/workflows/windows-release.yml">Windows release candidate</a> workflow on GitHub Actions from the public source code in the <a href="https://github.com/HeyAvijitRoy/limo">LIMO repository</a>. The same workflow tests the source and tests upgrades from earlier releases before anything is signed. Open-source components bundled with LIMO, listed in the <a href="https://github.com/HeyAvijitRoy/limo/blob/main/THIRD-PARTY-NOTICES.md">third-party notices</a>, are included as their projects publish them.</p>
+<p>Separately from Windows code signing, every release carries update metadata signed with an offline Ed25519 key. LIMO&rsquo;s built-in updater installs a new version only if that signature verifies. See <a href="https://github.com/HeyAvijitRoy/limo/blob/main/installer/UPDATE-SIGNING.md">how LIMO updates are signed</a>.</p></section>
+<section><h2>Team roles</h2>
+<ul>
+  <li><strong>Committers and reviewers:</strong> <a href="https://github.com/HeyAvijitRoy">Avijit Roy</a> (maintainer). Changes proposed by anyone else, for example in pull requests, are reviewed by the maintainer before they are merged.</li>
+  <li><strong>Approvers:</strong> <a href="https://github.com/HeyAvijitRoy">Avijit Roy</a>. Every signing request is approved manually for a specific release.</li>
+</ul>
+<p>Team members must use multi-factor authentication for the source repository and for the signing service.</p></section>
+<section><h2>Privacy</h2><p>This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it. LIMO contacts GitHub only when you choose <strong>Check for Updates</strong> or download an update. See the <a href="../privacy/">LIMO privacy page</a> for what the app stores on your PC.</p></section>
+<section><h2>Report a problem</h2><p>If you find a signed file that was not built from LIMO&rsquo;s source, or any other security issue, follow the <a href="https://github.com/HeyAvijitRoy/limo/security/policy">security policy</a>.</p></section>
+  </main>
+  <footer class="site-footer">
+    <div class="wrap footer-inner">
+      <p><strong>LIMO</strong> · Made by <a href="https://avijitroy.com/">Avijit Roy</a><br><a href="https://github.com/HeyAvijitRoy/limo/blob/main/LICENSE">MIT source</a> · <a href="https://github.com/HeyAvijitRoy/limo/blob/main/THIRD-PARTY-NOTICES.md">GPLv3 Windows downloads (PyQt6)</a></p>
+      <nav aria-label="Project links">
+        <a href="https://github.com/HeyAvijitRoy/limo">Source code</a><a href="https://github.com/HeyAvijitRoy/limo/issues">Report an issue</a><a href="https://github.com/HeyAvijitRoy/limo/blob/main/CHANGELOG.md">Changelog</a>
+        <a href="../privacy/">Privacy</a>
+        <a href="../code-signing/">Code signing policy</a>
+        <a href="../#support">Support LIMO</a>
+      </nav>
+    </div>
+  </footer>
+</body>
+</html>
