@@ -1,0 +1,56 @@
+{
+  "dynamic_run": {
+    "photos": 100,
+    "indexed": 100,
+    "index_finished_s": 29.9,
+    "observed_s": 60.0,
+    "processes_observed": 6,
+    "remote_endpoints": 0
+  },
+  "at_rest": {
+    "clear_cache_rows_left": 0,
+    "clear_cache_encodings_before": 144,
+    "clear_cache_encodings_still_in_file_bytes": 0,
+    "clear_cache_encodings_in_main_file_after_checkpoint": 0,
+    "files_scanned_after_clear": [
+      "face_index.db",
+      "face_index.db-shm",
+      "face_index.db-wal"
+    ],
+    "sqlite_header": "SQLite format 3",
+    "plain_sqlite": true,
+    "tables": {
+      "media_files": 100,
+      "sqlite_sequence": 2,
+      "face_embeddings": 144,
+      "face_feedback": 0,
+      "settings": 2,
+      "named_faces": 0,
+      "favorites": 0,
+      "saved_views": 0,
+      "capture_months": 0,
+      "scan_issues": 0,
+      "scan_reports": 1
+    },
+    "embedding_bytes": 1024,
+    "embedding_dtype_guess": "float64 x 128",
+    "photos_removed_from_folder": 10,
+    "rescan_marked_missing": 10,
+    "removed_photos_still_in_index": 10,
+    "face_encodings_kept_for_removed_photos": 12,
+    "thumbnails_kept_for_removed_photos": 10
+  },
+  "meta": {
+    "commit": "b51bc0faa62cfe19c9f8063b290bf3d63f92a2e7",
+    "engine_dirty": false,
+    "python": "3.12.10 (tags/v3.12.10:0cc8128, Apr  8 2025, 12:21:36) [MSC v.1943 64 bit (AMD64)]",
+    "platform": "Windows-11-10.0.26320-SP0",
+    "cpu": "Intel64 Family 6 Model 154 Stepping 3, GenuineIntel",
+    "logical_cpus": 20,
+    "ram_gb": 31.7,
+    "numpy": "2.5.0",
+    "opencv": "4.13.0",
+    "dlib": "20.0.1",
+    "seed": 20261220
+  }
+}

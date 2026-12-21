@@ -147,3 +147,8 @@ Every script writes CSV results plus `run_metadata.json` (commit, versions, hard
   Added an exploratory analysis (`rq1_distances_immich.py`): Immich's own face embeddings (buffalo_l,
   ArcFace, 512-d) were exported from its database after the faces-only run, matched to the labels as
   in RQ4, and the RQ1 distance analysis was repeated with cosine distance at Immich's cut-off (0.5).
+- **D9 (2026-12-20, after all results).** The clear-cache finding (D3) was fixed in LIMO 1.7.3 (every
+  connection enables SQLite `secure_delete`; clearing vacuums the database and truncates the
+  write-ahead log). The privacy audit was rerun unchanged against the 1.7.3 release commit
+  (`b51bc0f`) to confirm the fix; its output is in `results/ipma/privacy_1.7.3/`. All other results
+  concern LIMO 1.7.2 and were not rerun.

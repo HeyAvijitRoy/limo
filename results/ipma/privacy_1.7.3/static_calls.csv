@@ -1,0 +1,17 @@
+file,line,kind,code
+limo_project/engine/updates.py,14,"update check (network, user-initiated from Help menu)",from urllib.parse import urlsplit
+limo_project/engine/updates.py,15,"update check (network, user-initiated from Help menu)","from urllib.request import HTTPRedirectHandler, Request, build_opener"
+limo_project/engine/updates.py,24,"update check (network, user-initiated from Help menu)","RELEASES_URL = f""https://github.com/{REPOSITORY}/releases"""
+limo_project/engine/updates.py,25,"update check (network, user-initiated from Help menu)","LATEST_URL = f""https://api.github.com/repos/{REPOSITORY}/releases/latest"""
+limo_project/main.py,50,"local IPC (QLocalSocket single-instance pipe, not a network socket)",socket.connectToServer(endpoint)
+limo_project/main.py,51,"local IPC (QLocalSocket single-instance pipe, not a network socket)",if not socket.waitForConnected(1500):
+limo_project/main.py,53,"local IPC (QLocalSocket single-instance pipe, not a network socket)",socket.disconnectFromServer()
+limo_project/main.py,71,"local IPC (QLocalSocket single-instance pipe, not a network socket)",socket.disconnectFromServer()
+limo_project/main.py,72,"local IPC (QLocalSocket single-instance pipe, not a network socket)",socket.deleteLater()
+limo_project/ui/licenses.py,11,opens a link in the user's browser on click,"NOTICES_ONLINE = ""https://github.com/HeyAvijitRoy/limo/blob/main/THIRD-PARTY-NOTICES.md"""
+limo_project/ui/main_window.py,80,opens a link in the user's browser on click,"SUPPORT_URL = ""https://avijitroy.com/limo/#support"""
+limo_project/ui/main_window.py,646,opens a link in the user's browser on click,"self.creator_label.setText(""Created by <a href='https://avijitroy.com' style='color: #6c5ce7; text-decoration: none;'>Avijit Roy</a>"")"
+limo_project/ui/main_window.py,1215,opens a link in the user's browser on click,self.support_button.clicked.connect(lambda: QDesktopServices.openUrl(QUrl(SUPPORT_URL)))
+limo_project/ui/main_window.py,2780,false positive (local list named requests),"box_requests.append((item[""embedding_id""], item[""absolute_path""]))"
+limo_project/ui/main_window.py,2788,false positive (local list named requests),"requests.append((index, key))"
+limo_project/ui/updates.py,168,opens a link in the user's browser on click,QDesktopServices.openUrl(QUrl(release.page_url))
