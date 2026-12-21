@@ -4,6 +4,12 @@ Every notable change to LIMO, newest first. The format follows [Keep a Changelog
 
 ## [Unreleased]
 
+## [1.7.3](https://github.com/HeyAvijitRoy/limo/releases/tag/v1.7.3) - 2026-12-20
+
+### Fixed
+
+- **Library → Reset Library Index** now erases face data from the library database file instead of only marking it as deleted. Earlier versions left the face encodings and thumbnails of cleared photos readable in the file until SQLite reused the space. LIMO now overwrites the data it deletes from the index, such as a photo's entry, its faces, or a saved person, and clearing the cache also compacts the database.
+
 ## [1.7.2](https://github.com/HeyAvijitRoy/limo/releases/tag/v1.7.2) - 2026-12-20
 
 ### Changed

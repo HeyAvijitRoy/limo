@@ -40,6 +40,9 @@ class DatabaseManager:
         conn = sqlite3.connect(self.db_path)
         conn.row_factory = sqlite3.Row
         conn.execute("PRAGMA foreign_keys = ON;")
+        # Overwrite deleted content instead of only marking it free: the index holds face encodings,
+        # and a removed photo's or person's data must not stay readable in the file.
+        conn.execute("PRAGMA secure_delete = ON;")
         conn.create_function("casefold", 1, str.casefold, deterministic=True)
         return conn
 
@@ -835,3 +838,8 @@ class DatabaseManager:
             cursor.execute("DELETE FROM scan_issues;")
             cursor.execute("DELETE FROM scan_reports;")
             conn.commit()
+        # Rebuild the file without its free pages, then fold the write-ahead log into it and empty
+        # the log, so that no earlier copy of a page survives in either file.
+        with closing(self._get_connection()) as conn:
+            conn.execute("VACUUM;")
+            conn.execute("PRAGMA wal_checkpoint(TRUNCATE);").fetchone()
