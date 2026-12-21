@@ -93,7 +93,7 @@
 <h1>LIMO 1.7.3 release notes</h1>
 <p class="lead">Published <time datetime="2026-12-20">December 20, 2026</time> · 64-bit Windows</p>
 <div class="actions"><a class="button primary" href="https://github.com/HeyAvijitRoy/limo/releases/download/v1.7.3/LIMO_Setup-1.7.3.exe">Download installer</a><a class="button secondary" href="https://github.com/HeyAvijitRoy/limo/releases/download/v1.7.3/LIMO-1.7.3.exe">Standalone EXE</a></div>
-<p class="meta"><a href="https://github.com/HeyAvijitRoy/limo/releases/download/v1.7.3/SHA256SUMS.txt">SHA-256 checksums</a> · <a href="https://github.com/HeyAvijitRoy/limo/releases/tag/v1.7.2">GitHub release</a></p>
+<p class="meta"><a href="https://github.com/HeyAvijitRoy/limo/releases/download/v1.7.3/SHA256SUMS.txt">SHA-256 checksums</a> · <a href="https://github.com/HeyAvijitRoy/limo/releases/tag/v1.7.3">GitHub release</a></p>
 <section><h2>What changed in 1.7.3</h2>
 <p><strong>Library &rarr; Reset Library Index</strong> now erases face data from the library database file. Earlier versions deleted the index entries but left face encodings and thumbnails readable in the file until SQLite reused the space. LIMO now overwrites everything it deletes from the index, such as a photo&rsquo;s entry, its faces or a saved person, and compacts the database when you reset the index.</p>
 <p>If you reset the index in an earlier version and want the old data gone, reset it once more after upgrading.</p>
