@@ -20,6 +20,7 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/HeyAvijitRoy/limo/releases"><img alt="Total downloads" src="https://img.shields.io/github/downloads/HeyAvijitRoy/limo/total?label=Downloads&color=15599B"></a>
   <a href="https://opensource.org/license/mit"><img alt="OSI Approved License" src="https://img.shields.io/badge/OSI-MIT%20License-green"></a>
 </p>
 
