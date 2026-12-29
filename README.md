@@ -166,5 +166,14 @@ For a bug report, include the LIMO version, Windows version, and steps to reprod
 </p>
 
 <p align="center">
+  <a href="https://avropi.com/">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset=".github/images/by-avropi-labs-for-dark.svg">
+      <img src=".github/images/by-avropi-labs-for-light.svg" alt="by AvroPi Labs" width="234" height="44">
+    </picture>
+  </a>
+</p>
+
+<p align="center">
   Built by <a href="https://avijitroy.com/">Avijit Roy</a> · <a href="LICENSE">MIT License</a> · <a href="THIRD-PARTY-NOTICES.md">Third-party notices</a> · <a href="https://avijitroy.com/limo/guide/#screenshot-credits">Screenshot credits</a>
 </p>
