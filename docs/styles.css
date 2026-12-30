@@ -48,6 +48,7 @@ p, li { overflow-wrap: anywhere; }
 .actions { display: flex; align-items: center; flex-wrap: wrap; gap: .65rem; }
 .meta { font-size: .93rem; margin-top: .85rem; color: var(--muted); }
 .hero .meta a { color: #e5edfa; }
+.hero .meta code { color: var(--white); background: #273442; border-color: #475367; user-select: all; }
 .product-shot { margin: 0; min-width: 0; }
 .product-shot img { width: 100%; border: 1px solid #566477; border-radius: .65rem; box-shadow: 0 14px 36px #10151d21; }
 .hero .product-shot img { box-shadow: 0 23px 57px #0008; }

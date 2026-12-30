@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>LIMO User Guide | Install, Index, Browse, and Search Photos</title>
-  <meta name="description" content="Install LIMO for Windows, index a folder, browse photos, search by face, view EXIF, and troubleshoot scans or a missing index.">
+  <meta name="description" content="Install LIMO on Windows with the installer or winget, index a folder, browse photos, search by face, view EXIF, and fix scan problems.">
   <meta name="robots" content="index, follow, max-image-preview:large">
   <meta name="theme-color" content="#10151d">
   <link rel="canonical" href="https://avijitroy.com/limo/guide/">
@@ -16,7 +16,7 @@
   <meta property="og:site_name" content="LIMO (Local Intelligent Media Organizer)">
   <meta property="og:locale" content="en_US">
   <meta property="og:title" content="LIMO User Guide | Install, Index, Browse, and Search Photos">
-  <meta property="og:description" content="Install LIMO for Windows, index a folder, browse photos, search by face, view EXIF, and troubleshoot scans or a missing index.">
+  <meta property="og:description" content="Install LIMO on Windows with the installer or winget, index a folder, browse photos, search by face, view EXIF, and fix scan problems.">
   <meta property="og:url" content="https://avijitroy.com/limo/guide/">
   <meta property="og:image" content="https://avijitroy.com/limo/assets/limo-social-card.jpg?v=1.7.3">
   <meta property="og:image:alt" content="LIMO 1.7 showing four face matches with highlighted faces and review controls on Windows">
@@ -24,7 +24,7 @@
   <meta property="og:image:height" content="630">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="LIMO User Guide | Install, Index, Browse, and Search Photos">
-  <meta name="twitter:description" content="Install LIMO for Windows, index a folder, browse photos, search by face, view EXIF, and troubleshoot scans or a missing index.">
+  <meta name="twitter:description" content="Install LIMO on Windows with the installer or winget, index a folder, browse photos, search by face, view EXIF, and fix scan problems.">
   <meta name="twitter:image" content="https://avijitroy.com/limo/assets/limo-social-card.jpg?v=1.7.3">
   <meta name="twitter:image:alt" content="LIMO 1.7 showing four face matches with highlighted faces and review controls on Windows">
   <script type="application/ld+json">
@@ -36,7 +36,7 @@
       "@id": "https://avijitroy.com/limo/guide/#page",
       "url": "https://avijitroy.com/limo/guide/",
       "name": "LIMO User Guide | Install, Index, Browse, and Search Photos",
-      "description": "Install LIMO for Windows, index a folder, browse photos, search by face, view EXIF, and troubleshoot scans or a missing index.",
+      "description": "Install LIMO on Windows with the installer or winget, index a folder, browse photos, search by face, view EXIF, and fix scan problems.",
       "inLanguage": "en-US",
       "isPartOf": {
         "@id": "https://avijitroy.com/limo/#website"
@@ -44,7 +44,7 @@
       "about": {
         "@id": "https://avijitroy.com/limo/#software"
       },
-      "dateModified": "2026-12-20",
+      "dateModified": "2026-12-30",
       "breadcrumb": {
         "@id": "https://avijitroy.com/limo/guide/#breadcrumb"
       }
@@ -100,6 +100,8 @@
   <li>Choose <strong>Library → Quit LIMO</strong> before upgrading a running copy, then run the new installer.</li>
   <li>Choose your photo folder if prompted. A library already indexed with LIMO 1.1 or later can reuse its saved index and folder.</li></ol>
   <p>Use the <a href="https://github.com/HeyAvijitRoy/limo/releases/download/v1.7.3/LIMO-1.7.3.exe">standalone EXE</a> to run LIMO directly. Both downloads are listed with <a href="https://github.com/HeyAvijitRoy/limo/releases/download/v1.7.3/SHA256SUMS.txt">SHA-256 checksums</a>.</p>
+  <h3>Install with winget</h3>
+  <p>Open Terminal and run <code>winget install AvijitRoy.LIMO</code>. To upgrade later, quit LIMO and run <code>winget upgrade AvijitRoy.LIMO</code>. You can also use <strong>Help → Check for Updates</strong> in LIMO.</p>
 </section>
 <section id="index"><h2>Browse and index a folder</h2>
   <ol><li>Click <strong>Choose Folder</strong>. LIMO starts indexing and opens <strong>Browse Disk</strong>, where you can explore subfolders while the scan runs.</li>

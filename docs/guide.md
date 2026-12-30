@@ -6,6 +6,14 @@ LIMO is a free, open-source offline photo organizer and face-search app for 64-b
 
 Download the [Windows installer](https://github.com/HeyAvijitRoy/limo/releases/download/v1.7.3/LIMO_Setup-1.7.3.exe) or [standalone executable](https://github.com/HeyAvijitRoy/limo/releases/download/v1.7.3/LIMO-1.7.3.exe). [SHA-256 checksums](https://github.com/HeyAvijitRoy/limo/releases/download/v1.7.3/SHA256SUMS.txt) are available for both files. Quit LIMO before upgrading a running copy.
 
+Or install with the Windows Package Manager:
+
+```powershell
+winget install AvijitRoy.LIMO
+```
+
+To upgrade later, quit LIMO and run `winget upgrade AvijitRoy.LIMO`. You can also use **Help → Check for Updates** in LIMO.
+
 ## Browse and index a folder
 
 1. Click **Choose Folder**. **Browse Disk** opens immediately while indexing runs.

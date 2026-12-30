@@ -1,8 +1,8 @@
 # LIMO
 
-> LIMO (Local Intelligent Media Organizer) is a free, open-source offline photo organizer and face-search application for 64-bit Windows.
+> LIMO (Local Intelligent Media Organizer) is a free, open-source offline photo organizer and photo finder with face search for 64-bit Windows. It is a Picasa alternative for browsing and searching local photos.
 
-LIMO opens photo folders while indexing runs. It provides reference-photo face search that learns from the user's answers (thumbs up or down on any result, answering many selected photos at once, and Wrong face to pick the right person in a group photo), filtering by file type, automatic categories, continuous thumbnail scrolling, saved people, side-by-side comparison, EXIF, favorites, duplicate review, and a persistent local index. The current public version is 1.7.3, released December 20, 2026.
+LIMO opens photo folders while indexing runs. It provides reference-photo face search that learns from the user's answers (thumbs up or down on any result, answering many selected photos at once, and Wrong face to pick the right person in a group photo), filtering by file type, automatic categories, continuous thumbnail scrolling, saved people, side-by-side comparison, EXIF, favorites, duplicate review, and a persistent local index. The current public version is 1.7.3, released December 20, 2026. It installs from a Windows installer, a standalone executable, or winget.
 
 LIMO was inspired by Picasa's local photo browsing and face search, and is an independent project not affiliated with Google. It reads JPEG, PNG, BMP, WebP, TIFF, HEIC and HEIF (including Canon HIF), and camera RAW files (DNG, CR2, CR3, NEF, NRW, ARW, RAF, ORF, RW2, PEF, SRW). LIMO uses the camera’s embedded RAW preview. If it’s missing, unsupported, or too small, LIMO generates a half-size preview. The original file stays unchanged. It does not edit photos, build albums, or sync to the web.
 
@@ -12,6 +12,7 @@ A common real-world use case: a photo studio can find a customer's past photo or
 
 - [Windows installer](https://github.com/HeyAvijitRoy/limo/releases/download/v1.7.3/LIMO_Setup-1.7.3.exe): Installer with optional desktop shortcut.
 - [Standalone executable](https://github.com/HeyAvijitRoy/limo/releases/download/v1.7.3/LIMO-1.7.3.exe): Run LIMO directly.
+- [Windows Package Manager](https://github.com/microsoft/winget-pkgs/tree/master/manifests/a/AvijitRoy/LIMO): Install with `winget install AvijitRoy.LIMO` and upgrade with `winget upgrade AvijitRoy.LIMO`. The package ID is AvijitRoy.LIMO.
 - [SHA-256 checksums](https://github.com/HeyAvijitRoy/limo/releases/download/v1.7.3/SHA256SUMS.txt): Digests for both downloads.
 - [Release notes](https://avijitroy.com/limo/release-notes/): Changes and upgrade guidance.
 
@@ -21,6 +22,7 @@ A common real-world use case: a photo studio can find a customer's past photo or
 - [Face Search Guide](https://avijitroy.com/limo/face-search/): Reference photos, the Matching setting, learning from answers, and missing results.
 - [Face search questions](https://avijitroy.com/limo/face-search/#faq): Fixing the wrong face in a group photo, relatives who look alike, undoing an answer, faces LIMO misses, and whether photos are uploaded.
 - [Face-search walkthrough](https://avijitroy.com/limo/#face-search): Step-by-step tour of finding a person from a reference photo on the homepage.
+- [Still miss Picasa?](https://avijitroy.com/limo/picasa-alternative/): Article by Avijit Roy on why he built LIMO, how to organize old photo folders, how to find every photo of one person, and what LIMO does not replace (editing, albums, map, web sync).
 - [User guide](https://avijitroy.com/limo/guide.md): Installation, file types, face search, EXIF, and scan troubleshooting in Markdown.
 - [Privacy and local storage](https://avijitroy.com/limo/privacy/): Local app data and project website analytics.
 - [Changelog](https://github.com/HeyAvijitRoy/limo/blob/main/CHANGELOG.md): Every notable change, version by version, newest first.
